@@ -22,6 +22,8 @@ is at `/status`.
 - **`ADMIN_PASSWORD`** is the only sign-in. It is bound to the API worker as a secret.
 - **`DOMAIN`** (optional) serves the site on your own hostname, such as `status.example.com`. Its
   zone must be in the same Cloudflare account. Without it the site is on `workers.dev`.
+- **`WORKER_NAME`** (optional) names the site's Worker, which sets its `workers.dev` hostname:
+  `WORKER_NAME=uptime` serves it at `uptime.<account-subdomain>.workers.dev`.
 - **`--stage`** names the deployment. Use the same stage every time you deploy the same install;
   another stage is a separate copy with its own database.
 

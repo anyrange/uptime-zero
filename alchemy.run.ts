@@ -24,6 +24,9 @@ export class Web extends Cloudflare.Website.Vite<Web>()("Web", {
   // An install's own hostname (`DOMAIN=status.example.com` in `.env`), attached as a Cloudflare
   // custom domain; its zone must be in the same account. Without it the site is on workers.dev.
   domain: Config.String("DOMAIN").pipe(Config.withDefault(null)),
+  // The Worker's name (`WORKER_NAME=uptime` in `.env`), which sets its workers.dev hostname:
+  // `<name>.<account-subdomain>.workers.dev`. Without it Alchemy derives one from the stage.
+  name: Config.String("WORKER_NAME").pipe(Config.withDefault(undefined)),
   env: { API: Api },
 }) {}
 
