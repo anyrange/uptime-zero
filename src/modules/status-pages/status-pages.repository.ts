@@ -248,7 +248,7 @@ export async function uptimeCounts(
           Number,
         ),
       dayUp:
-        sql<number>`sum(case when ${and(since(cutoffs.day), isUp)!} then 1 else 0 end)`.mapWith(
+        sql<number>`sum(case when ${since(cutoffs.day)} and ${isUp} then 1 else 0 end)`.mapWith(
           Number,
         ),
       weekTotal:
@@ -256,7 +256,7 @@ export async function uptimeCounts(
           Number,
         ),
       weekUp:
-        sql<number>`sum(case when ${and(since(cutoffs.week), isUp)!} then 1 else 0 end)`.mapWith(
+        sql<number>`sum(case when ${since(cutoffs.week)} and ${isUp} then 1 else 0 end)`.mapWith(
           Number,
         ),
       monthTotal:
@@ -264,7 +264,7 @@ export async function uptimeCounts(
           Number,
         ),
       monthUp:
-        sql<number>`sum(case when ${and(since(cutoffs.month), isUp)!} then 1 else 0 end)`.mapWith(
+        sql<number>`sum(case when ${since(cutoffs.month)} and ${isUp} then 1 else 0 end)`.mapWith(
           Number,
         ),
     })

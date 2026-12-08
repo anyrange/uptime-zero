@@ -609,7 +609,7 @@ export async function availabilityCounts(
           Number,
         ),
       last7DaysUp:
-        sql<number>`sum(case when ${and(gte(schema.heartbeats.createdAt, cutoffs.last7Days), isUp)!} then 1 else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeats.createdAt, cutoffs.last7Days)} and ${isUp} then 1 else 0 end)`.mapWith(
           Number,
         ),
       last30DaysTotal:
@@ -617,7 +617,7 @@ export async function availabilityCounts(
           Number,
         ),
       last30DaysUp:
-        sql<number>`sum(case when ${and(gte(schema.heartbeats.createdAt, cutoffs.last30Days), isUp)!} then 1 else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeats.createdAt, cutoffs.last30Days)} and ${isUp} then 1 else 0 end)`.mapWith(
           Number,
         ),
       last365DaysTotal: count(),
