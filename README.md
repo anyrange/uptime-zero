@@ -4,7 +4,7 @@ A sleek self-hosted uptime monitor for your free Cloudflare plan.
 
 Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VPS, Docker host, or external database to maintain. Manage HTTP monitors, incidents, alerts, and public status pages from a built-in web dashboard instead of editing config files and redeploying.
 
-[Self-hosting](#self-hosting) · [Docs](docs/)
+[Demo](https://uptime.anyranges.workers.dev) (password `admin`) · [Self-hosting](#self-hosting) · [Docs](docs/)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/overview-dark.png">
