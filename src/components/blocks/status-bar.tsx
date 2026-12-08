@@ -308,7 +308,7 @@ interface StatusBarItemProps {
 }
 
 const StatusBarItem = forwardRef<HTMLDivElement, StatusBarItemProps>(
-  (
+  function StatusBarItem(
     {
       index,
       item,
@@ -322,7 +322,7 @@ const StatusBarItem = forwardRef<HTMLDivElement, StatusBarItemProps>(
       renderEvent,
     },
     ref,
-  ) => {
+  ) {
     const labels = useStatusBlocksLabels();
 
     return (
