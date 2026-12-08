@@ -22,7 +22,6 @@ export default defineConfig({
     "@nkzw/no-instanceof": "off",
     "import/no-namespace": "off",
     "react/incompatible-library": "off",
-    "react/no-children-prop": "off",
     "react/purity": "off",
     "react/set-state-in-effect": "off",
     "typescript/no-misused-promises": "off",

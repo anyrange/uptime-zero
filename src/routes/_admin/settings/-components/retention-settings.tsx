@@ -52,9 +52,8 @@ export function RetentionSettings({ data }: { data: SettingsOverview }) {
         void form.handleSubmit();
       }}
     >
-      <form.Field
-        name="heartbeatRetentionDays"
-        children={(field) => {
+      <form.Field name="heartbeatRetentionDays">
+        {(field) => {
           const error = field.state.meta.isTouched
             ? firstFieldError(field.state.meta.errors)
             : null;
@@ -97,10 +96,9 @@ export function RetentionSettings({ data }: { data: SettingsOverview }) {
             </SettingsRow>
           );
         }}
-      />
-      <form.Field
-        name="incidentRetentionDays"
-        children={(field) => {
+      </form.Field>
+      <form.Field name="incidentRetentionDays">
+        {(field) => {
           const error = field.state.meta.isTouched
             ? firstFieldError(field.state.meta.errors)
             : null;
@@ -143,7 +141,7 @@ export function RetentionSettings({ data }: { data: SettingsOverview }) {
             </SettingsRow>
           );
         }}
-      />
+      </form.Field>
       {update.error ? (
         <p className="border-b px-4 py-3 text-sm text-destructive">
           {update.error.message}

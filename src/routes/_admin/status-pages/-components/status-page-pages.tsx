@@ -440,9 +440,8 @@ function StatusPageForm({
       }}
     >
       <div className="grid gap-4 border-b border-border/70 pb-5 md:grid-cols-2">
-        <form.Field
-          name="title"
-          children={(field) => {
+        <form.Field name="title">
+          {(field) => {
             const error = field.state.meta.isTouched
               ? firstFieldError(field.state.meta.errors)
               : null;
@@ -466,10 +465,9 @@ function StatusPageForm({
               </Field>
             );
           }}
-        />
-        <form.Field
-          name="slug"
-          children={(field) => {
+        </form.Field>
+        <form.Field name="slug">
+          {(field) => {
             const error = field.state.meta.isTouched
               ? firstFieldError(field.state.meta.errors)
               : null;
@@ -493,11 +491,10 @@ function StatusPageForm({
               </Field>
             );
           }}
-        />
+        </form.Field>
       </div>
-      <form.Field
-        name="description"
-        children={(field) => {
+      <form.Field name="description">
+        {(field) => {
           const error = field.state.meta.isTouched
             ? firstFieldError(field.state.meta.errors)
             : null;
@@ -525,7 +522,7 @@ function StatusPageForm({
             </Field>
           );
         }}
-      />
+      </form.Field>
       <div className="grid gap-4 border-b border-border/70 pb-5">
         <div>
           <p className="text-sm font-medium">
@@ -548,9 +545,8 @@ function StatusPageForm({
             />
           </div>
         ) : null}
-        <form.Field
-          name="monitorIds"
-          children={(field) => {
+        <form.Field name="monitorIds">
+          {(field) => {
             const monitorIds = field.state.value ?? [];
 
             return (
@@ -599,12 +595,11 @@ function StatusPageForm({
               </div>
             );
           }}
-        />
+        </form.Field>
       </div>
       <div className="grid gap-3 border-b border-border/70 pb-5">
-        <form.Field
-          name="published"
-          children={(field) => (
+        <form.Field name="published">
+          {(field) => (
             <Item asChild size="sm" variant="outline">
               <label>
                 <ItemMedia>
@@ -621,10 +616,9 @@ function StatusPageForm({
               </label>
             </Item>
           )}
-        />
-        <form.Field
-          name="showHistory"
-          children={(field) => (
+        </form.Field>
+        <form.Field name="showHistory">
+          {(field) => (
             <Item asChild size="sm" variant="outline">
               <label>
                 <ItemMedia>
@@ -641,10 +635,9 @@ function StatusPageForm({
               </label>
             </Item>
           )}
-        />
-        <form.Field
-          name="showTarget"
-          children={(field) => (
+        </form.Field>
+        <form.Field name="showTarget">
+          {(field) => (
             <Item asChild size="sm" variant="outline">
               <label>
                 <ItemMedia>
@@ -661,7 +654,7 @@ function StatusPageForm({
               </label>
             </Item>
           )}
-        />
+        </form.Field>
       </div>
       {submitError ? (
         <p className="text-sm text-destructive">{submitError}</p>

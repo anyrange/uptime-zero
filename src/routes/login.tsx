@@ -72,9 +72,8 @@ function LoginRoute() {
               void form.handleSubmit();
             }}
           >
-            <form.Field
-              name="email"
-              children={(field) => (
+            <form.Field name="email">
+              {(field) => (
                 <Field
                   data-invalid={
                     field.state.meta.isTouched && !field.state.meta.isValid
@@ -101,10 +100,9 @@ function LoginRoute() {
                   ) : null}
                 </Field>
               )}
-            />
-            <form.Field
-              name="password"
-              children={(field) => (
+            </form.Field>
+            <form.Field name="password">
+              {(field) => (
                 <Field
                   data-invalid={
                     field.state.meta.isTouched && !field.state.meta.isValid
@@ -131,7 +129,7 @@ function LoginRoute() {
                   ) : null}
                 </Field>
               )}
-            />
+            </form.Field>
             {mutation.error ? (
               <p className="text-sm text-destructive">
                 {mutation.error.message}

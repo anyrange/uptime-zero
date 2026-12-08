@@ -77,9 +77,8 @@ export function AccountSettings() {
           void form.handleSubmit();
         }}
       >
-        <form.Field
-          name="name"
-          children={(field) => {
+        <form.Field name="name">
+          {(field) => {
             const error = field.state.meta.isTouched
               ? firstFieldError(field.state.meta.errors)
               : null;
@@ -118,7 +117,7 @@ export function AccountSettings() {
               </SettingsRow>
             );
           }}
-        />
+        </form.Field>
         {update.error ? (
           <p className="border-b px-4 py-3 text-sm text-destructive">
             {update.error.message}
