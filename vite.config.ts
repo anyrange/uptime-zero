@@ -11,7 +11,6 @@ const generated = [
   "src/routeTree.gen.ts",
   "src/paraglide/**",
   "migrations/**",
-  ".repos/**",
   "CHANGELOG.md",
   ".agents/**",
   ".claude/**",
@@ -40,8 +39,6 @@ export default defineConfig({
     overrides: [
       // shadcn primitives cast style objects that carry CSS variables, and event targets.
       { files: ["src/components/ui/**"], rules: { "typescript/no-unsafe-type-assertion": "off" } },
-      // Maintainer scripts report progress on the console.
-      { files: ["scripts/**"], rules: { "no-console": "off" } },
       // Async JSX event handlers are fine: mutations resolve to an Exit instead of rejecting.
       {
         files: ["**/*.tsx"],

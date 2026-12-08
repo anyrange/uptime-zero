@@ -10,8 +10,7 @@
     "dev": "alchemy dev",
     "deploy": "alchemy deploy",
     "destroy": "alchemy destroy",
-    "prepare": "paraglide-js compile",
-    "sync:repos": "node scripts/sync-reference-repos.ts"
+    "prepare": "paraglide-js compile"
   },
   "dependencies": {
     "@base-ui/react": "catalog:",

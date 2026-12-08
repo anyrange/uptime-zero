@@ -1,6 +1,6 @@
 {
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", ".repos", "dist", ".alchemy", ".agents", ".claude", "taste"],
+  "exclude": ["node_modules", "dist", ".alchemy", ".agents", ".claude"],
   "compilerOptions": {
     "target": "ES2024",
     "jsx": "react-jsx",

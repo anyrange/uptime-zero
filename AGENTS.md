@@ -31,7 +31,7 @@ An uptime monitor that runs on the Cloudflare free plan. One package holds both 
 
 ## Coding preferences (Backend focused)
 
-- The server is Effect 4 on [Alchemy](https://alchemy.run) 2. Read `.repos/effect` (Effect at the installed version, including `LLMS.md`) and `.repos/t3code/infra/relay` for idioms; fetch them with `vp run sync:repos`. Alchemy's docs: https://alchemy.run/llms.txt.
+- The server is Effect 4 on [Alchemy](https://alchemy.run) 2. For Effect idioms, read its installed source in `node_modules/effect/src`. Alchemy's docs: https://alchemy.run/llms.txt.
 - `src/api/Api.ts` is the composition root. Its outer `Effect.gen` runs at deploy time and declares bindings, secrets (`Config.Redacted`) and crons; `fetch` and the cron handlers run per event, so layers they use are built per event.
 - Each feature is a `Context.Service` in `src/api/<feature>/` with a `layer`; operations use `Effect.fn("Service.op")`. Expected failures are `Schema.TaggedError`s declared in `src/contracts/` and listed on the RPC; anything else dies and is logged.
 - New procedures go in `src/contracts/rpc.ts` (admin ones in `AdminRpcs`, which carries the `Authorization` middleware) and are handled in `src/api/rpc.ts`.
