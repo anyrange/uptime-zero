@@ -43,8 +43,7 @@ An uptime monitor that runs on the Cloudflare free plan. One package holds both 
 ## Coding preferences (Frontend focused)
 
 - Read data through the atoms in `src/lib/rpc.ts` (`AtomRpc`). Mutations pass `reactivityKeys: monitorKeys` so the queries they affect refetch. Render results through `ResultView`, which also sends an `Unauthorized` session to `/login`.
-- Follow `DESIGN.md` (tokens, type, layout, signature elements). `taste/openstatus/index.html` is the
-  reference canvas it was built from.
+- Follow `DESIGN.md` (tokens, type, layout, signature elements).
 - Follow shadcn principles. Prefer adapting the local UI kit over one-off bespoke styling.
 - Keep `src/components/ui/*` for shadcn primitives and direct extensions. Use `shadcn add` before creating a primitive manually, import primitives directly, and do not re-export them through app helpers.
 - Prefer compound components, compose visible content as children instead of passing JSX, labels, icons, or content through props.

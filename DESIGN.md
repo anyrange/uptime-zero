@@ -2,8 +2,7 @@
 
 Uptime Zero looks like a quiet operator console: near-black neutrals, colour only where it reports
 status, and a monospace face for everything you read as data. It follows the openstatus dashboard
-and status page, kept simpler. The study of it, with every value and element, is in
-`taste/openstatus/index.html` (open it in a browser).
+and status page, kept simpler.
 
 The tokens live in `src/styles.css` as shadcn variables, so shadcn components pick them up. Build
 with those components and the classes below; do not invent new colours, sizes or radii.

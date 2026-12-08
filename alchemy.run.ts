@@ -6,6 +6,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle";
 import * as Alchemy from "alchemy";
+import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -20,6 +21,9 @@ export class Web extends Cloudflare.Website.Vite<Web>()("Web", {
     notFoundHandling: "single-page-application",
   },
   compatibility: { date: "2026-11-01" },
+  // An install's own hostname (`DOMAIN=status.example.com` in `.env`), attached as a Cloudflare
+  // custom domain; its zone must be in the same account. Without it the site is on workers.dev.
+  domain: Config.String("DOMAIN").pipe(Config.withDefault(null)),
   env: { API: Api },
 }) {}
 

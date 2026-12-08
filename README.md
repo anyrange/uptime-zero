@@ -1,61 +1,54 @@
 # Uptime Zero
 
-**Simple self-hostable uptime monitoring that runs on the Cloudflare free plan.**
+A simple self-hostable uptime monitor for the Cloudflare free plan.
 
-Uptime Zero checks your HTTP endpoints on a schedule, records incidents when they go down and
-come back, and publishes a public status page. It runs entirely on Cloudflare Workers, D1 and
-cron triggers, with nothing else to keep running.
+Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers, with nothing else to keep
+running. It checks your HTTP endpoints on a schedule, tracks incidents when they go down and
+recover, and publishes a public status page.
 
 > [!WARNING]
 > Uptime Zero is early-stage software. Expect breaking changes while it takes shape.
 
-## Features
+[Status page demo](https://uptime.gagrstan.xyz/status) · [Self-hosting](docs/self-hosting.md) ·
+[Architecture](docs/architecture.md) · [Issues](https://github.com/anyrange/uptime-zero/issues)
 
-- HTTP monitors (GET or HEAD), checked every 1 to 1440 minutes
-- Incidents opened on the first failed check and resolved on the first success
-- Uptime over 24 hours, 7 days and 30 days, with the latest checks per monitor
-- A public status page at `/status` for the monitors you mark public
-- Alerts to Discord, Telegram or any webhook when a monitor goes down or comes back, retried
-  until delivered
-- Monitor export and import as JSON
-- One admin account behind a password; check and incident retention are set in Settings
-  (30 days and a year by default)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/overview-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/overview-light.png">
+  <img alt="Uptime Zero overview dashboard with demo monitors" src="docs/assets/overview-light.png">
+</picture>
 
-## Stack
+## What it does
 
-[Alchemy](https://alchemy.run) deploys two Workers and a D1 database from `alchemy.run.ts`. The
-server is [Effect](https://effect.website) with Effect RPC; the client is a React SPA on TanStack
-Router. [Vite+](https://viteplus.dev) (`vp`) formats, lints, type checks, tests and builds.
-[docs/architecture.md](docs/architecture.md) has the details.
+- **HTTP monitors:** check endpoints with GET or HEAD every 1 to 1440 minutes, with a configurable
+  timeout.
+- **Incidents:** open an incident on the first failed check and resolve it on the first success.
+- **Uptime and latency:** view uptime over 24 hours, 7 days, and 30 days, latency percentiles
+  (p50/p90/p95/p99), and recent checks for each monitor.
+- **Public status page:** publish 30-day uptime bars at `/status` for monitors marked public.
+- **Alerts:** notify Discord, Telegram, or any webhook when a monitor goes down or recovers, retried
+  with backoff until delivered.
+- **Export, import, and retention:** export and import monitors as JSON, and set check and incident
+  retention in Settings (default 30 days and a year).
+- **Single-admin UI:** sign in with a password set as a secret, and navigate with the ⌘K command
+  menu.
 
-## Local development
+## Known limitations
 
-You need Node.js 24+, [Vite+](https://viteplus.dev) and a Cloudflare account signed in with
-Alchemy (Alchemy keeps its state in your account, also during development).
+Checks run on a once-a-minute cron, so a monitor is checked at most once a minute. Each run checks
+up to 40 due monitors to stay within the free plan's 50-subrequest limit per invocation, and the
+rest run the next minute.
 
-```sh
-vp install
-pnpm exec alchemy profile create  # once, if `alchemy profile list` has no Cloudflare account
-cp .env.example .env              # then set ADMIN_PASSWORD
-vp run dev                        # alchemy dev: local workerd and D1, live reload
-```
+Checks come from Cloudflare's network rather than from multiple chosen regions, and only HTTP
+monitors are supported (no DNS, TCP, or push/heartbeat monitors yet). There is a single admin
+account, with no teams.
 
-`vp run dev` runs the whole stack. `vp dev` runs only the Vite dev server for the SPA, without the
-API, so it is of little use on its own.
+## Contributing
 
-Before you push:
+Small, focused fixes are the most likely to be merged. Before opening a pull request, read the
+project docs:
 
-```sh
-vp check   # format, lint, type check
-vp test
-vp build
-```
-
-## Deploy
-
-```sh
-vp run deploy   # alchemy deploy: D1 migrations, both Workers, secrets from .env
-```
-
-The output prints the site URL. Sign in at `/login` with `ADMIN_PASSWORD`. `vp run destroy`
-deletes everything the stack created.
+- [CONTRIBUTING.md](CONTRIBUTING.md): development setup and releases
+- [AGENTS.md](AGENTS.md): codebase conventions
+- [DESIGN.md](DESIGN.md): design system
+- [docs/](docs/): architecture and self-hosting docs

@@ -1,6 +1,6 @@
 {
   "name": "uptime-zero",
-  "version": "1.0.1",
+  "version": "0.0.0",
   "private": true,
   "type": "module",
   "imports": {
@@ -37,6 +37,7 @@
   "devDependencies": {
     "@alchemy.run/cloudflare": "catalog:",
     "@alchemy.run/drizzle": "catalog:",
+    "@changesets/cli": "catalog:",
     "@cloudflare/workers-types": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/sql-d1": "catalog:",

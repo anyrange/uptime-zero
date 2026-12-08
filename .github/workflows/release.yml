@@ -1,0 +1,31 @@
+name: Release
+
+# `vx.y.z` tags the commit where `changeset version` bumped package.json to x.y.z
+# (CONTRIBUTING.md#releases). The release is that version's section of CHANGELOG.md. Nothing is
+# deployed here: each install deploys itself with `vp run deploy`.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  github-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          found=$(jq -r .version package.json)
+          if [ "$found" != "$version" ]; then
+            echo "::error::$TAG tags package.json at $found. Tag the commit that changeset version made."
+            exit 1
+          fi
+          awk -v v="$version" '$0 == "## " v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag
