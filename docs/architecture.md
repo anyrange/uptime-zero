@@ -1,52 +1,72 @@
 # Architecture
 
-Uptime Zero is one TanStack Start app deployed with [Void](https://void.cloud). It follows Void's [project structure](https://void.cloud/reference/structure) and [type pipeline](https://void.cloud/guide/type-safety): the Drizzle schema is the source of truth, types are inferred from it through queries and server functions, and inputs are validated with Standard Schema (zod) at the server-function boundary.
+## Deployment
 
-```txt
-db/
-  schema.ts                       Drizzle tables (`void/schema-d1`); `@schema` in code
-  migrations/                     SQL written by `void db generate`; `pnpm db:migrate` locally, applied on deploy
-crons/                            Void cron entrypoints; thin calls into src/modules
-env.ts                            Typed environment (`void/env`)
-src/
-  modules/<feature>/              Server-only feature code
-    <feature>.repository.ts       Drizzle queries for the feature's tables
-    <feature>.service.ts          Use cases and rules; the only thing transports call
-    *.ts                          Feature helpers (probe, schedule, metrics, providers, …)
-  modules/auth/better-auth.ts     Better Auth over `void/db`
-  lib/schemas/<feature>.ts        Client-safe zod schemas (inputs, JSON column shapes) and types
-  lib/api/<feature>.ts            Server functions (createServerFn) with their queryOptions and mutation hooks
-  lib/api/middleware.ts           Session and permission middleware for server functions
-  lib/api/error-middleware.ts     Logs and masks unexpected server-function errors
-  lib/errors.ts                   `AppError`: an expected failure with a translated message
-  lib/permissions.ts              Role → capability table shared by middleware and UI
-  routes/api/                     Raw HTTP endpoints (Better Auth handler, push heartbeats)
-  routes/, components/, lib/      The frontend
-  start.ts                        Registers `errorMiddleware` for every server function
-```
+`alchemy.run.ts` declares the `UptimeZero` stack:
 
-## Rules
+- **`Api`** (`src/api/Api.ts`), an Effect Worker with no public URL. It serves Effect RPC at
+  `/rpc/` and the sign-in routes at `/auth/login` and `/auth/logout`, and runs two crons: checks
+  every minute and retention daily at 03:17 UTC.
+- **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
+  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/` and `/auth/*`, which it
+  forwards to `Api` through a service binding. Everything is same-origin, so the session cookie
+  needs no CORS.
+- **`Database`**, a D1 database. Its migrations are generated from
+  `src/api/persistence/schema.ts` into `migrations/` and applied on deploy.
 
-- **Server-only.** Every file under `src/modules/` starts with `import "@tanstack/react-start/server-only"`, so Start's import protection fails the build if client code reaches it. UI code imports `src/lib/*` (schemas, API modules) and never `src/modules/*`. API modules may import services because Start compiles `createServerFn` handlers out of the client bundle.
-- **Database.** Query with `db` from `void/db` and tables from `@schema` (`import * as schema from "@schema"`). Writes that must commit together use `db.batch([...])` (one atomic D1 batch; D1 has no interactive transactions). Schema changes go through `pnpm db:generate` (`void db generate`); never hand-write migration SQL.
-- **Types.** Row types come from Drizzle (`typeof schema.monitors.$inferSelect`) and return types are inferred; the UI reads them from server functions (`Awaited<ReturnType<typeof getMonitor>>`). Text columns with a fixed set of values declare `{ enum: [...] }` in the schema so their literal types flow through. Write zod schemas only for inputs and for JSON stored in text columns.
-- **Repositories** own SQL and return plain rows or `null` for a missing row. **Services** apply the rules, call repositories and other services (`import * as incidents from "@/modules/incidents/incidents.service"`), and throw on expected failures. **Server functions** authenticate, authorize (`permissionMiddleware`), validate input (`.validator(Schema)`), and call a service. They never touch `db`.
-- **Time** comes from `dayjs()` (stored as ISO strings), which reads `Date`, so tests freeze it with fake timers. **Outbound HTTP** goes through the global `fetch`, which tests stub.
-- **Logging** uses `logger` from `void/log` (one JSON line per entry, indexed by Workers Logs).
+`ADMIN_PASSWORD` is read with `Config.Redacted` and bound as a secret. The cookie signing key is
+an Alchemy-generated random value kept in stack state, so it survives deploys; destroying the
+stack signs every browser out.
 
-## Errors
+## Code layout
 
-- A missing resource throws the router's `notFound()`, which renders the route's not-found UI.
-- An expected failure throws `AppError` with a translated message (`m.*`); the client shows it as is.
-- Anything else is an internal failure. `errorMiddleware` logs it with its stack and sends the client a generic message.
+| Path                          | What lives there                                                       |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `src/contracts/`              | Schemas, tagged errors and the RPC group. Shared by server and client. |
+| `src/api/Api.ts`              | The composition root: bindings, crons and the HTTP app.                |
+| `src/api/<feature>/`          | One `Context.Service` per feature, with its `layer`.                   |
+| `src/api/rpc.ts`              | RPC handlers: each procedure calls a service.                          |
+| `src/api/persistence/`        | Drizzle schema, the `Db` service and `batch`.                          |
+| `src/routes/`                 | TanStack Router file routes. `_app` is everything behind sign-in.      |
+| `src/components/`, `src/lib/` | UI and client helpers. `src/lib/rpc.ts` holds the RPC atoms.           |
 
-## Scheduling
+## Checks
 
-Void's framework mode can't host Durable Objects or queue producers, so a per-minute cron (`crons/monitor-checks.ts`) is the scheduler: it asks the monitors service for overdue monitors and runs each check. A check result is recorded with its incident transition and notification intents in one batch, gated on the monitor still being active at the revision the check ran against, so overlapping runs and concurrent edits are safe. A second cron drains the notification outbox with per-intent backoff, and a daily cron applies retention.
+Every minute the cron picks up to 40 unpaused monitors whose `nextCheckAt` has passed, oldest
+first, and probes 10 at a time. Alert deliveries take up to 8 more requests in the same run, so
+the two caps keep it under the free plan's 50 subrequests per invocation; monitors left over run
+in the next minute.
 
-## Adding a feature
+Each result is written in one D1 batch: the check row, the monitor's new status and next due
+time, and the incident change from `transition` (`src/api/checks/transition.ts`). The monitor
+update is guarded on the status it was read with, and a partial unique index allows only one open
+incident per monitor, so overlapping runs cannot double-open incidents.
 
-1. Tables in `db/schema.ts`, then `pnpm db:generate`.
-2. `src/lib/schemas/<feature>.ts`: zod input schemas with translated messages.
-3. `src/modules/<feature>/<feature>.repository.ts` and `<feature>.service.ts`, both marked `server-only`.
-4. `src/lib/api/<feature>.ts`: server functions with permission middleware and a validator, then the `queryOptions` and mutation hooks that call them.
+When a result opens or resolves an incident, the same batch queues one `deliveries` row per
+channel assigned to that monitor, so an alert is never lost or sent for a change that did not
+commit.
+
+A check is up when the final response, after redirects, is 2xx or 3xx within the
+timeout.
+
+## Notifications
+
+A channel is a Discord webhook, a Telegram bot and chat, or a generic webhook with custom
+headers (`src/api/notifications/`), assigned to any number of monitors. After the checks, the
+same cron sends up to 8 due deliveries, oldest first. A sent one is deleted; a failed one is
+retried after 30 seconds, doubling up to an hour, and dropped with a log line after 8 attempts.
+Errors never include the target URL, since a Telegram URL carries the bot token. "Send test"
+calls the same sender directly.
+
+## Auth
+
+There is one admin. `/auth/login` compares the password against `ADMIN_PASSWORD` in constant
+time, rate-limited per client address, and sets an HttpOnly, SameSite=Strict cookie holding an
+expiry signed with HMAC-SHA-256. Nothing is stored. The `Authorization` RPC middleware verifies
+the cookie on every admin procedure; `getStatusPage` is public.
+
+## Retention
+
+Daily, checks and resolved incidents older than the retention set on the Settings page are
+deleted (defaults: 30 and 365 days, stored in the single-row `settings` table). The status page
+shows 30 days, so a shorter check retention leaves its older bars empty.

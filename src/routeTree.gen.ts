@@ -9,31 +9,24 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as AdminRouteRouteImport } from './routes/_admin/route'
+import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as SetupRouteImport } from './routes/setup'
-import { Route as AdminIndexRouteRouteImport } from './routes/_admin/index/route'
-import { Route as AdminIncidentsRouteRouteImport } from './routes/_admin/incidents/route'
-import { Route as AdminNotificationsRouteRouteImport } from './routes/_admin/notifications/route'
-import { Route as AdminSettingsRouteRouteImport } from './routes/_admin/settings/route'
-import { Route as StatusSlugRouteImport } from './routes/status/$slug'
-import { Route as AdminMonitorsIndexRouteImport } from './routes/_admin/monitors/index'
-import { Route as AdminMonitorsMonitorIdRouteRouteImport } from './routes/_admin/monitors/$monitorId/route'
-import { Route as AdminMonitorsNewRouteImport } from './routes/_admin/monitors/new'
-import { Route as AdminSettingsIndexRouteImport } from './routes/_admin/settings/index'
-import { Route as AdminSettingsSectionRouteImport } from './routes/_admin/settings/$section'
-import { Route as AdminStatusPagesIndexRouteImport } from './routes/_admin/status-pages/index'
-import { Route as AdminStatusPagesNewRouteImport } from './routes/_admin/status-pages/new'
-import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
-import { Route as ApiPushTokenRouteImport } from './routes/api/push/$token'
-import { Route as AdminMonitorsMonitorIdIndexRouteImport } from './routes/_admin/monitors/$monitorId/index'
-import { Route as AdminMonitorsMonitorIdIncidentsRouteImport } from './routes/_admin/monitors/$monitorId/incidents'
-import { Route as AdminMonitorsMonitorIdLogsRouteImport } from './routes/_admin/monitors/$monitorId/logs'
-import { Route as AdminMonitorsMonitorIdSettingsRouteImport } from './routes/_admin/monitors/$monitorId/settings'
-import { Route as AdminStatusPagesPageIdEditRouteImport } from './routes/_admin/status-pages/$pageId/edit'
+import { Route as StatusRouteImport } from './routes/status'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppIncidentsRouteImport } from './routes/_app/incidents'
+import { Route as AppMonitorsRouteRouteImport } from './routes/_app/monitors/route'
+import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppMonitorsIndexRouteImport } from './routes/_app/monitors/index'
+import { Route as AppMonitorsIdRouteRouteImport } from './routes/_app/monitors/$id/route'
+import { Route as AppMonitorsNewRouteImport } from './routes/_app/monitors/new'
+import { Route as AppMonitorsIdIndexRouteImport } from './routes/_app/monitors/$id/index'
+import { Route as AppMonitorsIdChecksRouteImport } from './routes/_app/monitors/$id/checks'
+import { Route as AppMonitorsIdIncidentsRouteImport } from './routes/_app/monitors/$id/incidents'
+import { Route as AppMonitorsIdSettingsRouteImport } from './routes/_app/monitors/$id/settings'
 
-const AdminRouteRoute = AdminRouteRouteImport.update({
-  id: '/_admin',
+const AppRouteRoute = AppRouteRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -41,269 +34,183 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SetupRoute = SetupRouteImport.update({
-  id: '/setup',
-  path: '/setup',
+const StatusRoute = StatusRouteImport.update({
+  id: '/status',
+  path: '/status',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRouteRoute = AdminIndexRouteRouteImport.update({
-  id: '/',
-  path: '',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminIncidentsRouteRoute = AdminIncidentsRouteRouteImport.update({
-  id: '/incidents',
-  path: '/incidents',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminNotificationsRouteRoute = AdminNotificationsRouteRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSettingsRouteRoute = AdminSettingsRouteRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const StatusSlugRoute = StatusSlugRouteImport.update({
-  id: '/status/$slug',
-  path: '/status/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminMonitorsIndexRoute = AdminMonitorsIndexRouteImport.update({
-  id: '/monitors/',
-  path: '/monitors/',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminMonitorsMonitorIdRouteRoute =
-  AdminMonitorsMonitorIdRouteRouteImport.update({
-    id: '/monitors/$monitorId',
-    path: '/monitors/$monitorId',
-    getParentRoute: () => AdminRouteRoute,
-  } as any)
-const AdminMonitorsNewRoute = AdminMonitorsNewRouteImport.update({
-  id: '/monitors/new',
-  path: '/monitors/new',
-  getParentRoute: () => AdminRouteRoute,
-} as any)
-const AdminSettingsIndexRoute = AdminSettingsIndexRouteImport.update({
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AdminSettingsRouteRoute,
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const AdminSettingsSectionRoute = AdminSettingsSectionRouteImport.update({
-  id: '/$section',
-  path: '/$section',
-  getParentRoute: () => AdminSettingsRouteRoute,
+const AppIncidentsRoute = AppIncidentsRouteImport.update({
+  id: '/incidents',
+  path: '/incidents',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const AdminStatusPagesIndexRoute = AdminStatusPagesIndexRouteImport.update({
-  id: '/status-pages/',
-  path: '/status-pages/',
-  getParentRoute: () => AdminRouteRoute,
+const AppMonitorsRouteRoute = AppMonitorsRouteRouteImport.update({
+  id: '/monitors',
+  path: '/monitors',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const AdminStatusPagesNewRoute = AdminStatusPagesNewRouteImport.update({
-  id: '/status-pages/new',
-  path: '/status-pages/new',
-  getParentRoute: () => AdminRouteRoute,
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
-  getParentRoute: () => rootRouteImport,
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRouteRoute,
 } as any)
-const ApiPushTokenRoute = ApiPushTokenRouteImport.update({
-  id: '/api/push/$token',
-  path: '/api/push/$token',
-  getParentRoute: () => rootRouteImport,
+const AppMonitorsIndexRoute = AppMonitorsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppMonitorsRouteRoute,
 } as any)
-const AdminMonitorsMonitorIdIndexRoute =
-  AdminMonitorsMonitorIdIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AdminMonitorsMonitorIdRouteRoute,
-  } as any)
-const AdminMonitorsMonitorIdIncidentsRoute =
-  AdminMonitorsMonitorIdIncidentsRouteImport.update({
-    id: '/incidents',
-    path: '/incidents',
-    getParentRoute: () => AdminMonitorsMonitorIdRouteRoute,
-  } as any)
-const AdminMonitorsMonitorIdLogsRoute =
-  AdminMonitorsMonitorIdLogsRouteImport.update({
-    id: '/logs',
-    path: '/logs',
-    getParentRoute: () => AdminMonitorsMonitorIdRouteRoute,
-  } as any)
-const AdminMonitorsMonitorIdSettingsRoute =
-  AdminMonitorsMonitorIdSettingsRouteImport.update({
-    id: '/settings',
-    path: '/settings',
-    getParentRoute: () => AdminMonitorsMonitorIdRouteRoute,
-  } as any)
-const AdminStatusPagesPageIdEditRoute =
-  AdminStatusPagesPageIdEditRouteImport.update({
-    id: '/status-pages/$pageId/edit',
-    path: '/status-pages/$pageId/edit',
-    getParentRoute: () => AdminRouteRoute,
-  } as any)
+const AppMonitorsIdRouteRoute = AppMonitorsIdRouteRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppMonitorsRouteRoute,
+} as any)
+const AppMonitorsNewRoute = AppMonitorsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppMonitorsRouteRoute,
+} as any)
+const AppMonitorsIdIndexRoute = AppMonitorsIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppMonitorsIdRouteRoute,
+} as any)
+const AppMonitorsIdChecksRoute = AppMonitorsIdChecksRouteImport.update({
+  id: '/checks',
+  path: '/checks',
+  getParentRoute: () => AppMonitorsIdRouteRoute,
+} as any)
+const AppMonitorsIdIncidentsRoute = AppMonitorsIdIncidentsRouteImport.update({
+  id: '/incidents',
+  path: '/incidents',
+  getParentRoute: () => AppMonitorsIdRouteRoute,
+} as any)
+const AppMonitorsIdSettingsRoute = AppMonitorsIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppMonitorsIdRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AdminIndexRouteRoute
+  '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
-  '/setup': typeof SetupRoute
-  '/incidents': typeof AdminIncidentsRouteRoute
-  '/notifications': typeof AdminNotificationsRouteRoute
-  '/settings': typeof AdminSettingsRouteRouteWithChildren
-  '/status/$slug': typeof StatusSlugRoute
-  '/monitors/$monitorId': typeof AdminMonitorsMonitorIdRouteRouteWithChildren
-  '/monitors/new': typeof AdminMonitorsNewRoute
-  '/settings/$section': typeof AdminSettingsSectionRoute
-  '/status-pages/new': typeof AdminStatusPagesNewRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/push/$token': typeof ApiPushTokenRoute
-  '/monitors/': typeof AdminMonitorsIndexRoute
-  '/settings/': typeof AdminSettingsIndexRoute
-  '/status-pages/': typeof AdminStatusPagesIndexRoute
-  '/monitors/$monitorId/incidents': typeof AdminMonitorsMonitorIdIncidentsRoute
-  '/monitors/$monitorId/logs': typeof AdminMonitorsMonitorIdLogsRoute
-  '/monitors/$monitorId/settings': typeof AdminMonitorsMonitorIdSettingsRoute
-  '/status-pages/$pageId/edit': typeof AdminStatusPagesPageIdEditRoute
-  '/monitors/$monitorId/': typeof AdminMonitorsMonitorIdIndexRoute
+  '/status': typeof StatusRoute
+  '/monitors': typeof AppMonitorsRouteRouteWithChildren
+  '/incidents': typeof AppIncidentsRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/settings': typeof AppSettingsRoute
+  '/monitors/$id': typeof AppMonitorsIdRouteRouteWithChildren
+  '/monitors/new': typeof AppMonitorsNewRoute
+  '/monitors/': typeof AppMonitorsIndexRoute
+  '/monitors/$id/checks': typeof AppMonitorsIdChecksRoute
+  '/monitors/$id/incidents': typeof AppMonitorsIdIncidentsRoute
+  '/monitors/$id/settings': typeof AppMonitorsIdSettingsRoute
+  '/monitors/$id/': typeof AppMonitorsIdIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof AdminIndexRouteRoute
   '/login': typeof LoginRoute
-  '/setup': typeof SetupRoute
-  '/incidents': typeof AdminIncidentsRouteRoute
-  '/notifications': typeof AdminNotificationsRouteRoute
-  '/status/$slug': typeof StatusSlugRoute
-  '/monitors/new': typeof AdminMonitorsNewRoute
-  '/settings/$section': typeof AdminSettingsSectionRoute
-  '/status-pages/new': typeof AdminStatusPagesNewRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/push/$token': typeof ApiPushTokenRoute
-  '/monitors': typeof AdminMonitorsIndexRoute
-  '/settings': typeof AdminSettingsIndexRoute
-  '/status-pages': typeof AdminStatusPagesIndexRoute
-  '/monitors/$monitorId/incidents': typeof AdminMonitorsMonitorIdIncidentsRoute
-  '/monitors/$monitorId/logs': typeof AdminMonitorsMonitorIdLogsRoute
-  '/monitors/$monitorId/settings': typeof AdminMonitorsMonitorIdSettingsRoute
-  '/status-pages/$pageId/edit': typeof AdminStatusPagesPageIdEditRoute
-  '/monitors/$monitorId': typeof AdminMonitorsMonitorIdIndexRoute
+  '/status': typeof StatusRoute
+  '/incidents': typeof AppIncidentsRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/settings': typeof AppSettingsRoute
+  '/': typeof AppIndexRoute
+  '/monitors/new': typeof AppMonitorsNewRoute
+  '/monitors': typeof AppMonitorsIndexRoute
+  '/monitors/$id/checks': typeof AppMonitorsIdChecksRoute
+  '/monitors/$id/incidents': typeof AppMonitorsIdIncidentsRoute
+  '/monitors/$id/settings': typeof AppMonitorsIdSettingsRoute
+  '/monitors/$id': typeof AppMonitorsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/_admin': typeof AdminRouteRouteWithChildren
+  '/_app': typeof AppRouteRouteWithChildren
   '/login': typeof LoginRoute
-  '/setup': typeof SetupRoute
-  '/_admin/': typeof AdminIndexRouteRoute
-  '/_admin/incidents': typeof AdminIncidentsRouteRoute
-  '/_admin/notifications': typeof AdminNotificationsRouteRoute
-  '/_admin/settings': typeof AdminSettingsRouteRouteWithChildren
-  '/status/$slug': typeof StatusSlugRoute
-  '/_admin/monitors/$monitorId': typeof AdminMonitorsMonitorIdRouteRouteWithChildren
-  '/_admin/monitors/new': typeof AdminMonitorsNewRoute
-  '/_admin/settings/$section': typeof AdminSettingsSectionRoute
-  '/_admin/status-pages/new': typeof AdminStatusPagesNewRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
-  '/api/push/$token': typeof ApiPushTokenRoute
-  '/_admin/monitors/': typeof AdminMonitorsIndexRoute
-  '/_admin/settings/': typeof AdminSettingsIndexRoute
-  '/_admin/status-pages/': typeof AdminStatusPagesIndexRoute
-  '/_admin/monitors/$monitorId/incidents': typeof AdminMonitorsMonitorIdIncidentsRoute
-  '/_admin/monitors/$monitorId/logs': typeof AdminMonitorsMonitorIdLogsRoute
-  '/_admin/monitors/$monitorId/settings': typeof AdminMonitorsMonitorIdSettingsRoute
-  '/_admin/status-pages/$pageId/edit': typeof AdminStatusPagesPageIdEditRoute
-  '/_admin/monitors/$monitorId/': typeof AdminMonitorsMonitorIdIndexRoute
+  '/status': typeof StatusRoute
+  '/_app/monitors': typeof AppMonitorsRouteRouteWithChildren
+  '/_app/incidents': typeof AppIncidentsRoute
+  '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/settings': typeof AppSettingsRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/monitors/$id': typeof AppMonitorsIdRouteRouteWithChildren
+  '/_app/monitors/new': typeof AppMonitorsNewRoute
+  '/_app/monitors/': typeof AppMonitorsIndexRoute
+  '/_app/monitors/$id/checks': typeof AppMonitorsIdChecksRoute
+  '/_app/monitors/$id/incidents': typeof AppMonitorsIdIncidentsRoute
+  '/_app/monitors/$id/settings': typeof AppMonitorsIdSettingsRoute
+  '/_app/monitors/$id/': typeof AppMonitorsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/login'
-    | '/setup'
+    | '/status'
+    | '/monitors'
     | '/incidents'
     | '/notifications'
     | '/settings'
-    | '/status/$slug'
-    | '/monitors/$monitorId'
+    | '/monitors/$id'
     | '/monitors/new'
-    | '/settings/$section'
-    | '/status-pages/new'
-    | '/api/auth/$'
-    | '/api/push/$token'
     | '/monitors/'
-    | '/settings/'
-    | '/status-pages/'
-    | '/monitors/$monitorId/incidents'
-    | '/monitors/$monitorId/logs'
-    | '/monitors/$monitorId/settings'
-    | '/status-pages/$pageId/edit'
-    | '/monitors/$monitorId/'
+    | '/monitors/$id/checks'
+    | '/monitors/$id/incidents'
+    | '/monitors/$id/settings'
+    | '/monitors/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    | '/'
     | '/login'
-    | '/setup'
+    | '/status'
     | '/incidents'
     | '/notifications'
-    | '/status/$slug'
-    | '/monitors/new'
-    | '/settings/$section'
-    | '/status-pages/new'
-    | '/api/auth/$'
-    | '/api/push/$token'
-    | '/monitors'
     | '/settings'
-    | '/status-pages'
-    | '/monitors/$monitorId/incidents'
-    | '/monitors/$monitorId/logs'
-    | '/monitors/$monitorId/settings'
-    | '/status-pages/$pageId/edit'
-    | '/monitors/$monitorId'
+    | '/'
+    | '/monitors/new'
+    | '/monitors'
+    | '/monitors/$id/checks'
+    | '/monitors/$id/incidents'
+    | '/monitors/$id/settings'
+    | '/monitors/$id'
   id:
     | '__root__'
-    | '/_admin'
+    | '/_app'
     | '/login'
-    | '/setup'
-    | '/_admin/'
-    | '/_admin/incidents'
-    | '/_admin/notifications'
-    | '/_admin/settings'
-    | '/status/$slug'
-    | '/_admin/monitors/$monitorId'
-    | '/_admin/monitors/new'
-    | '/_admin/settings/$section'
-    | '/_admin/status-pages/new'
-    | '/api/auth/$'
-    | '/api/push/$token'
-    | '/_admin/monitors/'
-    | '/_admin/settings/'
-    | '/_admin/status-pages/'
-    | '/_admin/monitors/$monitorId/incidents'
-    | '/_admin/monitors/$monitorId/logs'
-    | '/_admin/monitors/$monitorId/settings'
-    | '/_admin/status-pages/$pageId/edit'
-    | '/_admin/monitors/$monitorId/'
+    | '/status'
+    | '/_app/monitors'
+    | '/_app/incidents'
+    | '/_app/notifications'
+    | '/_app/settings'
+    | '/_app/'
+    | '/_app/monitors/$id'
+    | '/_app/monitors/new'
+    | '/_app/monitors/'
+    | '/_app/monitors/$id/checks'
+    | '/_app/monitors/$id/incidents'
+    | '/_app/monitors/$id/settings'
+    | '/_app/monitors/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  AdminRouteRoute: typeof AdminRouteRouteWithChildren
+  AppRouteRoute: typeof AppRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
-  SetupRoute: typeof SetupRoute
-  StatusSlugRoute: typeof StatusSlugRoute
-  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
-  ApiPushTokenRoute: typeof ApiPushTokenRoute
+  StatusRoute: typeof StatusRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/_admin': {
-      id: '/_admin'
+    '/_app': {
+      id: '/_app'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AdminRouteRouteImport
+      preLoaderRoute: typeof AppRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -313,231 +220,157 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/setup': {
-      id: '/setup'
-      path: '/setup'
-      fullPath: '/setup'
-      preLoaderRoute: typeof SetupRouteImport
+    '/status': {
+      id: '/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof StatusRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_admin/': {
-      id: '/_admin/'
-      path: ''
+    '/_app/': {
+      id: '/_app/'
+      path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof AdminIndexRouteRouteImport
-      parentRoute: typeof AdminRouteRoute
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_admin/incidents': {
-      id: '/_admin/incidents'
+    '/_app/incidents': {
+      id: '/_app/incidents'
       path: '/incidents'
       fullPath: '/incidents'
-      preLoaderRoute: typeof AdminIncidentsRouteRouteImport
-      parentRoute: typeof AdminRouteRoute
+      preLoaderRoute: typeof AppIncidentsRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_admin/notifications': {
-      id: '/_admin/notifications'
+    '/_app/monitors': {
+      id: '/_app/monitors'
+      path: '/monitors'
+      fullPath: '/monitors'
+      preLoaderRoute: typeof AppMonitorsRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/notifications': {
+      id: '/_app/notifications'
       path: '/notifications'
       fullPath: '/notifications'
-      preLoaderRoute: typeof AdminNotificationsRouteRouteImport
-      parentRoute: typeof AdminRouteRoute
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/_admin/settings': {
-      id: '/_admin/settings'
+    '/_app/settings': {
+      id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
-      preLoaderRoute: typeof AdminSettingsRouteRouteImport
-      parentRoute: typeof AdminRouteRoute
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRouteRoute
     }
-    '/status/$slug': {
-      id: '/status/$slug'
-      path: '/status/$slug'
-      fullPath: '/status/$slug'
-      preLoaderRoute: typeof StatusSlugRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_admin/monitors/': {
-      id: '/_admin/monitors/'
-      path: '/monitors'
+    '/_app/monitors/': {
+      id: '/_app/monitors/'
+      path: '/'
       fullPath: '/monitors/'
-      preLoaderRoute: typeof AdminMonitorsIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
+      preLoaderRoute: typeof AppMonitorsIndexRouteImport
+      parentRoute: typeof AppMonitorsRouteRoute
     }
-    '/_admin/monitors/$monitorId': {
-      id: '/_admin/monitors/$monitorId'
-      path: '/monitors/$monitorId'
-      fullPath: '/monitors/$monitorId'
-      preLoaderRoute: typeof AdminMonitorsMonitorIdRouteRouteImport
-      parentRoute: typeof AdminRouteRoute
+    '/_app/monitors/$id': {
+      id: '/_app/monitors/$id'
+      path: '/$id'
+      fullPath: '/monitors/$id'
+      preLoaderRoute: typeof AppMonitorsIdRouteRouteImport
+      parentRoute: typeof AppMonitorsRouteRoute
     }
-    '/_admin/monitors/new': {
-      id: '/_admin/monitors/new'
-      path: '/monitors/new'
+    '/_app/monitors/new': {
+      id: '/_app/monitors/new'
+      path: '/new'
       fullPath: '/monitors/new'
-      preLoaderRoute: typeof AdminMonitorsNewRouteImport
-      parentRoute: typeof AdminRouteRoute
+      preLoaderRoute: typeof AppMonitorsNewRouteImport
+      parentRoute: typeof AppMonitorsRouteRoute
     }
-    '/_admin/settings/': {
-      id: '/_admin/settings/'
+    '/_app/monitors/$id/': {
+      id: '/_app/monitors/$id/'
       path: '/'
-      fullPath: '/settings/'
-      preLoaderRoute: typeof AdminSettingsIndexRouteImport
-      parentRoute: typeof AdminSettingsRouteRoute
+      fullPath: '/monitors/$id/'
+      preLoaderRoute: typeof AppMonitorsIdIndexRouteImport
+      parentRoute: typeof AppMonitorsIdRouteRoute
     }
-    '/_admin/settings/$section': {
-      id: '/_admin/settings/$section'
-      path: '/$section'
-      fullPath: '/settings/$section'
-      preLoaderRoute: typeof AdminSettingsSectionRouteImport
-      parentRoute: typeof AdminSettingsRouteRoute
+    '/_app/monitors/$id/checks': {
+      id: '/_app/monitors/$id/checks'
+      path: '/checks'
+      fullPath: '/monitors/$id/checks'
+      preLoaderRoute: typeof AppMonitorsIdChecksRouteImport
+      parentRoute: typeof AppMonitorsIdRouteRoute
     }
-    '/_admin/status-pages/': {
-      id: '/_admin/status-pages/'
-      path: '/status-pages'
-      fullPath: '/status-pages/'
-      preLoaderRoute: typeof AdminStatusPagesIndexRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/_admin/status-pages/new': {
-      id: '/_admin/status-pages/new'
-      path: '/status-pages/new'
-      fullPath: '/status-pages/new'
-      preLoaderRoute: typeof AdminStatusPagesNewRouteImport
-      parentRoute: typeof AdminRouteRoute
-    }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/push/$token': {
-      id: '/api/push/$token'
-      path: '/api/push/$token'
-      fullPath: '/api/push/$token'
-      preLoaderRoute: typeof ApiPushTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_admin/monitors/$monitorId/': {
-      id: '/_admin/monitors/$monitorId/'
-      path: '/'
-      fullPath: '/monitors/$monitorId/'
-      preLoaderRoute: typeof AdminMonitorsMonitorIdIndexRouteImport
-      parentRoute: typeof AdminMonitorsMonitorIdRouteRoute
-    }
-    '/_admin/monitors/$monitorId/incidents': {
-      id: '/_admin/monitors/$monitorId/incidents'
+    '/_app/monitors/$id/incidents': {
+      id: '/_app/monitors/$id/incidents'
       path: '/incidents'
-      fullPath: '/monitors/$monitorId/incidents'
-      preLoaderRoute: typeof AdminMonitorsMonitorIdIncidentsRouteImport
-      parentRoute: typeof AdminMonitorsMonitorIdRouteRoute
+      fullPath: '/monitors/$id/incidents'
+      preLoaderRoute: typeof AppMonitorsIdIncidentsRouteImport
+      parentRoute: typeof AppMonitorsIdRouteRoute
     }
-    '/_admin/monitors/$monitorId/logs': {
-      id: '/_admin/monitors/$monitorId/logs'
-      path: '/logs'
-      fullPath: '/monitors/$monitorId/logs'
-      preLoaderRoute: typeof AdminMonitorsMonitorIdLogsRouteImport
-      parentRoute: typeof AdminMonitorsMonitorIdRouteRoute
-    }
-    '/_admin/monitors/$monitorId/settings': {
-      id: '/_admin/monitors/$monitorId/settings'
+    '/_app/monitors/$id/settings': {
+      id: '/_app/monitors/$id/settings'
       path: '/settings'
-      fullPath: '/monitors/$monitorId/settings'
-      preLoaderRoute: typeof AdminMonitorsMonitorIdSettingsRouteImport
-      parentRoute: typeof AdminMonitorsMonitorIdRouteRoute
-    }
-    '/_admin/status-pages/$pageId/edit': {
-      id: '/_admin/status-pages/$pageId/edit'
-      path: '/status-pages/$pageId/edit'
-      fullPath: '/status-pages/$pageId/edit'
-      preLoaderRoute: typeof AdminStatusPagesPageIdEditRouteImport
-      parentRoute: typeof AdminRouteRoute
+      fullPath: '/monitors/$id/settings'
+      preLoaderRoute: typeof AppMonitorsIdSettingsRouteImport
+      parentRoute: typeof AppMonitorsIdRouteRoute
     }
   }
 }
 
-interface AdminSettingsRouteRouteChildren {
-  AdminSettingsSectionRoute: typeof AdminSettingsSectionRoute
-  AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
+interface AppMonitorsIdRouteRouteChildren {
+  AppMonitorsIdChecksRoute: typeof AppMonitorsIdChecksRoute
+  AppMonitorsIdIncidentsRoute: typeof AppMonitorsIdIncidentsRoute
+  AppMonitorsIdSettingsRoute: typeof AppMonitorsIdSettingsRoute
+  AppMonitorsIdIndexRoute: typeof AppMonitorsIdIndexRoute
 }
 
-const AdminSettingsRouteRouteChildren: AdminSettingsRouteRouteChildren = {
-  AdminSettingsSectionRoute: AdminSettingsSectionRoute,
-  AdminSettingsIndexRoute: AdminSettingsIndexRoute,
+const AppMonitorsIdRouteRouteChildren: AppMonitorsIdRouteRouteChildren = {
+  AppMonitorsIdChecksRoute: AppMonitorsIdChecksRoute,
+  AppMonitorsIdIncidentsRoute: AppMonitorsIdIncidentsRoute,
+  AppMonitorsIdSettingsRoute: AppMonitorsIdSettingsRoute,
+  AppMonitorsIdIndexRoute: AppMonitorsIdIndexRoute,
 }
 
-const AdminSettingsRouteRouteWithChildren =
-  AdminSettingsRouteRoute._addFileChildren(AdminSettingsRouteRouteChildren)
+const AppMonitorsIdRouteRouteWithChildren =
+  AppMonitorsIdRouteRoute._addFileChildren(AppMonitorsIdRouteRouteChildren)
 
-interface AdminMonitorsMonitorIdRouteRouteChildren {
-  AdminMonitorsMonitorIdIncidentsRoute: typeof AdminMonitorsMonitorIdIncidentsRoute
-  AdminMonitorsMonitorIdLogsRoute: typeof AdminMonitorsMonitorIdLogsRoute
-  AdminMonitorsMonitorIdSettingsRoute: typeof AdminMonitorsMonitorIdSettingsRoute
-  AdminMonitorsMonitorIdIndexRoute: typeof AdminMonitorsMonitorIdIndexRoute
+interface AppMonitorsRouteRouteChildren {
+  AppMonitorsIdRouteRoute: typeof AppMonitorsIdRouteRouteWithChildren
+  AppMonitorsNewRoute: typeof AppMonitorsNewRoute
+  AppMonitorsIndexRoute: typeof AppMonitorsIndexRoute
 }
 
-const AdminMonitorsMonitorIdRouteRouteChildren: AdminMonitorsMonitorIdRouteRouteChildren =
-  {
-    AdminMonitorsMonitorIdIncidentsRoute: AdminMonitorsMonitorIdIncidentsRoute,
-    AdminMonitorsMonitorIdLogsRoute: AdminMonitorsMonitorIdLogsRoute,
-    AdminMonitorsMonitorIdSettingsRoute: AdminMonitorsMonitorIdSettingsRoute,
-    AdminMonitorsMonitorIdIndexRoute: AdminMonitorsMonitorIdIndexRoute,
-  }
-
-const AdminMonitorsMonitorIdRouteRouteWithChildren =
-  AdminMonitorsMonitorIdRouteRoute._addFileChildren(
-    AdminMonitorsMonitorIdRouteRouteChildren,
-  )
-
-interface AdminRouteRouteChildren {
-  AdminIndexRouteRoute: typeof AdminIndexRouteRoute
-  AdminIncidentsRouteRoute: typeof AdminIncidentsRouteRoute
-  AdminNotificationsRouteRoute: typeof AdminNotificationsRouteRoute
-  AdminSettingsRouteRoute: typeof AdminSettingsRouteRouteWithChildren
-  AdminMonitorsMonitorIdRouteRoute: typeof AdminMonitorsMonitorIdRouteRouteWithChildren
-  AdminMonitorsNewRoute: typeof AdminMonitorsNewRoute
-  AdminStatusPagesNewRoute: typeof AdminStatusPagesNewRoute
-  AdminMonitorsIndexRoute: typeof AdminMonitorsIndexRoute
-  AdminStatusPagesIndexRoute: typeof AdminStatusPagesIndexRoute
-  AdminStatusPagesPageIdEditRoute: typeof AdminStatusPagesPageIdEditRoute
+const AppMonitorsRouteRouteChildren: AppMonitorsRouteRouteChildren = {
+  AppMonitorsIdRouteRoute: AppMonitorsIdRouteRouteWithChildren,
+  AppMonitorsNewRoute: AppMonitorsNewRoute,
+  AppMonitorsIndexRoute: AppMonitorsIndexRoute,
 }
 
-const AdminRouteRouteChildren: AdminRouteRouteChildren = {
-  AdminIndexRouteRoute: AdminIndexRouteRoute,
-  AdminIncidentsRouteRoute: AdminIncidentsRouteRoute,
-  AdminNotificationsRouteRoute: AdminNotificationsRouteRoute,
-  AdminSettingsRouteRoute: AdminSettingsRouteRouteWithChildren,
-  AdminMonitorsMonitorIdRouteRoute:
-    AdminMonitorsMonitorIdRouteRouteWithChildren,
-  AdminMonitorsNewRoute: AdminMonitorsNewRoute,
-  AdminStatusPagesNewRoute: AdminStatusPagesNewRoute,
-  AdminMonitorsIndexRoute: AdminMonitorsIndexRoute,
-  AdminStatusPagesIndexRoute: AdminStatusPagesIndexRoute,
-  AdminStatusPagesPageIdEditRoute: AdminStatusPagesPageIdEditRoute,
+const AppMonitorsRouteRouteWithChildren =
+  AppMonitorsRouteRoute._addFileChildren(AppMonitorsRouteRouteChildren)
+
+interface AppRouteRouteChildren {
+  AppMonitorsRouteRoute: typeof AppMonitorsRouteRouteWithChildren
+  AppIncidentsRoute: typeof AppIncidentsRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
+  AppSettingsRoute: typeof AppSettingsRoute
+  AppIndexRoute: typeof AppIndexRoute
 }
 
-const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
-  AdminRouteRouteChildren,
+const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppMonitorsRouteRoute: AppMonitorsRouteRouteWithChildren,
+  AppIncidentsRoute: AppIncidentsRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
+  AppSettingsRoute: AppSettingsRoute,
+  AppIndexRoute: AppIndexRoute,
+}
+
+const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
+  AppRouteRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
-  AdminRouteRoute: AdminRouteRouteWithChildren,
+  AppRouteRoute: AppRouteRouteWithChildren,
   LoginRoute: LoginRoute,
-  SetupRoute: SetupRoute,
-  StatusSlugRoute: StatusSlugRoute,
-  ApiAuthSplatRoute: ApiAuthSplatRoute,
-  ApiPushTokenRoute: ApiPushTokenRoute,
+  StatusRoute: StatusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

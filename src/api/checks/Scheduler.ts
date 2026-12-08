@@ -1,0 +1,134 @@
+// Runs the checks that are due. A cron fires it once a minute (Api.ts): Cloudflare's free plan
+// gives every invocation 50 subrequests, shared with the alerts sent after the checks
+// (`MAX_DELIVERIES_PER_RUN`), so one run probes at most `MAX_CHECKS_PER_RUN` monitors and leaves
+// the rest for the next minute, oldest due first.
+import { and, asc, eq, isNull, lte } from "drizzle-orm";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import { batch, type BatchQuery, Db } from "../persistence/Database.ts";
+import { checks, deliveries, incidents, monitorChannels, monitors } from "../persistence/schema.ts";
+import * as Probe from "./Probe.ts";
+import { transition } from "./transition.ts";
+
+export const MAX_CHECKS_PER_RUN = 40;
+const CONCURRENCY = 10;
+
+export class Scheduler extends Context.Service<
+  Scheduler,
+  {
+    /** Probes every monitor due at `now` (the cron's scheduled time) and records the results. */
+    readonly runDue: (now: number) => Effect.Effect<{ readonly checked: number }>;
+  }
+>()("uptime-zero/checks/Scheduler") {}
+
+const make = Effect.gen(function* () {
+  const db = yield* Db;
+  const probe = yield* Probe.Probe;
+
+  type DueMonitor = typeof monitors.$inferSelect;
+
+  /**
+   * One D1 batch per check: the check row, the incident change, the alerts it queues and the
+   * monitor's new state land together. The monitor update is guarded on the status the check started from, so a run that
+   * overlaps another one, or an edit, cannot record a stale transition.
+   */
+  const record = Effect.fn("Scheduler.record")(function* (
+    monitor: DueMonitor,
+    result: Probe.ProbeResult,
+    now: number,
+  ) {
+    const next = transition(monitor.status, result.ok);
+    const writes: Array<BatchQuery> = [
+      db.insert(checks).values({ monitorId: monitor.id, checkedAt: now, ...result }),
+      db
+        .update(monitors)
+        .set({
+          status: next.status,
+          lastCheckedAt: now,
+          lastLatencyMs: result.latencyMs,
+          lastError: result.error,
+          nextCheckAt: now + monitor.intervalMinutes * 60_000,
+        })
+        .where(and(eq(monitors.id, monitor.id), eq(monitors.status, monitor.status))),
+    ];
+    if (next.incident === "open") {
+      writes.push(
+        db
+          .insert(incidents)
+          .values({
+            id: crypto.randomUUID(),
+            monitorId: monitor.id,
+            startedAt: now,
+            cause: result.error ?? "Check failed",
+          })
+          .onConflictDoNothing(),
+      );
+    }
+    if (next.incident !== "none") {
+      // Only a status change reads the monitor's channels, so a steady run costs no extra query.
+      const subscribed = yield* db
+        .select({ channelId: monitorChannels.channelId })
+        .from(monitorChannels)
+        .where(eq(monitorChannels.monitorId, monitor.id));
+      if (subscribed.length > 0) {
+        const down = next.incident === "open";
+        writes.push(
+          db.insert(deliveries).values(
+            subscribed.map(({ channelId }) => ({
+              channelId,
+              monitorId: monitor.id,
+              status: down ? ("down" as const) : ("up" as const),
+              at: now,
+              cause: down ? (result.error ?? "Check failed") : null,
+              nextAttemptAt: now,
+            })),
+          ),
+        );
+      }
+    }
+    if (next.incident === "resolve") {
+      writes.push(
+        db
+          .update(incidents)
+          .set({ resolvedAt: now })
+          .where(and(eq(incidents.monitorId, monitor.id), isNull(incidents.resolvedAt))),
+      );
+    }
+    yield* batch(db, writes);
+    if (next.incident !== "none") {
+      yield* Effect.logInfo("Monitor changed status", {
+        monitorId: monitor.id,
+        status: next.status,
+      });
+    }
+  });
+
+  const runDue = Effect.fn("Scheduler.runDue")(function* (now: number) {
+    const due = yield* db
+      .select()
+      .from(monitors)
+      .where(and(eq(monitors.paused, false), lte(monitors.nextCheckAt, now)))
+      .orderBy(asc(monitors.nextCheckAt))
+      .limit(MAX_CHECKS_PER_RUN);
+
+    yield* Effect.forEach(
+      due,
+      (monitor) =>
+        probe.run(monitor).pipe(
+          Effect.flatMap((result) => record(monitor, result, now)),
+          // One monitor's failed write must not stop the others.
+          Effect.catchCause((cause) =>
+            Effect.logError("Failed to record a check", { monitorId: monitor.id, cause }),
+          ),
+        ),
+      { concurrency: CONCURRENCY, discard: true },
+    );
+    return { checked: due.length };
+  }, Effect.orDie);
+
+  return Scheduler.of({ runDue });
+});
+
+export const layer = Layer.effect(Scheduler, make);

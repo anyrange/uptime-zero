@@ -1,180 +1,84 @@
-import type { ReactNode } from "react";
+import { useAtomRefresh } from "@effect/atom-react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
-import { useForm } from "@tanstack/react-form";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect, useHydrated } from "@tanstack/react-router";
-
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import {
-  sessionQueryOptions,
-  setupStateQueryOptions,
-  useLoginMutation,
-} from "@/lib/api/auth";
-import { firstFieldError } from "@/lib/form-errors";
-import { SignInInput } from "@/lib/schemas/auth";
-import { m } from "@/paraglide/messages.js";
+import { Button } from "#/components/ui/button.tsx";
+import { Field, FieldError, FieldGroup, FieldLabel } from "#/components/ui/field.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import { sessionAtom } from "#/lib/rpc.ts";
+import { type SignInResult, signIn } from "#/lib/session.ts";
+import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/login")({
-  beforeLoad: async ({ context: { queryClient } }) => {
-    const [setup, session] = await Promise.all([
-      queryClient.ensureQueryData(setupStateQueryOptions()),
-      queryClient.ensureQueryData(sessionQueryOptions()),
-    ]);
-
-    if (!setup.hasAdmin) {
-      throw redirect({ to: "/setup" });
-    }
-
-    if (session.user) {
-      throw redirect({ to: "/" });
-    }
-  },
-  component: LoginRoute,
+  head: () => ({ meta: [{ title: m.login_title() }] }),
+  component: Login,
 });
 
-function LoginRoute() {
-  const { data: setup } = useSuspenseQuery(setupStateQueryOptions());
-  const navigate = Route.useNavigate();
-  // Before hydration the form would submit natively, putting the password
-  // in the URL, so it only becomes submittable once React owns it.
-  const hydrated = useHydrated();
-  const mutation = useLoginMutation();
+const failureMessage = (result: Exclude<SignInResult, "ok">) =>
+  ({
+    invalid: m.login_invalid(),
+    "rate-limited": m.login_rate_limited(),
+    failed: m.login_failed(),
+  })[result];
 
-  const form = useForm({
-    defaultValues: {
-      email: "",
-      password: "",
-    },
-    validators: {
-      onSubmit: SignInInput,
-    },
-    // Failures render from `mutation.error` below the fields.
-    onSubmit: ({ value }) =>
-      mutation.mutate(value, { onSuccess: () => void navigate({ to: "/" }) }),
-  });
+function Login() {
+  const navigate = useNavigate();
+  const refreshSession = useAtomRefresh(sessionAtom);
+  const [password, setPassword] = useState("");
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<Exclude<SignInResult, "ok">>();
 
   return (
-    <AuthFrame>
-      <AuthFrameHeader>
-        <AuthFrameEyebrow>{setup.appName}</AuthFrameEyebrow>
-        <AuthFrameTitle>{m.auth_sign_in()}</AuthFrameTitle>
-      </AuthFrameHeader>
-      <AuthFrameBody>
-        <AuthCard>
+    <main className="grid min-h-svh lg:grid-cols-2">
+      <div className="flex flex-col p-4">
+        <div className="flex items-center gap-2.5">
+          <img src="/logo.svg" alt="" className="size-7 rounded-md" />
+          <span className="text-sm font-medium">{m.app_name()}</span>
+        </div>
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8">
+          <div className="flex flex-col gap-1 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight">{m.login_title()}</h1>
+            <p className="font-mono text-sm text-muted-foreground">{m.login_description()}</p>
+          </div>
           <form
-            className="grid gap-4"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
-              event.stopPropagation();
-              void form.handleSubmit();
+              setPending(true);
+              const result = await signIn(password);
+              setPending(false);
+              if (result !== "ok") return setFailure(result);
+              refreshSession();
+              await navigate({ to: "/" });
             }}
           >
-            <form.Field name="email">
-              {(field) => (
-                <Field
-                  data-invalid={
-                    field.state.meta.isTouched && !field.state.meta.isValid
-                  }
-                >
-                  <FieldLabel htmlFor={field.name}>
-                    {m.common_email()}
-                  </FieldLabel>
-                  <Input
-                    aria-invalid={
-                      field.state.meta.isTouched && !field.state.meta.isValid
-                    }
-                    id={field.name}
-                    name={field.name}
-                    onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.target.value)}
-                    type="email"
-                    value={field.state.value}
-                  />
-                  {field.state.meta.isTouched ? (
-                    <FieldError>
-                      {firstFieldError(field.state.meta.errors)}
-                    </FieldError>
-                  ) : null}
-                </Field>
-              )}
-            </form.Field>
-            <form.Field name="password">
-              {(field) => (
-                <Field
-                  data-invalid={
-                    field.state.meta.isTouched && !field.state.meta.isValid
-                  }
-                >
-                  <FieldLabel htmlFor={field.name}>
-                    {m.common_password()}
-                  </FieldLabel>
-                  <Input
-                    aria-invalid={
-                      field.state.meta.isTouched && !field.state.meta.isValid
-                    }
-                    id={field.name}
-                    name={field.name}
-                    onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.target.value)}
-                    type="password"
-                    value={field.state.value}
-                  />
-                  {field.state.meta.isTouched ? (
-                    <FieldError>
-                      {firstFieldError(field.state.meta.errors)}
-                    </FieldError>
-                  ) : null}
-                </Field>
-              )}
-            </form.Field>
-            {mutation.error ? (
-              <p className="text-sm text-destructive">
-                {mutation.error.message}
-              </p>
-            ) : null}
-            <Button disabled={!hydrated || mutation.isPending} type="submit">
-              {m.auth_sign_in()}
-            </Button>
+            <FieldGroup>
+              <Field data-invalid={failure !== undefined}>
+                <FieldLabel htmlFor="password">{m.login_password()}</FieldLabel>
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  autoFocus
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  aria-invalid={failure !== undefined}
+                />
+                {failure !== undefined && <FieldError>{failureMessage(failure)}</FieldError>}
+              </Field>
+              <Button type="submit" disabled={pending}>
+                {m.login_submit()}
+              </Button>
+            </FieldGroup>
           </form>
-        </AuthCard>
-      </AuthFrameBody>
-    </AuthFrame>
-  );
-}
-
-function AuthFrame({ children }: { children: ReactNode }) {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10 text-foreground">
-      <div className="w-full max-w-md">{children}</div>
+        </div>
+      </div>
+      <div className="hidden flex-col justify-center gap-4 border-l bg-card p-16 lg:flex">
+        <p className="max-w-md text-3xl font-semibold tracking-tight">{m.login_pitch_title()}</p>
+        <p className="max-w-md font-mono text-sm text-muted-foreground">
+          {m.login_pitch_description()}
+        </p>
+      </div>
     </main>
   );
-}
-
-function AuthFrameHeader({ children }: { children: ReactNode }) {
-  return <div>{children}</div>;
-}
-
-function AuthFrameEyebrow({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-xs font-medium text-muted-foreground uppercase">
-      {children}
-    </p>
-  );
-}
-
-function AuthFrameTitle({ children }: { children: ReactNode }) {
-  return (
-    <h1 className="mt-2 text-3xl font-semibold tracking-tight">{children}</h1>
-  );
-}
-
-function AuthFrameBody({ children }: { children: ReactNode }) {
-  return <div className="mt-6">{children}</div>;
-}
-
-function AuthCard({ children }: { children: ReactNode }) {
-  return <Card className="px-6 py-6">{children}</Card>;
 }

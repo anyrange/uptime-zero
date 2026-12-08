@@ -1,876 +1,268 @@
 {
-  "$schema": "https://inlang.com/schema/message-format",
-  "common_uptime": "Uptime",
-  "common_edge_uptime": "Uptime Zero",
-  "common_edge_monitoring": "Edge monitoring",
-  "common_app_version": "App version {version}",
-  "common_loading": "Loading",
-  "common_never": "Never",
-  "common_unknown": "Unknown",
-  "common_just_now": "Just now",
-  "common_seconds_ago": [
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "app_name": "Uptime Zero",
+  "nav_monitors": "Monitors",
+  "nav_incidents": "Incidents",
+  "nav_status_page": "Status page",
+  "sign_out": "Sign out",
+  "cancel": "Cancel",
+  "save": "Save",
+  "delete": "Delete",
+  "action_failed": "That didn't work. Try again.",
+  "error_title": "Something went wrong",
+  "error_description": "The data couldn't be loaded. Check your connection and reload the page.",
+  "not_found_title": "Page not found",
+  "not_found_description": "There's nothing at this address.",
+  "not_found_back": "Back to monitors",
+  "login_title": "Sign in",
+  "login_description": "Enter the admin password to continue.",
+  "login_password": "Password",
+  "login_submit": "Sign in",
+  "login_invalid": "That password is incorrect.",
+  "login_rate_limited": "Too many attempts. Wait a minute and try again.",
+  "login_failed": "Couldn't sign in. Try again.",
+  "status_up": "Up",
+  "status_down": "Down",
+  "status_pending": "Pending",
+  "status_paused": "Paused",
+  "status_no_data": "No data",
+  "checks_recent_label": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} second ago",
-        "countPlural=other": "{count} seconds ago"
+        "countPlural=one": "The last check",
+        "countPlural=other": "The last {count} checks"
       }
     }
   ],
-  "common_minutes_ago": [
+  "status_days_label": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} minute ago",
-        "countPlural=other": "{count} minutes ago"
+        "countPlural=one": "Uptime for the last day",
+        "countPlural=other": "Uptime for the last {count} days"
       }
     }
   ],
-  "common_hours_ago": [
+  "monitors_empty_title": "No monitors yet",
+  "monitors_empty_description": "Add a monitor to start checking a URL on a schedule.",
+  "monitors_recent_checks": "Recent checks",
+  "monitors_uptime_24h": "Uptime (24h)",
+  "monitors_latency": "Latency",
+  "monitor_new": "New monitor",
+  "monitor_create": "Create monitor",
+  "monitor_name": "Name",
+  "monitor_name_invalid": "Enter a name of up to 100 characters.",
+  "monitor_url": "URL",
+  "monitor_url_invalid": "Enter an http or https URL.",
+  "monitor_method": "Method",
+  "monitor_method_description": "HEAD is lighter, but some servers only answer GET.",
+  "monitor_interval": "Check every (minutes)",
+  "monitor_interval_description": "Checks run once a minute at most.",
+  "monitor_interval_invalid": "Enter a whole number from {min} to {max}.",
+  "monitor_timeout": "Timeout (seconds)",
+  "monitor_timeout_invalid": "Enter a whole number from {min} to {max}.",
+  "monitor_public": "Show on the status page",
+  "monitor_save_failed": "Couldn't save the monitor. Try again.",
+  "monitor_pause": "Pause",
+  "monitor_resume": "Resume",
+  "monitor_delete_title": "Delete {name}?",
+  "monitor_delete_description": "Its checks and incidents are deleted too. This can't be undone.",
+  "monitor_uptime_24h": "Uptime, 24 hours",
+  "monitor_uptime_7d": "Uptime, 7 days",
+  "monitor_uptime_30d": "Uptime, 30 days",
+  "monitor_last_check": "Last check",
+  "monitor_never_checked": "Not checked yet",
+  "monitor_checks": "Recent checks",
+  "incidents_empty_title": "No incidents",
+  "incidents_empty_description": "Nothing has gone down yet.",
+  "incident_monitor": "Monitor",
+  "incident_cause": "Cause",
+  "incident_started": "Started",
+  "incident_duration": "Duration",
+  "incident_ongoing": "Ongoing",
+  "status_page_title": "Status",
+  "status_page_all_up": "Everything is running",
+  "status_page_some_down": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} hour ago",
-        "countPlural=other": "{count} hours ago"
+        "countPlural=one": "1 service is down",
+        "countPlural=other": "{count} services are down"
       }
     }
   ],
-  "common_days_ago": [
+  "status_page_empty": "Monitors marked public show up here.",
+  "app_tagline": "Uptime monitoring",
+  "nav_overview": "Overview",
+  "search": "Search",
+  "search_description": "Jump to a page or a monitor.",
+  "search_placeholder": "Type a page or monitor name…",
+  "search_empty": "Nothing matches.",
+  "search_pages": "Pages",
+  "overview_all_clear": "Nothing needs your attention",
+  "overview_some_down": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} day ago",
+        "countPlural=one": "1 monitor is down",
+        "countPlural=other": "{count} monitors are down"
+      }
+    }
+  ],
+  "overview_open_incidents": "Open incidents",
+  "overview_open": "Open",
+  "overview_open_hint": "Stays here until resolved",
+  "overview_open_empty_title": "All clear",
+  "overview_open_empty_description": "Monitors that go down show up here.",
+  "overview_resolved": "Resolved",
+  "overview_resolved_hint": "Last 7 days",
+  "overview_resolved_empty_title": "Quiet week",
+  "overview_resolved_empty_description": "Nothing was resolved in the last 7 days.",
+  "monitors_description": "Endpoints checked on a schedule.",
+  "monitors_filter": "Filter by name or URL",
+  "monitors_filter_empty_title": "No matches",
+  "monitors_filter_empty_description": "No monitor has that in its name or URL.",
+  "monitors_last_checked": "Last checked",
+  "monitor_new_description": "Check an HTTP endpoint on a schedule.",
+  "monitor_tab_overview": "Overview",
+  "monitor_tab_checks": "Checks",
+  "monitor_tab_incidents": "Incidents",
+  "monitor_tab_settings": "Settings",
+  "monitor_latency": "Latency",
+  "monitor_latency_hint": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "From the last check",
+        "countPlural=other": "From the last {count} checks"
+      }
+    }
+  ],
+  "monitor_never_checked_description": "The first check runs within a minute.",
+  "monitor_saved": "Monitor saved",
+  "monitor_danger_zone": "Danger zone",
+  "monitor_delete": "Delete monitor",
+  "latency_chart_label": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Response time of the last check",
+        "countPlural=other": "Response times of the last {count} checks"
+      }
+    }
+  ],
+  "check_time": "Time",
+  "check_result": "Result",
+  "check_status_code": "Status code",
+  "check_error": "Error",
+  "incident_ongoing_since": "Started {time}",
+  "incident_lasted": "Lasted {duration}",
+  "incidents_description": "Every time a monitor went down, newest first.",
+  "status_page_description": "Live availability of our services.",
+  "status_page_empty_title": "No services listed",
+  "status_page_days_ago": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 day ago",
         "countPlural=other": "{count} days ago"
       }
     }
   ],
-  "common_seconds_from_now": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "in {count} second",
-        "countPlural=other": "in {count} seconds"
-      }
-    }
-  ],
-  "common_minutes_from_now": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "in {count} minute",
-        "countPlural=other": "in {count} minutes"
-      }
-    }
-  ],
-  "common_hours_from_now": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "in {count} hour",
-        "countPlural=other": "in {count} hours"
-      }
-    }
-  ],
-  "common_days_from_now": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "in {count} day",
-        "countPlural=other": "in {count} days"
-      }
-    }
-  ],
-  "common_not_available": "N/A",
-  "common_no_data": "No data",
-  "common_no_details": "No details",
-  "common_healthy": "Healthy",
-  "common_none": "None",
-  "common_back": "Back",
-  "common_create": "Create",
-  "common_cancel": "Cancel",
-  "common_delete": "Delete",
-  "common_save": "Save",
-  "common_saved": "Saved",
-  "common_close": "Close",
-  "common_edit": "Edit",
-  "common_actions": "Actions",
-  "common_status": "Status",
-  "common_type": "Type",
-  "common_name": "Name",
-  "common_email": "Email",
-  "common_password": "Password",
-  "common_search": "Search",
-  "command_title": "Command palette",
-  "command_description": "Search navigation and records.",
-  "command_placeholder": "Search...",
-  "command_trigger": "Search commands",
-  "command_shortcut": "⌘K",
-  "command_group_navigation": "Navigation",
-  "command_group_actions": "Actions",
-  "command_group_monitors": "Monitors",
-  "command_group_status_pages": "Status pages",
-  "command_no_results": "No results found.",
-  "command_open_overview": "Open overview",
-  "command_open_monitors": "Open monitors",
-  "command_open_incidents": "Open incidents",
-  "command_open_status_pages": "Open status pages",
-  "command_open_notifications": "Open notifications",
-  "command_open_settings": "Open settings",
-  "command_create_monitor": "Create monitor",
-  "command_create_status_page": "Create status page",
-  "command_open_monitor": "Open monitor {name}",
-  "command_open_status_page": "Open status page {title}",
-  "common_interval": "Interval",
-  "common_duration": "Duration",
-  "common_updated": "Updated",
-  "common_open": "Open",
-  "common_closed": "Closed",
-  "common_active": "Active",
-  "common_paused": "Paused",
-  "common_down": "Down",
-  "common_operational": "Up",
-  "common_add": "Add",
-  "common_new": "New",
-  "common_manage": "Manage",
-  "common_pages": "Pages",
-  "common_visibility": "Visibility",
-  "common_public": "Public",
-  "common_dashboard": "Dashboard",
-  "common_private": "Private",
-  "common_enabled": "Enabled",
-  "common_disabled": "Disabled",
-  "common_previous": "Previous",
-  "common_next": "Next",
-  "common_up": "Up",
-  "common_average": "Average",
-  "common_resolved": "Resolved",
-  "common_ms": "{value}ms",
-  "common_seconds_short": "{value}s",
-  "common_minutes_short": "{value}m",
-  "common_hours_short": "{value}h",
-  "common_days_short": "{value}d",
-  "common_hours_minutes_short": "{hours}h {minutes}m",
-  "common_days_hours_short": "{days}d {hours}h",
-  "not_found_code": "404",
-  "not_found_title": "Page not found",
-  "not_found_description": "The page you are looking for does not exist or has been moved.",
-  "not_found_dashboard_action": "Go to dashboard",
-  "common_count_headers": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} header",
-        "countPlural=other": "{count} headers"
-      }
-    }
-  ],
-  "status_page_push_monitor_meta": "Heartbeat monitor",
-  "status_page_recent_incidents_description": "Latest incident updates linked to this public status page.",
-  "auth_sign_in": "Sign in",
-  "auth_create_admin": "Create admin",
-  "auth_admin_login": "Admin login",
-  "auth_log_out": "Log out",
-  "auth_logging_out": "Logging out...",
-  "auth_signed_in": "Signed in",
-  "auth_administrator": "Administrator",
-  "auth_uptime_console": "Uptime Zero console",
-  "auth_account": "Account",
-  "auth_account_settings": "Account settings",
-  "validation_email_valid": "Enter a valid email address.",
-  "validation_password_required": "Password is required.",
-  "validation_name_required": "Name is required.",
-  "validation_password_min_12": "Use at least 12 characters.",
-  "validation_min_one_day": "Use at least 1 day.",
-  "validation_interval_minimum": "Use an interval of at least 60 seconds.",
-  "validation_timeout_positive": "Use a timeout above 0.",
-  "validation_timeout_maximum": "Use a timeout of 30 seconds or less.",
-  "validation_retries_nonnegative": "Retries cannot be negative.",
-  "validation_retries_maximum": "Use no more than 1 retry.",
-  "validation_notification_destinations_maximum": "Choose no more than 8 notification destinations.",
-  "validation_monitor_payload": "Invalid monitor payload.",
-  "validation_target_required": "Target is required.",
-  "validation_dns_assertion_required": "DNS monitors need at least one record assertion.",
-  "validation_notification_grace": "Use a valid notification grace period.",
-  "validation_heartbeat_schedule": "Use a valid heartbeat schedule.",
-  "validation_heartbeat_cron_required": "Cron expression is required.",
-  "validation_heartbeat_cron_invalid": "Use a valid cron expression.",
-  "validation_heartbeat_timezone_required": "Timezone is required.",
-  "validation_heartbeat_timezone_invalid": "Use a valid IANA timezone.",
-  "nav_workspace": "Workspace",
-  "nav_overview": "Overview",
-  "nav_monitors": "Monitors",
-  "nav_incidents": "Incidents",
-  "nav_status_pages": "Status Pages",
-  "nav_new_monitor": "New Monitor",
+  "status_page_today": "Today",
+  "status_page_powered_by": "Powered by",
+  "login_pitch_title": "Know when it breaks, before your users do.",
+  "login_pitch_description": "Uptime Zero checks your endpoints every minute and keeps a public status page, all on the Cloudflare free plan.",
+  "actions": "Actions",
+  "edit": "Edit",
   "nav_notifications": "Notifications",
   "nav_settings": "Settings",
-  "nav_sidebar": "Sidebar",
-  "nav_status_pages_count": "Status pages ({count})",
   "nav_monitors_count": "Monitors ({count})",
-  "nav_no_status_pages": "No status pages found",
-  "nav_no_monitors": "No monitors found",
-  "nav_add_status_page": "Add status page",
-  "nav_add_monitor": "Add monitor",
-  "nav_mobile_sidebar_description": "Displays the mobile sidebar.",
-  "nav_toggle_sidebar": "Toggle Sidebar",
-  "monitor_monitors": "Monitors",
-  "monitor_monitor": "Monitor",
-  "monitor_new": "New monitor",
-  "monitor_description": "Create and manage your monitors.",
-  "monitor_edit": "Edit monitor",
-  "monitor_total": "Total monitors",
-  "monitor_open_incidents": "Open incidents",
-  "monitor_incidents": "Incidents",
-  "monitor_slowest_p95": "Slowest p95",
-  "monitor_no_monitors": "No monitors yet.",
-  "monitor_no_heartbeat_logs": "No heartbeat logs yet.",
-  "monitor_no_heartbeat_history": "No heartbeat history yet.",
-  "monitor_no_latency_samples": "No successful latency samples yet.",
-  "monitor_no_latency_summary": "No latency summary available.",
-  "monitor_no_incidents": "No incidents recorded.",
-  "monitor_delete_title": "Delete monitor?",
-  "monitor_timestamp": "Timestamp",
-  "monitor_code": "Code",
-  "monitor_latency": "Latency",
-  "monitor_source": "Source",
-  "monitor_details": "Details",
-  "monitor_incident": "Incident",
-  "monitor_opened": "Opened",
-  "monitor_resolved": "Resolved",
-  "monitor_target": "Target",
-  "monitor_last_latency": "Last latency",
-  "monitor_last_checked": "Last checked",
-  "monitor_http": "HTTP",
-  "monitor_dns": "DNS",
-  "monitor_push": "Heartbeat",
-  "monitor_assertions": "Assertions",
-  "monitor_no_assertions": "No assertions configured yet.",
-  "monitor_assertions_overview_description": "Expectations the monitor enforces on each run.",
-  "monitor_assertion_label": "Assertion {number}",
-  "monitor_assertion_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} assertion",
-        "countPlural=other": "{count} assertions"
-      }
-    }
-  ],
-  "monitor_interval_assertion_summary": "Every {interval}s · {assertions}",
-  "monitor_notifications": "Notifications",
-  "monitor_notifications_overview_description": "Destinations currently attached to this monitor.",
-  "monitor_no_destinations": "No destinations configured yet.",
-  "monitor_checks": "Checks",
-  "monitor_recorded_check_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} recorded check",
-        "countPlural=other": "{count} recorded checks"
-      }
-    }
-  ],
-  "monitor_successful_check_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} successful check",
-        "countPlural=other": "{count} successful checks"
-      }
-    }
-  ],
-  "monitor_successful_check_ratio": [
-    {
-      "declarations": [
-        "input up",
-        "input total",
-        "local totalPlural = total: plural"
-      ],
-      "selectors": ["totalPlural"],
-      "match": {
-        "totalPlural=one": "{up}/{total} successful check",
-        "totalPlural=other": "{up}/{total} successful checks"
-      }
-    }
-  ],
-  "monitor_check_window_summary": "{total} checks, {up} up",
-  "monitor_no_checks_recorded": "No checks recorded yet.",
-  "monitor_availability": "Availability",
-  "monitor_requests": "Requests",
-  "monitor_overview": "Overview",
-  "monitor_logs": "Logs",
-  "monitor_settings": "Settings",
-  "monitor_navigation": "Monitor navigation",
-  "monitor_configuration": "Monitor configuration",
-  "monitor_configuration_description": "Create a compact monitor configuration with real HTTP or DNS assertions.",
-  "monitor_name": "Monitor name",
-  "monitor_details_description": "Name the monitor and choose what kind of check it should run.",
-  "monitor_type": "Monitor type",
-  "monitor_type_description": "HTTP checks run assertions against the response. DNS checks query records over DNS-over-HTTPS. Heartbeat monitors wait for incoming calls.",
-  "monitor_hostname": "Hostname",
-  "monitor_hostname_placeholder": "example.com",
-  "monitor_url": "URL",
-  "monitor_url_placeholder": "https://example.com/health",
-  "monitor_target_hostname_description": "Use the hostname to resolve.",
-  "monitor_target_push_description": "Heartbeat monitors generate an endpoint after save.",
-  "monitor_target_url_description": "Use the full URL to request.",
-  "monitor_interval_seconds": "Interval (sec, minimum 60)",
-  "monitor_timeout_ms": "Timeout (ms)",
-  "monitor_retries": "Retries",
-  "monitor_request_limits": "Request limits",
-  "monitor_request_limits_description": "Control how long each check can run and how failed attempts are retried.",
-  "monitor_scheduling": "Scheduling",
-  "monitor_scheduling_description": "Choose how often the monitor runs or expects a heartbeat.",
-  "monitor_periodicity": "Periodicity",
-  "monitor_periodicity_description": "Runs every {interval}.",
-  "monitor_active_label": "Active monitor",
-  "monitor_heartbeat": "Heartbeat",
-  "monitor_pause": "Pause",
-  "monitor_resume": "Resume",
-  "monitor_heartbeat_schedule": "Heartbeat schedule",
-  "monitor_heartbeat_schedule_description": "Choose how often the external job is expected to call the heartbeat endpoint.",
-  "monitor_heartbeat_mode": "Schedule mode",
-  "monitor_heartbeat_interval": "Interval",
-  "monitor_heartbeat_cron": "Cron",
-  "monitor_heartbeat_cron_expression": "Cron expression",
-  "monitor_heartbeat_timezone": "Timezone",
-  "monitor_heartbeat_grace_seconds": "Grace (sec)",
-  "monitor_assertions_dns_description": "Record assertions decide whether the lookup is healthy.",
-  "monitor_assertions_http_description": "Status, header, and body assertions decide whether the response is healthy.",
-  "monitor_http_request": "HTTP request",
-  "monitor_http_request_description": "Set the request URL and validate the response.",
-  "monitor_dns_query": "DNS query",
-  "monitor_dns_query_description": "Set the hostname and validate the returned records.",
-  "monitor_add_status": "Add status",
-  "monitor_add_header": "Add header",
-  "monitor_add_body": "Add body",
-  "monitor_add_json": "Add JSON",
-  "monitor_add_record": "Add record",
-  "monitor_remove_assertion": "Remove",
-  "monitor_expected_status": "Expected status",
-  "monitor_header": "Header",
-  "monitor_operator": "Operator",
-  "monitor_value": "Value",
-  "monitor_json_path": "JSON path",
-  "monitor_expected_value": "Expected value",
-  "monitor_record_type": "Record type",
-  "monitor_notifications_description": "Bind real destinations that should receive transition alerts.",
-  "monitor_notification_grace_seconds": "Notification grace period (sec)",
-  "monitor_notification_grace_seconds_description": "Wait this long after downtime starts before sending a down notification.",
-  "monitor_push_endpoint": "Heartbeat endpoint",
-  "monitor_push_endpoint_description": "Use this endpoint to mark the monitor healthy from external systems.",
-  "monitor_save": "Save monitor",
-  "monitor_create": "Create monitor",
-  "monitor_test_configuration": "Test configuration",
-  "monitor_testing_configuration": "Testing...",
-  "monitor_test_success": "Monitor is working",
-  "monitor_test_success_description": "The configured check passed in {duration} ms.",
-  "monitor_test_failed": "Monitor check failed",
-  "monitor_test_failed_description": "The configured target did not pass the check.",
-  "monitor_test_push_unavailable": "Heartbeat monitors can only be tested after they are saved.",
-  "monitor_cadence_summary": "Every {interval}s cadence",
-  "monitor_p50_latency": "P50 latency",
-  "monitor_p99_latency": "P99 latency",
-  "monitor_p95_latency_value": "P95 {value}",
-  "monitor_average_latency_value": "Average {value}",
-  "monitor_mean_time_to_recovery": "Mean time to recovery",
-  "monitor_filter_placeholder": "Filter monitors...",
-  "monitor_select_all_page": "Select all monitors on this page",
-  "monitor_open_actions": "Open actions for {name}",
-  "monitor_select_row": "Select {name}",
-  "monitor_import_failed": "Failed to import monitors.",
-  "monitor_import": "Import",
-  "monitor_export_selected": "Export selected",
-  "monitor_delete_selected": "Delete selected",
-  "monitor_mttr_minutes": "{minutes} min",
-  "monitor_assertion_status_summary": "Status equals {expected}",
-  "monitor_assertion_header_summary": "Header {header} {operator} {value}",
-  "monitor_assertion_json_summary": "JSON {path} {operator} {value}",
-  "monitor_assertion_body_summary": "Body {operator} {value}",
-  "monitor_assertion_record_summary": "{recordType} {operator} {value}",
-  "monitor_column_last_latency": "Last latency",
-  "monitor_column_last_checked": "Last checked",
-  "monitor_health_trends": "Health trends",
-  "monitor_health_trends_description": "Availability, latency, and outcomes from the heartbeat history currently loaded for this monitor.",
-  "monitor_latest_48_checks": "Latest 48 checks",
-  "monitor_latest_48_hours": "Latest 48 hours",
-  "monitor_uptime_description": "Check outcomes from the recent monitor history.",
-  "monitor_availability_windows": "Availability windows",
-  "monitor_availability_windows_description": "Uptime summaries across the retention windows currently backed by monitor history.",
-  "monitor_recent_incidents": "Recent incidents",
-  "monitor_latency_over_time": "Latency over time",
-  "monitor_latency_empty_description": "Heartbeat monitors and failed checks may not record a usable duration.",
-  "monitor_latency_description": "Successful check durations, with incident windows shaded when they overlap the visible range.",
-  "monitor_latency_summary": "Latency summary",
-  "monitor_latency_p50": "P50",
-  "monitor_latency_p95": "P95",
-  "monitor_latency_sample_bucket": "sample",
-  "monitor_latency_15_minute_bucket": "15-minute bucket",
-  "monitor_latency_1_hour_bucket": "1-hour bucket",
-  "monitor_latency_summary_empty_description": "Percentiles are computed from successful checks only.",
-  "monitor_latency_summary_description": "Per-{bucket} p50, p95, and average latency from the loaded heartbeat history.",
-  "monitor_outcome_breakdown": "Outcome breakdown",
-  "monitor_outcome_breakdown_description": "Grouped by heartbeat result.",
-  "monitor_imported_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Imported {count} monitor.",
-        "countPlural=other": "Imported {count} monitors."
-      }
-    }
-  ],
-  "monitor_no_filter_matches": "No monitors match that filter.",
-  "monitor_selection_summary": [
-    {
-      "declarations": [
-        "input selected",
-        "input total",
-        "local totalPlural = total: plural"
-      ],
-      "selectors": ["totalPlural"],
-      "match": {
-        "totalPlural=one": "{selected} of {total} row selected.",
-        "totalPlural=other": "{selected} of {total} rows selected."
-      }
-    }
-  ],
-  "monitor_page_summary": "Page {page} of {total}",
-  "monitor_delete_selected_title": "Delete selected monitors?",
-  "monitor_delete_selected_description": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "This will permanently remove {count} selected monitor and its monitoring history.",
-        "countPlural=other": "This will permanently remove {count} selected monitors and their monitoring history."
-      }
-    }
-  ],
-  "monitor_deleting": "Deleting...",
-  "monitor_delete_description": "This will permanently remove {name} and its monitoring history.",
-  "monitor_toggle_columns": "Toggle columns",
-  "monitor_columns": "Columns",
-  "monitor_showing_zero_checks": "Showing 0 checks",
-  "monitor_showing_check_range": "Showing {start}-{end} of {total} checks",
-  "monitor_response_ms": "{value}ms response",
-  "monitor_http_status": "HTTP {code}",
-  "monitor_uptime_percent": "{percent}% uptime",
-  "overview_title": "Overview",
-  "overview_description": "Current monitor activity and recent operations.",
-  "overview_incidents_heading": "Incidents",
-  "overview_incidents_description": "Incidents over the last 7 days.",
-  "overview_latest_checks_heading": "Latest checks",
-  "overview_latest_checks_description": "Most recent monitor checks across all monitors.",
-  "overview_checks_last_hour": "Checks in last hour",
-  "overview_checks_last_day": "Checks today",
-  "incident_all": "All incidents",
-  "incident_history": "Incident history",
-  "incident_description": "Review and manage monitor incidents.",
-  "incident_open": "Open",
-  "incident_closed": "Closed",
-  "incident_no_summary": "No summary.",
-  "incident_no_summary_short": "No incident summary.",
-  "incident_latest_for_monitor": "Latest incidents connected to this monitor.",
-  "incident_view_all": "View all",
-  "incident_monitor": "Monitor",
-  "incident_all_monitors": "All monitors",
-  "incident_no_incidents": "No incidents recorded.",
-  "incident_incident": "Incident",
-  "incident_opened": "Opened",
-  "incident_closed_at": "Closed",
-  "notification_configured": "Configured notifiers",
-  "notification_title": "Notifications",
-  "notification_description": "Manage Discord, webhook, and Telegram notifiers with monitor-level routing.",
-  "notification_configured_description": "Transition alerts send on down and again on recovery to up.",
-  "notification_none_configured": "No notifiers configured yet.",
-  "notification_create_new": "Create new notifier",
-  "notification_create_description": "Pick a provider and assign monitors.",
-  "notification_edit": "Edit notifier",
-  "notification_create_provider_notifier": "Create {provider} notifier",
-  "notification_discord": "Discord",
-  "notification_discord_description": "Send rich transition embeds to a Discord channel webhook.",
-  "notification_webhook": "Webhook",
-  "notification_webhook_description": "POST JSON payloads to your own endpoint with optional headers.",
-  "notification_telegram": "Telegram",
-  "notification_telegram_description": "Send compact bot messages to a chat or forum thread.",
-  "notification_notifiers": "Notifiers",
-  "notification_notifiers_metric_description": "Configured notifiers available for monitor transitions.",
-  "notification_assignments": "Assignments",
-  "notification_assignments_metric_description": "Monitor bindings currently attached to notifiers.",
-  "notification_monitors_metric_description": "Monitors available for notifier assignment.",
-  "notification_providers": "Providers",
-  "notification_providers_metric_description": "Providers currently in use.",
-  "notification_complete_required": "Complete the required notifier fields.",
-  "notification_save_failed": "Failed to save notifier.",
-  "notification_form_description": "Configure provider credentials and choose which monitors should use this notifier.",
-  "notification_provider": "Provider",
-  "notification_discord_webhook_url": "Discord webhook URL",
-  "notification_endpoint_url": "Endpoint URL",
-  "notification_custom_headers": "Custom headers",
-  "notification_custom_headers_description": "Optional key and value pairs sent with the JSON request.",
-  "notification_add_header": "Add header",
-  "notification_remove_header": "Remove",
-  "notification_no_custom_headers": "No custom headers configured.",
-  "notification_bot_token": "Bot token",
-  "notification_show_sensitive_field": "Show sensitive field",
-  "notification_hide_sensitive_field": "Hide sensitive field",
-  "notification_chat_id": "Chat ID",
-  "notification_message_thread_id": "Message thread ID",
-  "notification_assigned_monitors": "Assigned monitors",
-  "notification_assigned_monitors_description": "Alerts fire only for monitors selected here.",
-  "notification_select_all": "Select all",
-  "notification_no_monitors": "No monitors available yet.",
-  "notification_send_test": "Send test",
-  "notification_save_notifier": "Save notifier",
-  "notification_target": "Target",
-  "notification_updated": "Updated",
-  "notification_assigned": "Assigned",
-  "notification_no_monitors_assigned": "No monitors assigned",
-  "notification_test": "Test",
-  "notification_monitor_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} monitor",
-        "countPlural=other": "{count} monitors"
-      }
-    }
-  ],
-  "notification_chat": "chat {chatId}",
-  "notification_chat_thread": "chat {chatId}, thread {threadId}",
-  "status_page_status_pages": "Status pages",
-  "status_page_description": "Create and manage your status pages.",
-  "status_page_create": "Create status page",
-  "status_page_none_configured": "No status pages have been configured yet.",
-  "status_page_page": "Page",
-  "status_page_delete_title": "Delete status page?",
-  "status_page_delete_description": "This will permanently remove {title} and its public status URL.",
-  "status_page_public": "Public",
-  "status_page_draft_only": "Draft only",
-  "status_page_published": "Published",
-  "status_page_draft": "Draft",
-  "status_page_open_actions": "Open actions for {title}",
-  "status_page_deleting": "Deleting...",
-  "status_page_new": "New status page",
-  "status_page_edit_named": "Edit {title}",
-  "status_page_configuration": "Status page configuration",
-  "status_page_configuration_description": "Create a compact public status page with only the fields the app supports today.",
-  "status_page_settings": "Status page settings",
-  "status_page_settings_description": "Adjust publishing, history visibility, and which monitors appear on this page.",
-  "status_page_title_required": "Title is required.",
-  "status_page_slug_required": "Slug is required.",
-  "status_page_title": "Title",
-  "status_page_slug": "Slug",
-  "status_page_field_description": "Description",
-  "status_page_included_monitors_description": "Only monitors selected here appear on the public page.",
-  "status_page_search_included_monitors": "Search included monitors",
-  "status_page_search_monitors": "Search monitors",
-  "status_page_no_monitors_match": "No monitors match this search.",
-  "status_page_show_recent_history": "Show recent history bars",
-  "status_page_show_monitor_url": "Show monitor URL",
-  "status_page_saving": "Saving...",
-  "status_page_creating": "Creating...",
-  "status_page_update": "Update status page",
-  "status_page_overview": "Overview",
-  "status_page_services": "Services",
-  "status_page_services_description": "Monitors grouped by service type with recent status history.",
-  "status_page_incidents": "Incidents",
-  "status_page_recent_incidents": "Recent incidents",
-  "status_page_history_hidden": "History hidden.",
-  "status_page_powered_by": "Uptime Zero",
-  "status_page_refreshed": "Refreshed",
-  "status_page_refreshed_at": "Refreshed {date}",
-  "status_page_overall_uptime": "Overall uptime",
-  "status_page_uptime_last_24_hours": "Today",
-  "status_page_uptime_last_7_days": "Last 7 days",
-  "status_page_uptime_last_30_days": "Last 30 days",
-  "status_page_uptime_last_90_days": "Last 90 days",
-  "status_page_included_monitors": "Included monitors",
-  "status_page_no_monitors": "No monitors exist yet.",
-  "status_page_monitor_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} monitor",
-        "countPlural=other": "{count} monitors"
-      }
-    }
-  ],
-  "settings_monitors": "Monitors",
-  "settings_workspace_configuration": "Workspace configuration",
-  "settings_general": "General",
-  "settings_general_description": "Workspace shortcuts and current operational counts.",
-  "settings_account": "Account",
-  "settings_account_description": "Manage your admin profile and account lifecycle.",
-  "settings_data": "Data",
-  "settings_data_description": "Move monitor configuration in and out of this workspace.",
-  "settings_status_pages_description": "Public communication settings that are handled by status page routes.",
-  "settings_notifications_description": "Alert destinations using the providers currently implemented.",
+  "search_trigger": "Search…",
+  "notifications_description": "Where alerts go when a monitor goes down or comes back up.",
+  "notifications_empty_title": "No channels yet",
+  "notifications_empty_description": "Add Discord, Telegram or a webhook to hear about outages.",
+  "channel_new": "New channel",
+  "channel_sheet_description": "Alerts are sent when a monitor goes down and when it recovers.",
+  "channel_name": "Name",
+  "channel_name_placeholder": "Ops on Discord",
+  "channel_name_invalid": "Give the channel a name, up to 100 characters.",
+  "channel_provider": "Provider",
+  "channel_provider_discord": "Discord",
+  "channel_provider_telegram": "Telegram",
+  "channel_provider_webhook": "Webhook",
+  "channel_webhook_url": "Webhook URL",
+  "channel_discord_hint": "In Discord: channel settings, Integrations, Webhooks.",
+  "channel_bot_token": "Bot token",
+  "channel_bot_token_hint": "From @BotFather. Add the bot to the chat first.",
+  "channel_chat_id": "Chat ID",
+  "channel_chat_id_hint": "The chat, group or channel to post in, such as -1001234567890.",
+  "channel_url": "URL",
+  "channel_webhook_hint": "Receives a JSON POST for every status change.",
+  "channel_url_invalid": "Enter an http or https URL.",
+  "channel_required": "Required.",
+  "channel_headers": "Headers",
+  "channel_header_name": "Header",
+  "channel_header_value": "Value",
+  "channel_header_add": "Add header",
+  "channel_header_remove": "Remove header",
+  "channel_monitors": "Monitors",
+  "channel_monitors_hint": "The monitors this channel announces.",
+  "channel_no_monitors": "Create a monitor first.",
+  "channel_monitors_none": "No monitors",
+  "channel_save_failed": "The channel could not be saved. Check the fields and try again.",
+  "channel_saved": "Saved {name}",
+  "channel_test": "Send test",
+  "channel_test_sent": "Test alert sent to {name}",
+  "channel_test_failed": "{name} did not accept the test alert",
+  "channel_delete_title": "Delete {name}?",
+  "channel_delete_description": "Alerts stop going to this channel. Monitors are not affected.",
+  "settings_description": "History, data and your session.",
   "settings_retention": "Retention",
-  "settings_retention_description": "Data cleanup windows for heartbeat history and resolved incidents.",
-  "settings_title": "Settings",
-  "settings_sections": "Settings sections",
-  "settings_display_name": "Display name",
-  "settings_display_name_description": "This name is shown in the admin shell.",
-  "settings_save_changes": "Save changes",
-  "settings_saving": "Saving...",
-  "settings_role": "Role",
-  "settings_user": "User",
-  "settings_login_method": "Login method",
-  "settings_no_login_method": "No linked login method found.",
-  "settings_active_sessions": "Active sessions",
-  "settings_active_sessions_summary": [
+  "settings_check_retention": "Checks",
+  "settings_check_retention_description": "Every check result. The status page shows the last 30 days, so keep at least that many.",
+  "settings_incident_retention": "Resolved incidents",
+  "settings_incident_retention_description": "Counted from when an incident resolved. Open incidents are always kept.",
+  "settings_days": "days",
+  "settings_days_invalid": "Between {min} and {max} days.",
+  "settings_saved": "Settings saved",
+  "settings_data": "Data",
+  "settings_export": "Export monitors",
+  "settings_export_description": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} session signed in.",
-        "countPlural=other": "{count} sessions signed in."
+        "countPlural=one": "Download your monitor as JSON, without its history.",
+        "countPlural=other": "Download all {count} monitors as JSON, without their history."
       }
     }
   ],
-  "settings_created": "Created",
-  "settings_delete_account_title": "Delete account and all data?",
-  "settings_delete_account_description": "This permanently removes the admin account and all monitoring data in this instance. Type {email} to confirm.",
-  "settings_delete_account_panel_description": "Delete this admin account and remove monitors, heartbeat history, incidents, status pages, notification destinations, and settings.",
-  "settings_delete_account": "Delete account",
-  "settings_deleting": "Deleting...",
-  "settings_new_monitor": "New monitor",
-  "settings_open_incidents": "Open incidents",
-  "settings_status_pages": "Status pages",
-  "settings_open_pages": "Open pages",
-  "settings_notifications": "Notifications",
-  "settings_pages": "Pages",
-  "settings_open_status_pages": "Open status pages",
-  "settings_monitor_bindings": "Monitor bindings",
-  "settings_destinations": "Destinations",
-  "settings_manage_notifications": "Manage notifications",
-  "settings_providers": "Providers",
-  "settings_recent_notifiers": "Recent notifiers",
-  "settings_heartbeat_retention": "Heartbeat retention",
-  "settings_closed_incident_retention": "Closed incident retention",
-  "settings_active_monitors_summary": [
+  "settings_export_action": "Export",
+  "settings_import": "Import monitors",
+  "settings_import_description": "Add the monitors from an exported file. Existing monitors are kept.",
+  "settings_import_action": "Import",
+  "settings_import_invalid": "That file is not an Uptime Zero monitor export.",
+  "settings_imported": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} active monitor configured.",
-        "countPlural=other": "{count} active monitors configured."
+        "countPlural=one": "Imported 1 monitor",
+        "countPlural=other": "Imported {count} monitors"
       }
     }
   ],
-  "settings_unresolved_incidents_summary": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} unresolved incident.",
-        "countPlural=other": "{count} unresolved incidents."
-      }
-    }
-  ],
-  "settings_status_pages_published_summary": [
-    {
-      "declarations": [
-        "input total",
-        "input published",
-        "local totalPlural = total: plural"
-      ],
-      "selectors": ["totalPlural"],
-      "match": {
-        "totalPlural=one": "{published} of {total} status page published.",
-        "totalPlural=other": "{published} of {total} status pages published."
-      }
-    }
-  ],
-  "settings_alert_destinations_summary": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} alert destination ready.",
-        "countPlural=other": "{count} alert destinations ready."
-      }
-    }
-  ],
-  "settings_export_monitors": "Export monitors",
-  "settings_export_monitors_description": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Download {count} monitor configuration as JSON. History, incidents, status pages, notification bindings, and push tokens are excluded.",
-        "countPlural=other": "Download {count} monitor configurations as JSON. History, incidents, status pages, notification bindings, and push tokens are excluded."
-      }
-    }
-  ],
-  "settings_export": "Export",
-  "settings_import_monitors": "Import monitors",
-  "settings_import_monitors_description": "Create new monitors from an Uptime export file. Existing monitors are left unchanged, and imported heartbeat monitors receive new tokens.",
-  "settings_imported_monitors": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Imported {count} monitor.",
-        "countPlural=other": "Imported {count} monitors."
-      }
-    }
-  ],
-  "settings_import": "Import",
-  "settings_import_failed": "Failed to import monitors.",
-  "settings_email_password": "Email and password",
-  "settings_status_pages_configured_summary": "{configured} configured, {published} published.",
-  "settings_status_page_links_summary": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} monitor binding connected to public pages.",
-        "countPlural=other": "{count} monitor bindings connected to public pages."
-      }
-    }
-  ],
-  "settings_destinations_summary": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} configured destination.",
-        "countPlural=other": "{count} configured destinations."
-      }
-    }
-  ],
-  "settings_provider_counts_summary": "{discord} Discord, {webhook} webhook, {telegram} Telegram.",
-  "settings_no_notifiers": "No notifiers configured yet.",
-  "settings_heartbeat_retention_description": "Days to keep raw heartbeat samples before cleanup.",
-  "settings_incident_retention_description": "Days to keep resolved incidents in history.",
-  "settings_days": "Days",
-  "status_block_system_success_long": "All systems operational",
-  "status_block_system_success_short": "Operational",
-  "status_block_system_degraded_long": "Some systems degraded",
-  "status_block_system_degraded_short": "Degraded",
-  "status_block_system_error_long": "Major outage",
-  "status_block_system_error_short": "Outage",
-  "status_block_system_maintenance_long": "Maintenance in progress",
-  "status_block_system_maintenance_short": "Maintenance",
-  "status_block_system_empty_long": "No public monitors",
-  "status_block_system_empty_short": "No monitors",
-  "status_block_request_normal": "Normal",
-  "status_block_request_degraded": "Degraded",
-  "status_block_request_error": "Error",
-  "status_block_request_maintenance": "Maintenance",
-  "status_block_request_no_data": "No Data",
-  "status_block_http_monitors": "HTTP monitors",
-  "status_block_dns_monitors": "DNS monitors",
-  "status_block_push_monitors": "Heartbeat monitors",
-  "status_block_monitor_fallback": "Monitor",
-  "status_block_incident_opened_message": "Incident opened.",
-  "status_block_incident_resolved_message": "Issue resolved and monitor returned to normal operation.",
-  "status_block_events_and_updates": "Status events and updates",
-  "status_block_toggle_details": "Toggle {title} status details",
-  "status_block_date_range_until": "Until {date}",
-  "status_block_date_range_since": "Since {date}",
-  "status_block_date_range_all_time": "All time",
-  "status_block_successful_check_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} successful check",
-        "countPlural=other": "{count} successful checks"
-      }
-    }
-  ],
-  "status_block_failed_check_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} failed check",
-        "countPlural=other": "{count} failed checks"
-      }
-    }
-  ],
-  "status_block_unknown_check_count": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} unknown check",
-        "countPlural=other": "{count} unknown checks"
-      }
-    }
-  ],
-  "status_block_incident_investigating": "Investigating",
-  "status_block_incident_identified": "Identified",
-  "status_block_incident_monitoring": "Monitoring",
-  "status_block_incident_resolved": "Resolved",
-  "status_block_today": "Today",
-  "status_block_ongoing": "Ongoing",
-  "status_block_report_resolved": "Resolved",
-  "status_block_no_recent_notifications": "No recent notifications",
-  "status_block_no_recent_notifications_description": "There have been no reports within the last 7 days.",
-  "status_block_no_reports": "No reports",
-  "status_block_no_reports_description": "There are no reports to display.",
-  "status_block_no_public_monitors": "No public monitors",
-  "status_block_no_public_monitors_description": "There are no public monitors to display.",
-  "status_block_theme_system": "System",
-  "status_block_theme_light": "Light",
-  "status_block_theme_dark": "Dark",
-  "status_block_aria_toggle_theme": "Toggle theme",
-  "status_block_subscribe": "Get updates",
-  "status_block_subscribe_rss_description": "Get the RSS feed",
-  "status_block_subscribe_atom_description": "Get the Atom feed",
-  "status_block_subscribe_json_description": "Get the JSON updates",
-  "status_block_subscribe_slack_description": "For status updates in Slack, paste the text below into any channel.",
-  "status_block_subscribe_ssh_description": "Get status via SSH",
-  "status_block_link_copied": "Link copied to clipboard",
-  "status_block_aria_copy_link": "Copy Link",
-  "status_block_powered_by": "powered by",
-  "status_block_get_in_touch": "Get in touch",
-  "status_block_aria_status_tracker": "Status tracker",
-  "status_block_aria_day_status": "Day {day} status",
-  "status_block_click_again_to_unpin": "Click again to unpin",
-  "status_block_duration_in": "(in {duration})",
-  "status_block_duration_earlier": "({duration} earlier)",
-  "status_block_duration_for": "(for {duration})",
-  "status_block_duration_across": "{duration} across",
-  "monitor_rotate_token": "Rotate heartbeat token",
-  "monitor_rotate_token_description": "The current heartbeat URL will stop working. Update your job to use the new URL after rotating.",
-  "monitor_token_rotated": "Heartbeat token rotated.",
-  "monitor_not_found": "Monitor not found.",
-  "monitor_availability_window_label": "Last {days} days",
-  "notification_not_found": "Notification not found.",
-  "notification_unknown_monitors": "Unknown monitor ids: {ids}",
-  "notification_delivery_failed": "{provider} notification failed for {destination}.",
-  "notification_delivery_failed_status": "{provider} notification failed for {destination}: HTTP {status}.",
-  "status_page_not_found": "Status page not found.",
-  "account_not_found": "Account not found.",
-  "error_unauthenticated": "Sign in to continue.",
-  "error_forbidden": "You don't have permission to do that.",
-  "error_unexpected": "Something went wrong. Try again.",
-  "validation_url_invalid": "Enter a valid URL.",
-  "validation_header_key_required": "Header key is required.",
-  "validation_max_365_days": "Use at most 365 days.",
-  "validation_name_too_long": "Use at most 120 characters.",
-  "validation_heartbeat_grace_positive": "Use a grace period of at least 1 second.",
-  "validation_assertion_field_required": "Complete the assertion fields.",
-  "status_page_monitors_maximum": "Choose no more than 90 monitors."
+  "settings_account": "Account",
+  "settings_password": "Password",
+  "settings_password_description": "There is one admin. To change the password, change the secret and redeploy.",
+  "settings_sign_out_description": "Ends the session in this browser."
 }
