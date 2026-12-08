@@ -31,12 +31,13 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error",
       // Off while adopting @cloudflare/oxlint-config; each is evaluated in its own commit.
       "import/no-namespace": "off",
-      "typescript/no-unsafe-type-assertion": "off",
       "react/purity": "off",
       "unicorn/consistent-function-scoping": "off",
       "quality/no-array-filter-map": "off",
     },
     overrides: [
+      // shadcn primitives cast style objects that carry CSS variables, and event targets.
+      { files: ["src/components/ui/**"], rules: { "typescript/no-unsafe-type-assertion": "off" } },
       // Maintainer scripts report progress on the console.
       { files: ["scripts/**"], rules: { "no-console": "off" } },
       // Async JSX event handlers are fine: mutations resolve to an Exit instead of rejecting.
