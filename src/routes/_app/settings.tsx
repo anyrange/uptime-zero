@@ -93,6 +93,8 @@ function Retention(props: { readonly initial: SettingsValue }) {
     },
   });
 
+  // It uses `form` through `<form.Field>`, which the rule does not see.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping
   const days = (name: "checkRetentionDays" | "incidentRetentionDays") => (
     <form.Field name={name} validators={{ onChange: daysSchema }}>
       {(field) => (

@@ -32,7 +32,6 @@ export default defineConfig({
       // Off while adopting @cloudflare/oxlint-config; each is evaluated in its own commit.
       "import/no-namespace": "off",
       "react/purity": "off",
-      "unicorn/consistent-function-scoping": "off",
       "quality/no-array-filter-map": "off",
     },
     overrides: [
