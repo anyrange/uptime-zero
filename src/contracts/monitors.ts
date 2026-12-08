@@ -38,8 +38,6 @@ export const MonitorInput = Schema.Struct({
   timeoutMs: Schema.Int.check(
     Schema.isBetween({ minimum: MIN_TIMEOUT_MS, maximum: MAX_TIMEOUT_MS }),
   ),
-  /** Listed on the public status page. */
-  public: Schema.Boolean,
 });
 export type MonitorInput = typeof MonitorInput.Type;
 

@@ -5,9 +5,8 @@ import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 
-import { StatusDot } from "#/components/monitor-status.tsx";
+import { MonitorPicker } from "#/components/monitor-picker.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
   Field,
   FieldDescription,
@@ -34,7 +33,6 @@ import {
 } from "#/contracts/notifications.ts";
 import { providerLabel, toChannelInput } from "#/lib/channels.ts";
 import type { ChannelDraft } from "#/lib/channels.ts";
-import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
 const nameSchema = Schema.toStandardSchemaV1(ChannelInput.fields.name);
@@ -277,37 +275,11 @@ export function ChannelForm(props: {
             <FieldSet>
               <FieldLegend variant="label">{m.channel_monitors()}</FieldLegend>
               <FieldDescription>{m.channel_monitors_hint()}</FieldDescription>
-              {props.monitors.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{m.channel_no_monitors()}</p>
-              ) : (
-                <div className="flex max-h-64 flex-col overflow-y-auto rounded-lg border">
-                  {props.monitors.map((monitor) => {
-                    const checked = field.state.value.includes(monitor.id);
-                    return (
-                      <label
-                        key={monitor.id}
-                        className="flex min-w-0 cursor-pointer items-center gap-3 border-b px-3 py-2 text-sm last:border-b-0 hover:bg-muted/50"
-                      >
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={(next) =>
-                            field.handleChange(
-                              next
-                                ? [...field.state.value, monitor.id]
-                                : field.state.value.filter((id) => id !== monitor.id),
-                            )
-                          }
-                        />
-                        <StatusDot status={displayStatus(monitor)} />
-                        <span className="max-w-[60%] truncate">{monitor.name}</span>
-                        <span className="min-w-0 flex-1 truncate text-right font-mono text-xs text-muted-foreground">
-                          {monitor.url}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
+              <MonitorPicker
+                monitors={props.monitors}
+                value={field.state.value}
+                onChange={(ids) => field.handleChange([...ids])}
+              />
             </FieldSet>
           )}
         </form.Field>

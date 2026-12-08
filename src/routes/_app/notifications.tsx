@@ -51,12 +51,13 @@ import {
 import type { Monitor } from "#/contracts/monitors.ts";
 import type { Channel } from "#/contracts/notifications.ts";
 import { providerLabel, toChannelDraft } from "#/lib/channels.ts";
-import { Api, channelKeys, channelsAtom, monitorsAtom } from "#/lib/rpc.ts";
+import { Api, channelKeys, channelsAtom, monitorsAtom, preload } from "#/lib/rpc.ts";
 import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app/notifications")({
   head: () => ({ meta: [{ title: m.nav_notifications() }] }),
   staticData: { crumb: () => m.nav_notifications() },
+  loader: () => preload(channelsAtom),
   component: Notifications,
 });
 

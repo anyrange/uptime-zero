@@ -8,13 +8,12 @@ import type { Monitor } from "#/contracts/monitors.ts";
 export function toMonitorExport(monitors: ReadonlyArray<Monitor>): MonitorExport {
   return {
     version: 1,
-    monitors: monitors.map(({ name, url, method, intervalMinutes, timeoutMs, public: listed }) => ({
+    monitors: monitors.map(({ name, url, method, intervalMinutes, timeoutMs }) => ({
       name,
       url,
       method,
       intervalMinutes,
       timeoutMs,
-      public: listed,
     })),
   };
 }

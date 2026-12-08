@@ -1,4 +1,4 @@
-// ⌘K: jump to any screen or monitor by typing.
+// ⌘K: jump to any screen, monitor or status page by typing.
 import { useAtomValue } from "@effect/atom-react";
 import {
   BellIcon,
@@ -24,7 +24,8 @@ import {
   CommandList,
   CommandShortcut,
 } from "#/components/ui/command.tsx";
-import { monitorsAtom } from "#/lib/rpc.ts";
+import { monitorsAtom, statusPagesAtom } from "#/lib/rpc.ts";
+import { statusPagePath } from "#/lib/status-pages.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
@@ -35,6 +36,7 @@ export function CommandMenu(props: {
   const { open, onOpenChange } = props;
   const navigate = useNavigate();
   const monitors = AsyncResult.getOrElse(useAtomValue(monitorsAtom), () => []);
+  const statusPages = AsyncResult.getOrElse(useAtomValue(statusPagesAtom), () => []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -89,13 +91,9 @@ export function CommandMenu(props: {
               <GearIcon />
               {m.nav_settings()}
             </CommandItem>
-            <CommandItem
-              onSelect={go(async () => {
-                window.open("/status", "_blank", "noreferrer");
-              })}
-            >
+            <CommandItem onSelect={go(() => navigate({ to: "/status-pages" }))}>
               <BrowserIcon />
-              {m.nav_status_page()}
+              {m.nav_status_pages()}
             </CommandItem>
           </CommandGroup>
           {monitors.length > 0 && (
@@ -112,6 +110,25 @@ export function CommandMenu(props: {
                   {/* The shortcut slot sits on the right and hides the item's check icon. */}
                   <CommandShortcut className="truncate font-mono tracking-normal">
                     {monitor.url}
+                  </CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {statusPages.length > 0 && (
+            <CommandGroup heading={m.nav_status_pages()}>
+              {statusPages.map((page) => (
+                <CommandItem
+                  key={page.id}
+                  value={`${page.name} ${page.slug}`}
+                  onSelect={go(() =>
+                    navigate({ to: "/status-pages/$id", params: { id: page.id } }),
+                  )}
+                >
+                  <BrowserIcon />
+                  <span className="truncate">{page.name}</span>
+                  <CommandShortcut className="truncate font-mono tracking-normal">
+                    {statusPagePath(page.slug)}
                   </CommandShortcut>
                 </CommandItem>
               ))}

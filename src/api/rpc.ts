@@ -17,7 +17,7 @@ export const layerHandlers = Rpcs.toLayer(
     const notifications = yield* Notifications.Notifications;
     const settings = yield* Settings.Settings;
     return Rpcs.of({
-      getStatusPage: () => statusPages.get,
+      getStatusPage: ({ slug }) => statusPages.view(slug),
       session: () => Effect.void,
       listMonitors: () => monitors.list,
       getMonitor: ({ id }) => monitors.get(id),
@@ -32,6 +32,10 @@ export const layerHandlers = Rpcs.toLayer(
       updateChannel: ({ id, ...input }) => notifications.update(id, input),
       deleteChannel: ({ id }) => notifications.remove(id),
       testChannel: ({ id }) => notifications.test(id),
+      listStatusPages: () => statusPages.list,
+      createStatusPage: (input) => statusPages.create(input),
+      updateStatusPage: ({ id, ...input }) => statusPages.update(id, input),
+      deleteStatusPage: ({ id }) => statusPages.remove(id),
       getSettings: () => settings.get,
       updateSettings: (value) => settings.update(value),
     });

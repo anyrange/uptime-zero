@@ -25,6 +25,7 @@ import {
   Api,
   monitorKeys,
   monitorsAtom,
+  preload,
   sessionAtom,
   settingsAtom,
   settingsKeys,
@@ -35,6 +36,7 @@ import { m } from "#/paraglide/messages.js";
 export const Route = createFileRoute("/_app/settings")({
   head: () => ({ meta: [{ title: m.nav_settings() }] }),
   staticData: { crumb: () => m.nav_settings() },
+  loader: () => preload(settingsAtom),
   component: Settings,
 });
 

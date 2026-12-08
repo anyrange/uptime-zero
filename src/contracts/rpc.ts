@@ -16,7 +16,13 @@ import {
 } from "./monitors.ts";
 import { Channel, ChannelInput, ChannelNotFound, DeliveryFailed } from "./notifications.ts";
 import { Settings } from "./settings.ts";
-import { StatusPage } from "./status.ts";
+import {
+  PublicStatusPage,
+  StatusPage,
+  StatusPageInput,
+  StatusPageNotFound,
+  StatusPageSlugTaken,
+} from "./status.ts";
 
 export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthorized", {}) {}
 
@@ -31,6 +37,7 @@ export class Authorization extends RpcMiddleware.Service<Authorization>()("Autho
 
 const MonitorRef = { id: Schema.String };
 const ChannelRef = { id: Schema.String };
+const StatusPageRef = { id: Schema.String };
 
 export class AdminRpcs extends RpcGroup.make(
   /** Succeeds while signed in; the app's guard calls it. */
@@ -65,10 +72,29 @@ export class AdminRpcs extends RpcGroup.make(
     payload: ChannelRef,
     error: Schema.Union([ChannelNotFound, DeliveryFailed]),
   }),
+  Rpc.make("listStatusPages", { success: Schema.Array(StatusPage) }),
+  Rpc.make("createStatusPage", {
+    payload: StatusPageInput,
+    success: StatusPage,
+    error: StatusPageSlugTaken,
+  }),
+  Rpc.make("updateStatusPage", {
+    payload: { ...StatusPageRef, ...StatusPageInput.fields },
+    success: StatusPage,
+    error: Schema.Union([StatusPageNotFound, StatusPageSlugTaken]),
+  }),
+  Rpc.make("deleteStatusPage", { payload: StatusPageRef, error: StatusPageNotFound }),
   Rpc.make("getSettings", { success: Settings }),
   Rpc.make("updateSettings", { payload: Settings, success: Settings }),
 ).middleware(Authorization) {}
 
-export class PublicRpcs extends RpcGroup.make(Rpc.make("getStatusPage", { success: StatusPage })) {}
+export class PublicRpcs extends RpcGroup.make(
+  /** An enabled status page by its address; a disabled one is `StatusPageNotFound` too. */
+  Rpc.make("getStatusPage", {
+    payload: { slug: Schema.String },
+    success: PublicStatusPage,
+    error: StatusPageNotFound,
+  }),
+) {}
 
 export const Rpcs = PublicRpcs.merge(AdminRpcs);

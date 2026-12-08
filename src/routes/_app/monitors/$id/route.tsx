@@ -21,12 +21,13 @@ import { ResultView } from "#/components/result-view.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import type { Monitor } from "#/contracts/monitors.ts";
 import { useRefreshEvery } from "#/lib/refresh.ts";
-import { Api, monitorAtom, monitorKeys } from "#/lib/rpc.ts";
+import { Api, monitorAtom, monitorKeys, preload } from "#/lib/rpc.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app/monitors/$id")({
   staticData: { crumb: MonitorCrumb },
+  loader: ({ params }) => preload(monitorAtom(params.id)),
   component: MonitorLayout,
 });
 

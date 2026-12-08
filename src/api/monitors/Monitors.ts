@@ -37,7 +37,6 @@ const toMonitor = (row: MonitorRow): Monitor => ({
   method: row.method,
   intervalMinutes: row.intervalMinutes,
   timeoutMs: row.timeoutMs,
-  public: row.public,
   paused: row.paused,
   status: row.status,
   lastCheckedAt: row.lastCheckedAt,

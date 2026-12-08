@@ -1,8 +1,12 @@
 // The browser's side of the API: `AtomRpc` turns the shared `Rpcs` group into atoms. Queries
 // re-run when a mutation passes the same reactivity key, so writes refresh what they changed.
+// Route loaders `preload` the atoms a screen reads, so it renders with its data already there.
+import { scheduleTask } from "@effect/atom-react";
 import * as Layer from "effect/Layer";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as AtomRpc from "effect/reactivity/AtomRpc";
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
@@ -26,7 +30,12 @@ export const monitorKeys = ["monitors"];
 export const sessionAtom = Api.query("session", undefined);
 export const monitorsAtom = Api.query("listMonitors", undefined, { reactivityKeys: monitorKeys });
 export const incidentsAtom = Api.query("listIncidents", undefined, { reactivityKeys: monitorKeys });
-export const statusPageAtom = Api.query("getStatusPage", undefined);
+/** The admin's status pages; they list monitors, so monitor mutations refresh them too. */
+export const statusPageKeys = ["statusPages"];
+export const statusPagesAtom = Api.query("listStatusPages", undefined, {
+  reactivityKeys: [...statusPageKeys, ...monitorKeys],
+});
+export const publicStatusPageAtom = (slug: string) => Api.query("getStatusPage", { slug });
 /** Notification channels; they list their monitors, so monitor mutations refresh them too. */
 export const channelKeys = ["channels"];
 export const channelsAtom = Api.query("listChannels", undefined, {
@@ -50,4 +59,45 @@ export function failureTag(result: AsyncResult.AsyncResult<unknown, unknown>): s
     typeof value._tag === "string"
     ? value._tag
     : undefined;
+}
+
+/**
+ * The app's one atom registry (main.tsx provides it to React). An atom nothing reads stays cached
+ * for a minute, so a preloaded screen, or one visited a moment ago, renders at once.
+ */
+export const registry = AtomRegistry.make({ scheduleTask, defaultIdleTTL: 60_000 });
+
+/**
+ * Resolves with `atom`'s result once it has settled, for route loaders. A cached success resolves
+ * at once and, unless `revalidate` is false, refetches behind it; the screen shows the cached
+ * value until the new one lands.
+ */
+export function preload<A, E>(
+  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  options?: { readonly revalidate?: boolean },
+): Promise<AsyncResult.AsyncResult<A, E>> {
+  const current = registry.get(atom);
+  if (AsyncResult.isSuccess(current) && !current.waiting) {
+    if (options?.revalidate !== false) {
+      registry.refresh(atom);
+    }
+    return Promise.resolve(current);
+  }
+  // A cached failure is asked again rather than shown again.
+  if (AsyncResult.isFailure(current) && !current.waiting) {
+    registry.refresh(atom);
+  }
+  return new Promise((resolve) => {
+    const cancel = registry.subscribe(
+      atom,
+      (result) => {
+        // A refetch keeps the previous value while `waiting`: wait for the new answer.
+        if (!AsyncResult.isInitial(result) && !result.waiting) {
+          queueMicrotask(cancel);
+          resolve(result);
+        }
+      },
+      { immediate: true },
+    );
+  });
 }
