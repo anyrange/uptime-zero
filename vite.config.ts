@@ -33,7 +33,6 @@ export default defineConfig({
       "import/no-namespace": "off",
       "typescript/no-misused-promises": "off",
       "typescript/no-unsafe-type-assertion": "off",
-      "unicorn/numeric-separators-style": "off",
       "react/purity": "off",
       "quality/no-known-value-widening": "off",
       "unicorn/consistent-function-scoping": "off",

@@ -19,9 +19,9 @@ export interface OutgoingRequest {
   readonly body: unknown;
 }
 
-const RED = 0xef4444;
-const GREEN = 0x22c55e;
-const GREY = 0x737373;
+const RED = 0xef_44_44;
+const GREEN = 0x22_c5_5e;
+const GREY = 0x73_73_73;
 
 const title = (event: AlertEvent) => {
   if (event.kind === "test") {
