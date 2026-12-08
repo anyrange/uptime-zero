@@ -41,7 +41,6 @@ export default defineConfig({
     "unicorn/catch-error-name": "off",
     "unicorn/consistent-function-scoping": "off",
     "unicorn/prefer-top-level-await": "off",
-    "unicorn/text-encoding-identifier-case": "off",
   },
   overrides: [
     {
