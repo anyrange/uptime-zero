@@ -37,7 +37,6 @@ export default defineConfig({
       "quality/no-known-value-widening": "off",
       "unicorn/consistent-function-scoping": "off",
       "react/set-state-in-effect": "off",
-      "react/button-has-type": "off",
       "quality/no-array-filter-map": "off",
       "no-console": "off",
     },
