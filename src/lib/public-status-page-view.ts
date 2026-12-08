@@ -170,7 +170,7 @@ function buildPublicHistory(
 
   return Array.from({ length: days }, (_, index) => {
     const day = new Date(
-      today.getTime() - (days - index - 1) * 86400000,
+      today.getTime() - (days - index - 1) * 86_400_000,
     ).toISOString();
 
     const row = byDay.get(day.slice(0, 10));

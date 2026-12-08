@@ -115,7 +115,7 @@ function computeMttrMinutes(incidents: ReadonlyArray<IncidentSpan>) {
     }
 
     const duration =
-      (Date.parse(incident.closedAt) - Date.parse(incident.openedAt)) / 60000;
+      (Date.parse(incident.closedAt) - Date.parse(incident.openedAt)) / 60_000;
 
     return Number.isFinite(duration) && duration >= 0 ? [duration] : [];
   });
