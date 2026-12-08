@@ -556,29 +556,32 @@ export async function countRecentHeartbeats(cutoffs: {
   return { lastHour: hour?.count ?? 0, lastDay };
 }
 
+/** Daily rollup rows are keyed by the ISO timestamp's date part. */
+function isoDay(iso: string) {
+  return iso.slice(0, 10);
+}
+
 export async function availabilityCounts(
   monitorId: string,
   cutoffs: MetricCutoffs,
 ) {
-  const day = (iso: string) => iso.slice(0, 10);
-
   const rollup = await db
     .select({
       requestCount: sum(schema.heartbeatDaily.total).mapWith(Number),
       last7DaysTotal:
-        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, day(cutoffs.last7Days))} then ${schema.heartbeatDaily.total} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, isoDay(cutoffs.last7Days))} then ${schema.heartbeatDaily.total} else 0 end)`.mapWith(
           Number,
         ),
       last7DaysUp:
-        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, day(cutoffs.last7Days))} then ${schema.heartbeatDaily.up} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, isoDay(cutoffs.last7Days))} then ${schema.heartbeatDaily.up} else 0 end)`.mapWith(
           Number,
         ),
       last30DaysTotal:
-        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, day(cutoffs.last30Days))} then ${schema.heartbeatDaily.total} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, isoDay(cutoffs.last30Days))} then ${schema.heartbeatDaily.total} else 0 end)`.mapWith(
           Number,
         ),
       last30DaysUp:
-        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, day(cutoffs.last30Days))} then ${schema.heartbeatDaily.up} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, isoDay(cutoffs.last30Days))} then ${schema.heartbeatDaily.up} else 0 end)`.mapWith(
           Number,
         ),
       last365DaysTotal: sum(schema.heartbeatDaily.total).mapWith(Number),
@@ -588,7 +591,7 @@ export async function availabilityCounts(
     .where(
       and(
         eq(schema.heartbeatDaily.monitorId, monitorId),
-        gte(schema.heartbeatDaily.day, day(cutoffs.last365Days)),
+        gte(schema.heartbeatDaily.day, isoDay(cutoffs.last365Days)),
       ),
     )
     .get();

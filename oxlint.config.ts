@@ -32,10 +32,14 @@ export default defineConfig({
     "typescript/no-unsafe-member-access": "off",
     "typescript/no-unsafe-return": "off",
     "typescript/no-unsafe-type-assertion": "off",
-    "unicorn/consistent-function-scoping": "off",
     "unicorn/prefer-top-level-await": "off",
   },
   overrides: [
+    {
+      // Test helpers stay next to the describe blocks that use them.
+      files: ["test/**", "e2e/**"],
+      rules: { "unicorn/consistent-function-scoping": "off" },
+    },
     {
       // TanStack Router control flow throws `redirect()` and `notFound()`.
       files: ["**/*.{ts,tsx,mts,cts}"],
