@@ -1,0 +1,85 @@
+// Signing in and out are plain HTTP routes, not RPCs, because they set the HttpOnly cookie that
+// every RPC then carries. The `Authorization` RPC middleware checks that cookie.
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
+import * as Cookies from "effect/http/Cookies";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+
+import { Authorization, Unauthorized } from "#/contracts/rpc.ts";
+
+import * as Session from "./Session.ts";
+
+/** Counts sign-in attempts per client address; `false` once the address is over its limit. */
+export type LoginLimiter = (key: string) => Effect.Effect<boolean>;
+
+const LoginBody = Schema.Struct({ password: Schema.String.check(Schema.isMaxLength(256)) });
+
+const cookieOptions = (request: HttpServerRequest.HttpServerRequest) => ({
+  httpOnly: true,
+  // `alchemy dev` serves plain http on localhost; everything deployed is https.
+  secure: new URL(request.url, "http://localhost").protocol === "https:",
+  sameSite: "strict" as const,
+  path: "/",
+});
+
+export const layerRoutes = (allowLogin: LoginLimiter) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      // Taken when the routes are built, so handlers need nothing beyond the request.
+      const session = yield* Session.Session;
+      return Layer.mergeAll(
+        HttpRouter.add(
+          "POST",
+          "/auth/login",
+          Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest;
+            const address = request.headers["cf-connecting-ip"] ?? "unknown";
+            if (!(yield* allowLogin(address))) {
+              return HttpServerResponse.empty({ status: 429 });
+            }
+            const body = yield* HttpServerRequest.schemaBodyJson(LoginBody).pipe(Effect.option);
+            if (body._tag === "None" || !(yield* session.checkPassword(body.value.password))) {
+              return HttpServerResponse.empty({ status: 401 });
+            }
+            return yield* HttpServerResponse.empty({ status: 204 }).pipe(
+              HttpServerResponse.setCookie(Session.COOKIE, yield* session.issue, {
+                ...cookieOptions(request),
+                maxAge: `${Session.SESSION_TTL_SECONDS} seconds`,
+              }),
+              Effect.orDie,
+            );
+          }),
+        ),
+        HttpRouter.add(
+          "POST",
+          "/auth/logout",
+          Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest;
+            return yield* HttpServerResponse.empty({ status: 204 }).pipe(
+              HttpServerResponse.expireCookie(Session.COOKIE, cookieOptions(request)),
+              Effect.orDie,
+            );
+          }),
+        ),
+      );
+    }),
+  );
+
+export const layerAuthorization = Layer.effect(
+  Authorization,
+  Effect.gen(function* () {
+    const session = yield* Session.Session;
+    return Authorization.of((effect, { headers }) =>
+      Effect.gen(function* () {
+        const token = Cookies.parseHeader(headers.cookie ?? "")[Session.COOKIE];
+        if (token === undefined || !(yield* session.verify(token))) {
+          return yield* new Unauthorized();
+        }
+        return yield* effect;
+      }),
+    );
+  }),
+);

@@ -1,0 +1,143 @@
+// D1 tables. Change a table here and the next `vp run dev` or `vp run deploy` writes the migration
+// into `migrations/` (`Drizzle.Schema` in Database.ts); commit it. Never edit a committed one.
+//
+// Times are epoch milliseconds (integers), the same numbers the contracts carry.
+import { defineRelations, sql } from "drizzle-orm";
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+import type { ChannelConfig } from "#/contracts/notifications.ts";
+
+export const monitors = sqliteTable(
+  "monitors",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    url: text().notNull(),
+    method: text({ enum: ["GET", "HEAD"] }).notNull(),
+    intervalMinutes: integer().notNull(),
+    timeoutMs: integer().notNull(),
+    public: integer({ mode: "boolean" }).notNull(),
+    paused: integer({ mode: "boolean" }).notNull().default(false),
+    status: text({ enum: ["pending", "up", "down"] })
+      .notNull()
+      .default("pending"),
+    lastCheckedAt: integer(),
+    lastLatencyMs: integer(),
+    lastError: text(),
+    /** When the scheduler next probes it; 0 for "on the next run". */
+    nextCheckAt: integer().notNull().default(0),
+    createdAt: integer().notNull(),
+    updatedAt: integer().notNull(),
+  },
+  (table) => [index("monitors_due_idx").on(table.paused, table.nextCheckAt)],
+);
+
+export const checks = sqliteTable(
+  "checks",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    checkedAt: integer().notNull(),
+    ok: integer({ mode: "boolean" }).notNull(),
+    statusCode: integer(),
+    latencyMs: integer(),
+    error: text(),
+  },
+  (table) => [
+    index("checks_monitor_checked_idx").on(table.monitorId, table.checkedAt),
+    index("checks_checked_idx").on(table.checkedAt),
+  ],
+);
+
+export const incidents = sqliteTable(
+  "incidents",
+  {
+    id: text().primaryKey(),
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    startedAt: integer().notNull(),
+    resolvedAt: integer(),
+    cause: text().notNull(),
+  },
+  (table) => [
+    // At most one open incident per monitor, so an overlapping run cannot open a second one.
+    uniqueIndex("incidents_open_idx")
+      .on(table.monitorId)
+      .where(sql`${table.resolvedAt} IS NULL`),
+    index("incidents_started_idx").on(table.startedAt),
+  ],
+);
+
+/** One row, `id` 1, written by the settings page; absent until the first save. */
+export const settings = sqliteTable("settings", {
+  id: integer().primaryKey(),
+  checkRetentionDays: integer().notNull(),
+  incidentRetentionDays: integer().notNull(),
+  updatedAt: integer().notNull(),
+});
+
+export const channels = sqliteTable("channels", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  /** Decoded with `ChannelConfig` when the channel is saved; holds provider secrets. */
+  config: text({ mode: "json" }).$type<ChannelConfig>().notNull(),
+  createdAt: integer().notNull(),
+  updatedAt: integer().notNull(),
+});
+
+/** Which channels announce which monitors. */
+export const monitorChannels = sqliteTable(
+  "monitor_channels",
+  {
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    channelId: text()
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.monitorId, table.channelId] }),
+    index("monitor_channels_channel_idx").on(table.channelId),
+  ],
+);
+
+/**
+ * Alerts waiting to be sent: written in the same batch as the status change, deleted once sent.
+ * A failed send waits `nextAttemptAt` and tries again.
+ */
+export const deliveries = sqliteTable(
+  "deliveries",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    channelId: text()
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    status: text({ enum: ["up", "down"] }).notNull(),
+    at: integer().notNull(),
+    /** Why the monitor went down; null for a recovery. */
+    cause: text(),
+    attempts: integer().notNull().default(0),
+    nextAttemptAt: integer().notNull(),
+  },
+  (table) => [index("deliveries_due_idx").on(table.nextAttemptAt)],
+);
+
+export const relations = defineRelations({ monitors, checks, incidents }, (r) => ({
+  incidents: {
+    monitor: r.one.monitors({ from: r.incidents.monitorId, to: r.monitors.id, optional: false }),
+  },
+}));

@@ -1,42 +1,40 @@
-import type { ReactNode } from "react";
+// The frame of every screen: a header with the title and its actions, then the content.
+import { cn } from "cn";
 
-export function AppPage({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
+export function Page(props: { readonly children: React.ReactNode; readonly className?: string }) {
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <h2 className="sr-only">{title}</h2>
-        {children}
-      </div>
-    </section>
+    <main
+      className={cn(
+        "mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 md:px-8",
+        props.className,
+      )}
+    >
+      {props.children}
+    </main>
   );
 }
 
-export function AppPageHeader({ children }: { children: ReactNode }) {
+export function PageHeader(props: { readonly children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      {children}
-    </div>
+    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+      {props.children}
+    </header>
   );
 }
 
-export function AppPageHeaderContent({ children }: { children: ReactNode }) {
-  return <div className="min-w-0">{children}</div>;
+/** The title and description, stacked on the left of the header. */
+export function PageHeading(props: { readonly children: React.ReactNode }) {
+  return <div className="flex min-w-0 flex-col gap-1">{props.children}</div>;
 }
 
-export function AppPageLabel({ children }: { children: ReactNode }) {
-  return <p className="text-lg font-medium text-foreground">{children}</p>;
+export function PageTitle(props: { readonly children: React.ReactNode }) {
+  return <h1 className="text-lg font-medium">{props.children}</h1>;
 }
 
-export function AppPageSubtitle({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>;
+export function PageDescription(props: { readonly children: React.ReactNode }) {
+  return <p className="truncate font-mono text-sm text-muted-foreground">{props.children}</p>;
 }
 
-export function AppPageActions({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-2">{children}</div>;
+export function PageActions(props: { readonly children: React.ReactNode }) {
+  return <div className="flex items-center gap-2">{props.children}</div>;
 }

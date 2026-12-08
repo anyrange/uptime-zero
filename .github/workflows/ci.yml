@@ -13,15 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: pnpm/action-setup@v6
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          version: 10
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 25
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run lint
-      - run: pnpm run format:check
-      - run: pnpm run test
-      - run: pnpm run build
+          node-version-file: .nvmrc
+          cache: true
+      - run: vp check
+      - run: vp test
+      - run: vp build

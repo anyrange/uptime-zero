@@ -1,0 +1,261 @@
+// Notification channels and the alerts they send. A status change queues one delivery per
+// channel in the same batch as the change (Scheduler.ts); `deliverDue` sends them after the checks
+// in the same cron run, and a failed send is retried with backoff.
+import { asc, eq, inArray, lte } from "drizzle-orm";
+import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+
+import {
+  type Channel,
+  type ChannelConfig,
+  type ChannelInput,
+  ChannelNotFound,
+  DeliveryFailed,
+} from "#/contracts/notifications.ts";
+
+import { batch, type BatchQuery, Db } from "../persistence/Database.ts";
+import { channels, deliveries, monitorChannels, monitors } from "../persistence/schema.ts";
+import { type AlertEvent, buildRequest } from "./message.ts";
+
+/**
+ * Sends per cron run. The run also probes up to `MAX_CHECKS_PER_RUN` (40) monitors, and the free
+ * plan allows 50 subrequests per invocation.
+ */
+export const MAX_DELIVERIES_PER_RUN = 8;
+/** After this many failed sends the alert is dropped: by then it is hours old. */
+const MAX_ATTEMPTS = 8;
+const SEND_TIMEOUT_MS = 10_000;
+const HOUR = 3_600_000;
+
+/** 30 s after the first failure, doubling, at most an hour. */
+export const retryDelay = (attempts: number) => Math.min(HOUR, 30_000 * 2 ** (attempts - 1));
+
+type ChannelRow = typeof channels.$inferSelect;
+
+const toChannel = (row: ChannelRow, monitorIds: ReadonlyArray<string>): Channel => ({
+  id: row.id,
+  name: row.name,
+  config: row.config,
+  monitorIds,
+  createdAt: row.createdAt,
+});
+
+export class Notifications extends Context.Service<
+  Notifications,
+  {
+    readonly list: Effect.Effect<ReadonlyArray<Channel>>;
+    readonly create: (input: ChannelInput) => Effect.Effect<Channel>;
+    readonly update: (id: string, input: ChannelInput) => Effect.Effect<Channel, ChannelNotFound>;
+    readonly remove: (id: string) => Effect.Effect<void, ChannelNotFound>;
+    readonly test: (id: string) => Effect.Effect<void, ChannelNotFound | DeliveryFailed>;
+    /** Sends the alerts due at `now`, oldest first, at most `MAX_DELIVERIES_PER_RUN`. */
+    readonly deliverDue: (now: number) => Effect.Effect<{ readonly sent: number }>;
+  }
+>()("uptime-zero/notifications/Notifications") {}
+
+const make = Effect.gen(function* () {
+  const db = yield* Db;
+  const client = yield* HttpClient.HttpClient;
+
+  /**
+   * One POST to the provider. The failure names what went wrong without the request: a Telegram
+   * URL carries the bot token, and the reason reaches logs and the admin's screen.
+   */
+  const send = Effect.fn("Notifications.send")(function* (
+    config: ChannelConfig,
+    event: AlertEvent,
+  ) {
+    const outgoing = buildRequest(config, event);
+    const request = HttpClientRequest.post(outgoing.url).pipe(
+      HttpClientRequest.setHeaders({
+        ...outgoing.headers,
+        "user-agent": "UptimeZero/2 (+https://github.com/anyrange/uptime-zero)",
+      }),
+      HttpClientRequest.bodyJsonUnsafe(outgoing.body),
+    );
+    const response = yield* client.execute(request).pipe(
+      Effect.timeoutOption(Duration.millis(SEND_TIMEOUT_MS)),
+      Effect.mapError(() => new DeliveryFailed({ reason: `Could not reach ${config.provider}` })),
+    );
+    if (Option.isNone(response)) {
+      return yield* new DeliveryFailed({ reason: `No answer within ${SEND_TIMEOUT_MS / 1000} s` });
+    }
+    const { status } = response.value;
+    if (status < 200 || status >= 300) {
+      // Providers explain a refusal in the body (a wrong chat id, a deleted webhook).
+      const text = yield* response.value.text.pipe(Effect.orElseSucceed(() => ""));
+      return yield* new DeliveryFailed({ reason: `HTTP ${status} ${text.slice(0, 200)}`.trim() });
+    }
+  });
+
+  const assignments = (channelIds?: ReadonlyArray<string>) =>
+    db
+      .select()
+      .from(monitorChannels)
+      .where(channelIds === undefined ? undefined : inArray(monitorChannels.channelId, channelIds))
+      .pipe(Effect.orDie);
+
+  const list = Effect.gen(function* () {
+    const [rows, links] = yield* Effect.all(
+      [db.select().from(channels).orderBy(asc(channels.name)).pipe(Effect.orDie), assignments()],
+      { concurrency: "unbounded" },
+    );
+    return rows.map((row) =>
+      toChannel(
+        row,
+        links.filter((link) => link.channelId === row.id).map((link) => link.monitorId),
+      ),
+    );
+  }).pipe(Effect.withSpan("Notifications.list"));
+
+  const find = Effect.fn("Notifications.find")(function* (id: string) {
+    const [row] = yield* db.select().from(channels).where(eq(channels.id, id)).pipe(Effect.orDie);
+    if (row === undefined) return yield* new ChannelNotFound({ id });
+    return row;
+  });
+
+  /** The monitor ids in `ids` that exist: a monitor deleted while the form was open is skipped. */
+  const existingMonitors = (ids: ReadonlyArray<string>) =>
+    ids.length === 0
+      ? Effect.succeed<ReadonlyArray<string>>([])
+      : db
+          .select({ id: monitors.id })
+          .from(monitors)
+          .where(inArray(monitors.id, ids))
+          .pipe(
+            Effect.map((rows) => rows.map((row) => row.id)),
+            Effect.orDie,
+          );
+
+  /** Replaces a channel's monitors in the batch that writes the channel. */
+  const assign = (channelId: string, monitorIds: ReadonlyArray<string>): Array<BatchQuery> => [
+    db.delete(monitorChannels).where(eq(monitorChannels.channelId, channelId)),
+    ...(monitorIds.length === 0
+      ? []
+      : [
+          db
+            .insert(monitorChannels)
+            .values(monitorIds.map((monitorId) => ({ monitorId, channelId }))),
+        ]),
+  ];
+
+  const create = Effect.fn("Notifications.create")(function* (input: ChannelInput) {
+    const now = yield* Clock.currentTimeMillis;
+    const monitorIds = yield* existingMonitors(input.monitorIds);
+    const row: ChannelRow = {
+      id: crypto.randomUUID(),
+      name: input.name,
+      config: input.config,
+      createdAt: now,
+      updatedAt: now,
+    };
+    yield* batch(db, [db.insert(channels).values(row), ...assign(row.id, monitorIds)]).pipe(
+      Effect.orDie,
+    );
+    return toChannel(row, monitorIds);
+  });
+
+  const update = Effect.fn("Notifications.update")(function* (id: string, input: ChannelInput) {
+    const existing = yield* find(id);
+    const now = yield* Clock.currentTimeMillis;
+    const monitorIds = yield* existingMonitors(input.monitorIds);
+    const row: ChannelRow = { ...existing, name: input.name, config: input.config, updatedAt: now };
+    yield* batch(db, [
+      db
+        .update(channels)
+        .set({ name: row.name, config: row.config, updatedAt: now })
+        .where(eq(channels.id, id)),
+      ...assign(id, monitorIds),
+    ]).pipe(Effect.orDie);
+    return toChannel(row, monitorIds);
+  });
+
+  const remove = Effect.fn("Notifications.remove")(function* (id: string) {
+    const deleted = yield* db
+      .delete(channels)
+      .where(eq(channels.id, id))
+      .returning({ id: channels.id })
+      .pipe(Effect.orDie);
+    if (deleted.length === 0) return yield* new ChannelNotFound({ id });
+  });
+
+  const test = Effect.fn("Notifications.test")(function* (id: string) {
+    const row = yield* find(id);
+    const at = yield* Clock.currentTimeMillis;
+    yield* send(row.config, { kind: "test", channelName: row.name, at });
+  });
+
+  const deliverDue = Effect.fn("Notifications.deliverDue")(function* (now: number) {
+    const due = yield* db
+      .select({
+        delivery: deliveries,
+        config: channels.config,
+        monitor: { id: monitors.id, name: monitors.name, url: monitors.url },
+      })
+      .from(deliveries)
+      .innerJoin(channels, eq(channels.id, deliveries.channelId))
+      .innerJoin(monitors, eq(monitors.id, deliveries.monitorId))
+      .where(lte(deliveries.nextAttemptAt, now))
+      .orderBy(asc(deliveries.nextAttemptAt))
+      .limit(MAX_DELIVERIES_PER_RUN);
+
+    const outcomes = yield* Effect.forEach(
+      due,
+      ({ delivery, config, monitor }) => {
+        const done = db.delete(deliveries).where(eq(deliveries.id, delivery.id));
+        return send(config, {
+          kind: "status",
+          monitor,
+          status: delivery.status,
+          at: delivery.at,
+          cause: delivery.cause,
+        }).pipe(
+          Effect.andThen(done),
+          Effect.as(true),
+          Effect.catchTag("DeliveryFailed", (error) => {
+            const attempts = delivery.attempts + 1;
+            if (attempts >= MAX_ATTEMPTS) {
+              return Effect.logWarning("Dropped an alert after repeated failures", {
+                deliveryId: delivery.id,
+                reason: error.reason,
+              }).pipe(Effect.andThen(done), Effect.as(false));
+            }
+            return Effect.logInfo("Alert will be retried", {
+              deliveryId: delivery.id,
+              attempts,
+              reason: error.reason,
+            }).pipe(
+              Effect.andThen(
+                db
+                  .update(deliveries)
+                  .set({ attempts, nextAttemptAt: now + retryDelay(attempts) })
+                  .where(eq(deliveries.id, delivery.id)),
+              ),
+              Effect.as(false),
+            );
+          }),
+          // A database failure for one alert must not stop the others; it is retried next run.
+          Effect.catchCause((cause) =>
+            Effect.logError("Failed to deliver an alert", {
+              deliveryId: delivery.id,
+              cause: Cause.pretty(cause),
+            }).pipe(Effect.as(false)),
+          ),
+        );
+      },
+      { concurrency: "unbounded" },
+    );
+    return { sent: outcomes.filter(Boolean).length };
+  }, Effect.orDie);
+
+  return Notifications.of({ list, create, update, remove, test, deliverDue });
+});
+
+export const layer = Layer.effect(Notifications, make);

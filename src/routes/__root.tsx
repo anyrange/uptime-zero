@@ -1,79 +1,51 @@
-/// <reference types="vite/client" />
-import type { QueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { createRootRoute, HeadContent, Link, Outlet } from "@tanstack/react-router";
 
-import { TanStackDevtools } from "@tanstack/react-devtools";
-import { ReactQueryDevtoolsPanel } from "@tanstack/react-query-devtools";
+import { Page } from "#/components/page.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
-  HeadContent,
-  Outlet,
-  Scripts,
-  createRootRouteWithContext,
-} from "@tanstack/react-router";
-import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "#/components/ui/empty.tsx";
+import { m } from "#/paraglide/messages.js";
 
-import { NotFoundPage } from "@/components/not-found-page";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import appCss from "@/index.css?url";
-
-export type AppRouterContext = {
-  queryClient: QueryClient;
-};
-
-export const Route = createRootRouteWithContext<AppRouterContext>()({
-  head: () => ({
-    meta: [
-      { charSet: "utf8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1.0" },
-      { title: "Uptime Zero" },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
-      { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-    ],
-  }),
-  shellComponent: RootDocument,
+export const Route = createRootRoute({
+  head: () => ({ meta: [{ title: m.app_name() }] }),
   component: Root,
-  notFoundComponent: NotFoundPage,
+  notFoundComponent: NotFound,
 });
-
-function RootDocument({ children }: { children: ReactNode }) {
-  return (
-    <html className="dark" lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  );
-}
 
 function Root() {
   return (
-    <TooltipProvider>
+    <>
+      {/* React hoists the <title> it renders into <head>; the deepest route's title wins. */}
+      <HeadContent />
       <Outlet />
-      <Toaster />
-      <TanStackDevtools
-        config={{ position: "bottom-right" }}
-        plugins={[
-          {
-            name: "TanStack Query",
-            render: <ReactQueryDevtoolsPanel />,
-            defaultOpen: true,
-          },
-          {
-            name: "TanStack Router",
-            render: <TanStackRouterDevtoolsPanel />,
-          },
-        ]}
-      />
-    </TooltipProvider>
+    </>
+  );
+}
+
+function NotFound() {
+  return (
+    <Page>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <MagnifyingGlassIcon />
+          </EmptyMedia>
+          <EmptyTitle>{m.not_found_title()}</EmptyTitle>
+          <EmptyDescription>{m.not_found_description()}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant="outline" nativeButton={false} render={<Link to="/" />}>
+            {m.not_found_back()}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    </Page>
   );
 }

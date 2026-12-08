@@ -1,0 +1,121 @@
+// The Api Worker: the RPC server, sign-in, and the crons that probe monitors, send alerts and
+// prune history.
+// It has no public URL; the Web worker reaches it over a service binding (alchemy.run.ts).
+//
+// What runs once, at Construction (deploy and Worker start), is the outer generator: it declares
+// the bindings, secrets and crons. `fetch` and the cron handlers run per event; Cloudflare forbids
+// reusing I/O across events, so each builds its layers again.
+import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Drizzle from "@alchemy.run/drizzle";
+import * as Alchemy from "alchemy";
+import * as Config from "effect/Config";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as RpcServer from "effect/rpc/RpcServer";
+
+import { Rpcs } from "#/contracts/rpc.ts";
+
+import * as AuthHttp from "./auth/http.ts";
+import * as Session from "./auth/Session.ts";
+import * as Probe from "./checks/Probe.ts";
+import * as Retention from "./checks/Retention.ts";
+import * as Scheduler from "./checks/Scheduler.ts";
+import * as Notifications from "./notifications/Notifications.ts";
+import { Database, Db } from "./persistence/Database.ts";
+import { relations } from "./persistence/schema.ts";
+import { layerHandlers } from "./rpc.ts";
+import * as Settings from "./settings/Settings.ts";
+
+/** Signs session cookies. Minted once per stage and kept in Alchemy's state. */
+const SessionSecret = Alchemy.makeRandom("SessionSecret", { bytes: 32 });
+
+export default class Api extends Cloudflare.Worker<Api>()(
+  "Api",
+  {
+    main: import.meta.filename,
+    compatibility: { date: "2026-11-01", flags: ["nodejs_compat"] },
+    // Reached only through the Web worker's service binding.
+    workersDev: false,
+    observability: { enabled: true },
+  },
+  Effect.gen(function* () {
+    const d1 = yield* Cloudflare.D1.QueryDatabase(yield* Database);
+    const db = yield* Drizzle.D1(d1, { relations });
+    const password = yield* Config.Redacted("ADMIN_PASSWORD");
+    // An Output: its value is read when the session layer is built, per event.
+    const secret = yield* yield* SessionSecret;
+    const loginLimit = yield* Cloudflare.RateLimit("LOGIN_RATE_LIMIT", {
+      // Any number unique within the Cloudflare account.
+      namespaceId: 7201,
+      simple: { limit: 10, period: 60 },
+    });
+
+    const layerDb = Layer.succeed(Db, db);
+    const runtime: Alchemy.BaseRuntimeContext = yield* Cloudflare.Worker;
+    const layerSession = Layer.effect(
+      Session.Session,
+      Effect.gen(function* () {
+        return yield* Session.make({ secret: yield* secret, password });
+      }),
+    );
+
+    // Checks first, then alerts, so a status change found this minute is announced this minute.
+    yield* Cloudflare.Workers.cron("* * * * *", (controller) =>
+      Effect.gen(function* () {
+        const scheduler = yield* Scheduler.Scheduler;
+        const notifications = yield* Notifications.Notifications;
+        yield* scheduler.runDue(controller.scheduledTime);
+        yield* notifications.deliverDue(controller.scheduledTime);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Scheduler.layer.pipe(Layer.provide(Probe.layer)),
+            Notifications.layer,
+          ).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(layerDb)),
+        ),
+      ),
+    );
+
+    yield* Cloudflare.Workers.cron("17 3 * * *", (controller) =>
+      Retention.Retention.pipe(
+        Effect.flatMap((retention) => retention.prune(controller.scheduledTime)),
+        Effect.provide(Retention.layer.pipe(Layer.provide(Settings.layer), Layer.provide(layerDb))),
+      ),
+    );
+
+    const allowLogin: AuthHttp.LoginLimiter = (key) =>
+      loginLimit.limit({ key }).pipe(
+        Effect.map((result) => result.success),
+        Effect.provideService(Alchemy.RuntimeContext, runtime),
+        // A limiter outage must not lock the owner out.
+        Effect.catch((error) =>
+          Effect.logWarning("Login rate limiter unavailable", { error: error.message }).pipe(
+            Effect.as(true),
+          ),
+        ),
+      );
+
+    const fetch = Layer.mergeAll(
+      // "/rpc/", with the slash: the client joins its base URL with an empty path (src/lib/rpc.ts).
+      RpcServer.layerHttp({ group: Rpcs, path: "/rpc/", protocol: "http" }).pipe(
+        Layer.provide(layerHandlers),
+        Layer.provide(AuthHttp.layerAuthorization),
+        Layer.provide(RpcSerialization.layerJson),
+      ),
+      AuthHttp.layerRoutes(allowLogin),
+    ).pipe(Layer.provide(layerSession), Layer.provide(layerDb), HttpRouter.toHttpEffect);
+
+    return { fetch };
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Cloudflare.D1.QueryDatabaseBinding,
+        Cloudflare.Workers.CronEventSourceLive,
+        Cloudflare.Workers.RateLimitBinding,
+      ),
+    ),
+  ),
+) {}
