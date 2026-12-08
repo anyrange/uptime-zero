@@ -32,7 +32,8 @@ import {
   ChannelText,
   ChannelUrl,
 } from "#/contracts/notifications.ts";
-import { type ChannelDraft, providerLabel, toChannelInput } from "#/lib/channels.ts";
+import { providerLabel, toChannelInput } from "#/lib/channels.ts";
+import type { ChannelDraft } from "#/lib/channels.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
@@ -92,7 +93,9 @@ export function ChannelForm(props: {
               <Select
                 value={field.state.value}
                 onValueChange={(value) => {
-                  if (Schema.is(ChannelProvider)(value)) field.handleChange(value);
+                  if (Schema.is(ChannelProvider)(value)) {
+                    field.handleChange(value);
+                  }
                 }}
               >
                 <SelectTrigger id={field.name} className="w-48">
@@ -215,7 +218,6 @@ export function ChannelForm(props: {
                         <FieldLegend variant="label">{m.channel_headers()}</FieldLegend>
                         {field.state.value.map((_, index) => (
                           // Headers have no id of their own; their position is their identity.
-                          // oxlint-disable-next-line react/no-array-index-key
                           <div key={index} className="flex items-center gap-2">
                             <form.Field name={`headers[${index}].name`}>
                               {(sub) => (

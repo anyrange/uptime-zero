@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { type AlertEvent, buildRequest } from "./message.ts";
+import { buildRequest } from "./message.ts";
+import type { AlertEvent } from "./message.ts";
 
 const monitor = { id: "m1", name: "API", url: "https://api.example.com" };
 const down: AlertEvent = {

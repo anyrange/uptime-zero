@@ -5,7 +5,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { DEFAULT_SETTINGS, type Settings as SettingsValue } from "#/contracts/settings.ts";
+import { DEFAULT_SETTINGS } from "#/contracts/settings.ts";
+import type { Settings as SettingsValue } from "#/contracts/settings.ts";
 
 import { Db } from "../persistence/Database.ts";
 import { settings } from "../persistence/schema.ts";
@@ -25,7 +26,9 @@ const make = Effect.gen(function* () {
 
   const get = Effect.gen(function* () {
     const [row] = yield* db.select().from(settings).where(eq(settings.id, ROW_ID));
-    if (row === undefined) return DEFAULT_SETTINGS;
+    if (row === undefined) {
+      return DEFAULT_SETTINGS;
+    }
     return {
       checkRetentionDays: row.checkRetentionDays,
       incidentRetentionDays: row.incidentRetentionDays,

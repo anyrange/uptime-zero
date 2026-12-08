@@ -31,7 +31,9 @@ function NewMonitor() {
         submitLabel={m.monitor_create()}
         onSubmit={async (input) => {
           const exit = await create({ payload: input, reactivityKeys: monitorKeys });
-          if (Exit.isFailure(exit)) return false;
+          if (Exit.isFailure(exit)) {
+            return false;
+          }
           await navigate({ to: "/monitors/$id", params: { id: exit.value.id } });
           return true;
         }}

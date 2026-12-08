@@ -69,10 +69,16 @@ export const make = (secrets: SessionSecrets) =>
 
     const verify = Effect.fn("Session.verify")(function* (token: string) {
       const [version, expiresAt, signature] = token.split(".");
-      if (version !== VERSION || expiresAt === undefined || signature === undefined) return false;
+      if (version !== VERSION || expiresAt === undefined || signature === undefined) {
+        return false;
+      }
       const bytes = fromBase64Url(signature);
-      if (bytes === undefined) return false;
-      if (!(yield* verifySignature(bytes, `${version}.${expiresAt}`))) return false;
+      if (bytes === undefined) {
+        return false;
+      }
+      if (!(yield* verifySignature(bytes, `${version}.${expiresAt}`))) {
+        return false;
+      }
       return Number(expiresAt) > (yield* Clock.currentTimeMillis);
     });
 

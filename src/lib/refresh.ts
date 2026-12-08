@@ -10,7 +10,9 @@ export function useRefreshEvery(atom: Atom.Atom<unknown>, ms = REFRESH_MS) {
   const refresh = useAtomRefresh(atom);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible") {
+        refresh();
+      }
     }, ms);
     return () => clearInterval(timer);
   }, [refresh, ms]);

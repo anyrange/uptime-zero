@@ -3,7 +3,8 @@
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
-import { type Channel, ChannelInput, type ChannelProvider } from "#/contracts/notifications.ts";
+import { ChannelInput } from "#/contracts/notifications.ts";
+import type { Channel, ChannelProvider } from "#/contracts/notifications.ts";
 import { m } from "#/paraglide/messages.js";
 
 /** Mutable arrays: the form edits headers and monitors in place. */
@@ -29,7 +30,9 @@ export function toChannelDraft(channel?: Channel): ChannelDraft {
     headers: [],
     monitorIds: [...(channel?.monitorIds ?? [])],
   };
-  if (channel === undefined) return draft;
+  if (channel === undefined) {
+    return draft;
+  }
   const { config } = channel;
   return config.provider === "webhook"
     ? { ...draft, ...config, headers: config.headers.map((header) => ({ ...header })) }

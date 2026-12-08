@@ -107,7 +107,9 @@ function PauseButton({ monitor }: { readonly monitor: Monitor }) {
           reactivityKeys: monitorKeys,
         });
         setPending(false);
-        if (Exit.isFailure(exit)) toast.error(m.action_failed());
+        if (Exit.isFailure(exit)) {
+          toast.error(m.action_failed());
+        }
       }}
     >
       {monitor.paused ? <PlayIcon /> : <PauseIcon />}

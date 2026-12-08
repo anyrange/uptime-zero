@@ -2,7 +2,8 @@
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
-import { type Monitor, MonitorExport } from "#/contracts/monitors.ts";
+import { MonitorExport } from "#/contracts/monitors.ts";
+import type { Monitor } from "#/contracts/monitors.ts";
 
 export function toMonitorExport(monitors: ReadonlyArray<Monitor>): MonitorExport {
   return {

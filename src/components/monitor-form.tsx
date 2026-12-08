@@ -113,7 +113,9 @@ export function MonitorForm(props: {
               <Select
                 value={field.state.value}
                 onValueChange={(value) => {
-                  if (Schema.is(MonitorMethod)(value)) field.handleChange(value);
+                  if (Schema.is(MonitorMethod)(value)) {
+                    field.handleChange(value);
+                  }
                 }}
               >
                 <SelectTrigger id={field.name} className="w-32">

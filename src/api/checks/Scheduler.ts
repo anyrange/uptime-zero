@@ -7,7 +7,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { batch, type BatchQuery, Db } from "../persistence/Database.ts";
+import { batch, Db } from "../persistence/Database.ts";
+import type { BatchQuery } from "../persistence/Database.ts";
 import { checks, deliveries, incidents, monitorChannels, monitors } from "../persistence/schema.ts";
 import * as Probe from "./Probe.ts";
 import { transition } from "./transition.ts";

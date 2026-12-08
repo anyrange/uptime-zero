@@ -14,7 +14,9 @@ const reposDir = join(root, ".repos");
 function catalogVersion(name: string): string {
   const workspace = readFileSync(join(root, "pnpm-workspace.yaml"), "utf8");
   const version = new RegExp(`^  "?${name}"?: "?([^"\\s]+)"?$`, "m").exec(workspace)?.[1];
-  if (version === undefined) throw new Error(`No "${name}" in the pnpm-workspace.yaml catalog.`);
+  if (version === undefined) {
+    throw new Error(`No "${name}" in the pnpm-workspace.yaml catalog.`);
+  }
   return version;
 }
 
@@ -42,7 +44,9 @@ if (unknown.length > 0) {
 
 mkdirSync(reposDir, { recursive: true });
 for (const repo of repos) {
-  if (requested.length > 0 && !requested.includes(repo.id)) continue;
+  if (requested.length > 0 && !requested.includes(repo.id)) {
+    continue;
+  }
   console.log(`${repo.id}: ${repo.ref}`);
   // Clone beside the target so the final rename stays on one filesystem.
   const temp = mkdtempSync(join(reposDir, `.sync-${repo.id}-`));

@@ -93,6 +93,8 @@ function Retention(props: { readonly initial: SettingsValue }) {
     },
   });
 
+  // It uses `form` through `<form.Field>`, which the rule does not see.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping
   const days = (name: "checkRetentionDays" | "incidentRetentionDays") => (
     <form.Field name={name} validators={{ onChange: daysSchema }}>
       {(field) => (
@@ -205,7 +207,9 @@ function Data() {
             onChange={async (event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
-              if (file === undefined) return;
+              if (file === undefined) {
+                return;
+              }
               const parsed = await readMonitorExport(file);
               if (parsed === undefined) {
                 toast.error(m.settings_import_invalid());
