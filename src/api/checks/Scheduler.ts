@@ -1,13 +1,14 @@
 // Runs the checks that are due. A cron fires it once a minute (Api.ts): Cloudflare's free plan
-// gives every invocation 50 subrequests, so one run probes at most `MAX_CHECKS_PER_RUN` monitors
-// and leaves the rest for the next minute, oldest due first.
+// gives every invocation 50 subrequests, shared with the alerts sent after the checks
+// (`MAX_DELIVERIES_PER_RUN`), so one run probes at most `MAX_CHECKS_PER_RUN` monitors and leaves
+// the rest for the next minute, oldest due first.
 import { and, asc, eq, isNull, lte } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { batch, type BatchQuery, Db } from "../persistence/Database.ts";
-import { checks, incidents, monitors } from "../persistence/schema.ts";
+import { checks, deliveries, incidents, monitorChannels, monitors } from "../persistence/schema.ts";
 import * as Probe from "./Probe.ts";
 import { transition } from "./transition.ts";
 
@@ -29,8 +30,8 @@ const make = Effect.gen(function* () {
   type DueMonitor = typeof monitors.$inferSelect;
 
   /**
-   * One D1 batch per check: the check row, the incident change and the monitor's new state land
-   * together. The monitor update is guarded on the status the check started from, so a run that
+   * One D1 batch per check: the check row, the incident change, the alerts it queues and the
+   * monitor's new state land together. The monitor update is guarded on the status the check started from, so a run that
    * overlaps another one, or an edit, cannot record a stale transition.
    */
   const record = Effect.fn("Scheduler.record")(function* (
@@ -64,6 +65,28 @@ const make = Effect.gen(function* () {
           })
           .onConflictDoNothing(),
       );
+    }
+    if (next.incident !== "none") {
+      // Only a status change reads the monitor's channels, so a steady run costs no extra query.
+      const subscribed = yield* db
+        .select({ channelId: monitorChannels.channelId })
+        .from(monitorChannels)
+        .where(eq(monitorChannels.monitorId, monitor.id));
+      if (subscribed.length > 0) {
+        const down = next.incident === "open";
+        writes.push(
+          db.insert(deliveries).values(
+            subscribed.map(({ channelId }) => ({
+              channelId,
+              monitorId: monitor.id,
+              status: down ? ("down" as const) : ("up" as const),
+              at: now,
+              cause: down ? (result.error ?? "Check failed") : null,
+              nextAttemptAt: now,
+            })),
+          ),
+        );
+      }
     }
     if (next.incident === "resolve") {
       writes.push(

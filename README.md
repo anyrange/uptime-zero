@@ -15,7 +15,11 @@ cron triggers, with nothing else to keep running.
 - Incidents opened on the first failed check and resolved on the first success
 - Uptime over 24 hours, 7 days and 30 days, with the latest checks per monitor
 - A public status page at `/status` for the monitors you mark public
-- One admin account behind a password; 30 days of checks and a year of incidents are kept
+- Alerts to Discord, Telegram or any webhook when a monitor goes down or comes back, retried
+  until delivered
+- Monitor export and import as JSON
+- One admin account behind a password; check and incident retention are set in Settings
+  (30 days and a year by default)
 
 ## Stack
 

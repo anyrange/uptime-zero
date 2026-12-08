@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { MonitorStatus, Uptime } from "./monitors.ts";
 
-/** Days of history on the public status page; checks are kept this long (`RETENTION`). */
+/** Days of history on the public status page. Checks older than the retention setting are gone. */
 export const STATUS_PAGE_DAYS = 30;
 
 export const StatusDay = Schema.Struct({

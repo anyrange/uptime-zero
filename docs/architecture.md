@@ -33,16 +33,30 @@ stack signs every browser out.
 ## Checks
 
 Every minute the cron picks up to 40 unpaused monitors whose `nextCheckAt` has passed, oldest
-first, and probes 10 at a time. The cap keeps a run under the free plan's 50 subrequests per
-invocation; monitors left over run in the next minute.
+first, and probes 10 at a time. Alert deliveries take up to 8 more requests in the same run, so
+the two caps keep it under the free plan's 50 subrequests per invocation; monitors left over run
+in the next minute.
 
 Each result is written in one D1 batch: the check row, the monitor's new status and next due
 time, and the incident change from `transition` (`src/api/checks/transition.ts`). The monitor
 update is guarded on the status it was read with, and a partial unique index allows only one open
 incident per monitor, so overlapping runs cannot double-open incidents.
 
+When a result opens or resolves an incident, the same batch queues one `deliveries` row per
+channel assigned to that monitor, so an alert is never lost or sent for a change that did not
+commit.
+
 A check is up when the final response, after redirects, is 2xx or 3xx within the
 timeout.
+
+## Notifications
+
+A channel is a Discord webhook, a Telegram bot and chat, or a generic webhook with custom
+headers (`src/api/notifications/`), assigned to any number of monitors. After the checks, the
+same cron sends up to 8 due deliveries, oldest first. A sent one is deleted; a failed one is
+retried after 30 seconds, doubling up to an hour, and dropped with a log line after 8 attempts.
+Errors never include the target URL, since a Telegram URL carries the bot token. "Send test"
+calls the same sender directly.
 
 ## Auth
 
@@ -53,5 +67,6 @@ the cookie on every admin procedure; `getStatusPage` is public.
 
 ## Retention
 
-Checks older than 30 days (the status page's window) and incidents resolved more than 365 days
-ago are deleted daily.
+Daily, checks and resolved incidents older than the retention set on the Settings page are
+deleted (defaults: 30 and 365 days, stored in the single-row `settings` table). The status page
+shows 30 days, so a shorter check retention leaves its older bars empty.

@@ -1,18 +1,15 @@
-// Keeps D1 inside the free plan's 5 GB: old checks and long-resolved incidents are deleted daily.
+// Keeps D1 inside the free plan's 5 GB: once a day, checks and resolved incidents older than the
+// retention settings are deleted.
 import { and, isNotNull, lt } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { STATUS_PAGE_DAYS } from "#/contracts/status.ts";
-
 import { Db } from "../persistence/Database.ts";
 import { checks, incidents } from "../persistence/schema.ts";
+import { Settings } from "../settings/Settings.ts";
 
 const DAY = 86_400_000;
-/** Checks feed the status page's history and the 30-day uptime, and nothing older. */
-export const CHECK_RETENTION_DAYS = STATUS_PAGE_DAYS;
-export const INCIDENT_RETENTION_DAYS = 365;
 
 export class Retention extends Context.Service<
   Retention,
@@ -21,15 +18,17 @@ export class Retention extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db;
+  const settings = yield* Settings;
 
   const prune = Effect.fn("Retention.prune")(function* (now: number) {
-    yield* db.delete(checks).where(lt(checks.checkedAt, now - CHECK_RETENTION_DAYS * DAY));
+    const { checkRetentionDays, incidentRetentionDays } = yield* settings.get;
+    yield* db.delete(checks).where(lt(checks.checkedAt, now - checkRetentionDays * DAY));
     yield* db
       .delete(incidents)
       .where(
         and(
           isNotNull(incidents.resolvedAt),
-          lt(incidents.resolvedAt, now - INCIDENT_RETENTION_DAYS * DAY),
+          lt(incidents.resolvedAt, now - incidentRetentionDays * DAY),
         ),
       );
   }, Effect.orDie);

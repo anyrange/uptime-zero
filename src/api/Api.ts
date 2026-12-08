@@ -1,4 +1,5 @@
-// The Api Worker: the RPC server, sign-in, and the crons that probe monitors and prune history.
+// The Api Worker: the RPC server, sign-in, and the crons that probe monitors, send alerts and
+// prune history.
 // It has no public URL; the Web worker reaches it over a service binding (alchemy.run.ts).
 //
 // What runs once, at Construction (deploy and Worker start), is the outer generator: it declares
@@ -22,9 +23,11 @@ import * as Session from "./auth/Session.ts";
 import * as Probe from "./checks/Probe.ts";
 import * as Retention from "./checks/Retention.ts";
 import * as Scheduler from "./checks/Scheduler.ts";
+import * as Notifications from "./notifications/Notifications.ts";
 import { Database, Db } from "./persistence/Database.ts";
 import { relations } from "./persistence/schema.ts";
 import { layerHandlers } from "./rpc.ts";
+import * as Settings from "./settings/Settings.ts";
 
 /** Signs session cookies. Minted once per stage and kept in Alchemy's state. */
 const SessionSecret = Alchemy.makeRandom("SessionSecret", { bytes: 32 });
@@ -59,15 +62,19 @@ export default class Api extends Cloudflare.Worker<Api>()(
       }),
     );
 
+    // Checks first, then alerts, so a status change found this minute is announced this minute.
     yield* Cloudflare.Workers.cron("* * * * *", (controller) =>
-      Scheduler.Scheduler.pipe(
-        Effect.flatMap((scheduler) => scheduler.runDue(controller.scheduledTime)),
+      Effect.gen(function* () {
+        const scheduler = yield* Scheduler.Scheduler;
+        const notifications = yield* Notifications.Notifications;
+        yield* scheduler.runDue(controller.scheduledTime);
+        yield* notifications.deliverDue(controller.scheduledTime);
+      }).pipe(
         Effect.provide(
-          Scheduler.layer.pipe(
-            Layer.provide(Probe.layer),
-            Layer.provide(FetchHttpClient.layer),
-            Layer.provide(layerDb),
-          ),
+          Layer.mergeAll(
+            Scheduler.layer.pipe(Layer.provide(Probe.layer)),
+            Notifications.layer,
+          ).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(layerDb)),
         ),
       ),
     );
@@ -75,7 +82,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
     yield* Cloudflare.Workers.cron("17 3 * * *", (controller) =>
       Retention.Retention.pipe(
         Effect.flatMap((retention) => retention.prune(controller.scheduledTime)),
-        Effect.provide(Retention.layer.pipe(Layer.provide(layerDb))),
+        Effect.provide(Retention.layer.pipe(Layer.provide(Settings.layer), Layer.provide(layerDb))),
       ),
     );
 

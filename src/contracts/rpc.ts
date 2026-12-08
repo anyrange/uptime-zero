@@ -1,4 +1,4 @@
-// The one API between the browser and the server: Effect RPC over `POST /rpc` (JSON).
+// The one API between the browser and the server: Effect RPC over `POST /rpc/` (JSON).
 // The browser calls it same-origin; the Web worker forwards it to the private Api worker.
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
@@ -9,10 +9,13 @@ import {
   Incident,
   Monitor,
   MonitorDetail,
+  MonitorExport,
   MonitorInput,
   MonitorNotFound,
   MonitorSummary,
 } from "./monitors.ts";
+import { Channel, ChannelInput, ChannelNotFound, DeliveryFailed } from "./notifications.ts";
+import { Settings } from "./settings.ts";
 import { StatusPage } from "./status.ts";
 
 export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthorized", {}) {}
@@ -27,6 +30,7 @@ export class Authorization extends RpcMiddleware.Service<Authorization>()("Autho
 }) {}
 
 const MonitorRef = { id: Schema.String };
+const ChannelRef = { id: Schema.String };
 
 export class AdminRpcs extends RpcGroup.make(
   /** Succeeds while signed in; the app's guard calls it. */
@@ -46,6 +50,23 @@ export class AdminRpcs extends RpcGroup.make(
   }),
   Rpc.make("deleteMonitor", { payload: MonitorRef, error: MonitorNotFound }),
   Rpc.make("listIncidents", { success: Schema.Array(Incident) }),
+  /** Creates every monitor in the file, or none of them. */
+  Rpc.make("importMonitors", { payload: MonitorExport, success: Schema.Number }),
+  Rpc.make("listChannels", { success: Schema.Array(Channel) }),
+  Rpc.make("createChannel", { payload: ChannelInput, success: Channel }),
+  Rpc.make("updateChannel", {
+    payload: { ...ChannelRef, ...ChannelInput.fields },
+    success: Channel,
+    error: ChannelNotFound,
+  }),
+  Rpc.make("deleteChannel", { payload: ChannelRef, error: ChannelNotFound }),
+  /** Sends a test message through a saved channel right away. */
+  Rpc.make("testChannel", {
+    payload: ChannelRef,
+    error: Schema.Union([ChannelNotFound, DeliveryFailed]),
+  }),
+  Rpc.make("getSettings", { success: Settings }),
+  Rpc.make("updateSettings", { payload: Settings, success: Settings }),
 ).middleware(Authorization) {}
 
 export class PublicRpcs extends RpcGroup.make(Rpc.make("getStatusPage", { success: StatusPage })) {}

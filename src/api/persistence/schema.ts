@@ -3,7 +3,16 @@
 //
 // Times are epoch milliseconds (integers), the same numbers the contracts carry.
 import { defineRelations, sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+import type { ChannelConfig } from "#/contracts/notifications.ts";
 
 export const monitors = sqliteTable(
   "monitors",
@@ -67,6 +76,64 @@ export const incidents = sqliteTable(
       .where(sql`${table.resolvedAt} IS NULL`),
     index("incidents_started_idx").on(table.startedAt),
   ],
+);
+
+/** One row, `id` 1, written by the settings page; absent until the first save. */
+export const settings = sqliteTable("settings", {
+  id: integer().primaryKey(),
+  checkRetentionDays: integer().notNull(),
+  incidentRetentionDays: integer().notNull(),
+  updatedAt: integer().notNull(),
+});
+
+export const channels = sqliteTable("channels", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  /** Decoded with `ChannelConfig` when the channel is saved; holds provider secrets. */
+  config: text({ mode: "json" }).$type<ChannelConfig>().notNull(),
+  createdAt: integer().notNull(),
+  updatedAt: integer().notNull(),
+});
+
+/** Which channels announce which monitors. */
+export const monitorChannels = sqliteTable(
+  "monitor_channels",
+  {
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    channelId: text()
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.monitorId, table.channelId] }),
+    index("monitor_channels_channel_idx").on(table.channelId),
+  ],
+);
+
+/**
+ * Alerts waiting to be sent: written in the same batch as the status change, deleted once sent.
+ * A failed send waits `nextAttemptAt` and tries again.
+ */
+export const deliveries = sqliteTable(
+  "deliveries",
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    channelId: text()
+      .notNull()
+      .references(() => channels.id, { onDelete: "cascade" }),
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    status: text({ enum: ["up", "down"] }).notNull(),
+    at: integer().notNull(),
+    /** Why the monitor went down; null for a recovery. */
+    cause: text(),
+    attempts: integer().notNull().default(0),
+    nextAttemptAt: integer().notNull(),
+  },
+  (table) => [index("deliveries_due_idx").on(table.nextAttemptAt)],
 );
 
 export const relations = defineRelations({ monitors, checks, incidents }, (r) => ({

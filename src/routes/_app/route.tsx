@@ -2,6 +2,7 @@
 // so an expired cookie lands here too.
 import { useAtomValue } from "@effect/atom-react";
 import { createFileRoute, Link, Outlet, useMatches } from "@tanstack/react-router";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Fragment, useState } from "react";
 
 import { AppSidebar } from "#/components/app-sidebar.tsx";
@@ -15,9 +16,12 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "#/components/ui/breadcrumb.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { Kbd, KbdGroup } from "#/components/ui/kbd.tsx";
 import { Separator } from "#/components/ui/separator.tsx";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar.tsx";
 import { sessionAtom } from "#/lib/rpc.ts";
+import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
@@ -30,7 +34,7 @@ function AppLayout() {
     <ResultView result={session}>
       {() => (
         <SidebarProvider>
-          <AppSidebar onSearch={() => setSearching(true)} />
+          <AppSidebar />
           <SidebarInset>
             <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
               <SidebarTrigger className="-ml-1" />
@@ -39,6 +43,20 @@ function AppLayout() {
                 className="mr-1 data-vertical:h-4 data-vertical:self-center"
               />
               <Crumbs />
+              <Button
+                variant="outline"
+                size="sm"
+                className="ml-auto gap-2 text-muted-foreground sm:w-56 sm:justify-start"
+                aria-label={m.search()}
+                onClick={() => setSearching(true)}
+              >
+                <MagnifyingGlassIcon />
+                <span className="hidden sm:inline">{m.search_trigger()}</span>
+                <KbdGroup className="ml-auto hidden sm:inline-flex">
+                  <Kbd>⌘</Kbd>
+                  <Kbd>K</Kbd>
+                </KbdGroup>
+              </Button>
             </header>
             <Outlet />
           </SidebarInset>

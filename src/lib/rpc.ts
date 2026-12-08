@@ -27,6 +27,13 @@ export const sessionAtom = Api.query("session", undefined);
 export const monitorsAtom = Api.query("listMonitors", undefined, { reactivityKeys: monitorKeys });
 export const incidentsAtom = Api.query("listIncidents", undefined, { reactivityKeys: monitorKeys });
 export const statusPageAtom = Api.query("getStatusPage", undefined);
+/** Notification channels; they list their monitors, so monitor mutations refresh them too. */
+export const channelKeys = ["channels"];
+export const channelsAtom = Api.query("listChannels", undefined, {
+  reactivityKeys: [...channelKeys, ...monitorKeys],
+});
+export const settingsKeys = ["settings"];
+export const settingsAtom = Api.query("getSettings", undefined, { reactivityKeys: settingsKeys });
 export const monitorAtom = (id: string) =>
   Api.query("getMonitor", { id }, { reactivityKeys: monitorKeys });
 

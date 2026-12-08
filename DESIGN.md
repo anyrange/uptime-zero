@@ -60,10 +60,12 @@ rows and inputs use `rounded-md` (8px); dots and chips are round.
 ## Layout
 
 - **App shell:** a 256px sidebar (`Sidebar`, collapsible) and a content area. A 56px top bar holds
-  the sidebar toggle and a breadcrumb.
-- **Sidebar:** the logo and name at the top, then a search row that opens the command menu (⌘K).
-  Below that, groups (Monitor, Respond, Communicate) of 32px mono rows with an icon, and a count with
-  a status dot at the end. The sign-out row sits at the bottom.
+  the sidebar toggle and a breadcrumb on the left, and the search button that opens the command
+  menu (⌘K) on the right; on phones it shrinks to an icon.
+- **Sidebar:** the logo and name at the top, then a flat list of 32px rows with an icon: Overview,
+  Monitors, Incidents (open count with a red dot), Status page (opens in a new tab) and
+  Notifications. Below it, a "Monitors (N)" group with a + action and one row per monitor, its
+  status dot at the end. Settings sits at the bottom.
 - **Content:** up to 1152px wide (`max-w-6xl`), 32px side padding on desktop, sections 32px apart
   (`gap-8`), 12px inside a section (`gap-3`).
 - **Page header:** title over a mono description on the left, actions on the right.

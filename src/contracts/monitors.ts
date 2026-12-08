@@ -16,7 +16,7 @@ export type MonitorMethod = typeof MonitorMethod.Type;
 export const MonitorStatus = Schema.Literals(["pending", "up", "down"]);
 export type MonitorStatus = typeof MonitorStatus.Type;
 
-const isHttpUrl = Schema.makeFilter<string>((value) => {
+export const isHttpUrl = Schema.makeFilter<string>((value) => {
   if (!URL.canParse(value)) return false;
   const { protocol } = new URL(value);
   return protocol === "http:" || protocol === "https:";
@@ -99,3 +99,13 @@ export type MonitorDetail = typeof MonitorDetail.Type;
 export class MonitorNotFound extends Schema.TaggedError<MonitorNotFound>()("MonitorNotFound", {
   id: Schema.String,
 }) {}
+
+/** Monitors one import may create: one D1 batch, kept well inside a request's limits. */
+export const MAX_IMPORTED_MONITORS = 200;
+
+/** The file the settings page exports and imports: monitor definitions without their history. */
+export const MonitorExport = Schema.Struct({
+  version: Schema.Literal(1),
+  monitors: Schema.Array(MonitorInput).check(Schema.isMaxLength(MAX_IMPORTED_MONITORS)),
+});
+export type MonitorExport = typeof MonitorExport.Type;

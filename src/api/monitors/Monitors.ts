@@ -10,12 +10,13 @@ import {
   type Incident,
   type Monitor,
   type MonitorDetail,
+  type MonitorExport,
   type MonitorInput,
   MonitorNotFound,
   type MonitorSummary,
 } from "#/contracts/monitors.ts";
 
-import { Db } from "../persistence/Database.ts";
+import { batch, Db } from "../persistence/Database.ts";
 import { checks, incidents, monitors } from "../persistence/schema.ts";
 
 const HOUR = 3_600_000;
@@ -63,6 +64,8 @@ export class Monitors extends Context.Service<
     readonly setPaused: (id: string, paused: boolean) => Effect.Effect<Monitor, MonitorNotFound>;
     readonly remove: (id: string) => Effect.Effect<void, MonitorNotFound>;
     readonly listIncidents: Effect.Effect<ReadonlyArray<Incident>>;
+    /** Creates every monitor in the file in one batch; returns how many. */
+    readonly importAll: (file: MonitorExport) => Effect.Effect<number>;
   }
 >()("uptime-zero/monitors/Monitors") {}
 
@@ -219,7 +222,21 @@ const make = Effect.gen(function* () {
     .limit(LISTED_INCIDENTS)
     .pipe(Effect.orDie, Effect.withSpan("Monitors.listIncidents"));
 
-  return Monitors.of({ list, get, create, update, setPaused, remove, listIncidents });
+  const importAll = Effect.fn("Monitors.importAll")(function* (file: MonitorExport) {
+    if (file.monitors.length === 0) return 0;
+    const now = yield* Clock.currentTimeMillis;
+    yield* batch(
+      db,
+      file.monitors.map((input) =>
+        db
+          .insert(monitors)
+          .values({ ...input, id: crypto.randomUUID(), createdAt: now, updatedAt: now }),
+      ),
+    ).pipe(Effect.orDie);
+    return file.monitors.length;
+  });
+
+  return Monitors.of({ list, get, create, update, setPaused, remove, listIncidents, importAll });
 });
 
 export const layer = Layer.effect(Monitors, make);

@@ -15,6 +15,8 @@ import { Route as StatusRouteImport } from './routes/status'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppIncidentsRouteImport } from './routes/_app/incidents'
 import { Route as AppMonitorsRouteRouteImport } from './routes/_app/monitors/route'
+import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppMonitorsIndexRouteImport } from './routes/_app/monitors/index'
 import { Route as AppMonitorsIdRouteRouteImport } from './routes/_app/monitors/$id/route'
 import { Route as AppMonitorsNewRouteImport } from './routes/_app/monitors/new'
@@ -50,6 +52,16 @@ const AppIncidentsRoute = AppIncidentsRouteImport.update({
 const AppMonitorsRouteRoute = AppMonitorsRouteRouteImport.update({
   id: '/monitors',
   path: '/monitors',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppMonitorsIndexRoute = AppMonitorsIndexRouteImport.update({
@@ -94,6 +106,8 @@ export interface FileRoutesByFullPath {
   '/status': typeof StatusRoute
   '/monitors': typeof AppMonitorsRouteRouteWithChildren
   '/incidents': typeof AppIncidentsRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/settings': typeof AppSettingsRoute
   '/monitors/$id': typeof AppMonitorsIdRouteRouteWithChildren
   '/monitors/new': typeof AppMonitorsNewRoute
   '/monitors/': typeof AppMonitorsIndexRoute
@@ -106,6 +120,8 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/incidents': typeof AppIncidentsRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/settings': typeof AppSettingsRoute
   '/': typeof AppIndexRoute
   '/monitors/new': typeof AppMonitorsNewRoute
   '/monitors': typeof AppMonitorsIndexRoute
@@ -121,6 +137,8 @@ export interface FileRoutesById {
   '/status': typeof StatusRoute
   '/_app/monitors': typeof AppMonitorsRouteRouteWithChildren
   '/_app/incidents': typeof AppIncidentsRoute
+  '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/monitors/$id': typeof AppMonitorsIdRouteRouteWithChildren
   '/_app/monitors/new': typeof AppMonitorsNewRoute
@@ -138,6 +156,8 @@ export interface FileRouteTypes {
     | '/status'
     | '/monitors'
     | '/incidents'
+    | '/notifications'
+    | '/settings'
     | '/monitors/$id'
     | '/monitors/new'
     | '/monitors/'
@@ -150,6 +170,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/status'
     | '/incidents'
+    | '/notifications'
+    | '/settings'
     | '/'
     | '/monitors/new'
     | '/monitors'
@@ -164,6 +186,8 @@ export interface FileRouteTypes {
     | '/status'
     | '/_app/monitors'
     | '/_app/incidents'
+    | '/_app/notifications'
+    | '/_app/settings'
     | '/_app/'
     | '/_app/monitors/$id'
     | '/_app/monitors/new'
@@ -222,6 +246,20 @@ declare module '@tanstack/react-router' {
       path: '/monitors'
       fullPath: '/monitors'
       preLoaderRoute: typeof AppMonitorsRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/notifications': {
+      id: '/_app/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/monitors/': {
@@ -311,12 +349,16 @@ const AppMonitorsRouteRouteWithChildren =
 interface AppRouteRouteChildren {
   AppMonitorsRouteRoute: typeof AppMonitorsRouteRouteWithChildren
   AppIncidentsRoute: typeof AppIncidentsRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppMonitorsRouteRoute: AppMonitorsRouteRouteWithChildren,
   AppIncidentsRoute: AppIncidentsRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
 }
 

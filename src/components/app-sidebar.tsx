@@ -1,24 +1,27 @@
-// The admin app's navigation: the brand, search (the command menu), the sections grouped by job,
-// and sign out. Counts come from the same atoms the pages read, so they stay in step.
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+// The admin app's navigation: the brand, the main pages, every monitor with its status, and
+// settings. Counts come from the same atoms the pages read, so they stay in step.
+import { useAtomValue } from "@effect/atom-react";
 import {
   ArrowSquareOutIcon,
+  BellIcon,
   BrowserIcon,
-  MagnifyingGlassIcon,
+  GearIcon,
+  PlusIcon,
   PulseIcon,
-  SignOutIcon,
   SquaresFourIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
-import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useEffect } from "react";
 
-import { Kbd, KbdGroup } from "#/components/ui/kbd.tsx";
+import { StatusDot } from "#/components/monitor-status.tsx";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
@@ -26,49 +29,36 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "#/components/ui/sidebar.tsx";
-import { incidentsAtom, monitorsAtom, sessionAtom } from "#/lib/rpc.ts";
-import { signOut } from "#/lib/session.ts";
-import { countByStatus } from "#/lib/stats.ts";
+import { incidentsAtom, monitorsAtom } from "#/lib/rpc.ts";
+import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
-export function AppSidebar(props: { readonly onSearch: () => void }) {
+export function AppSidebar() {
   const matchRoute = useMatchRoute();
-  const navigate = useNavigate();
-  const refreshSession = useAtomRefresh(sessionAtom);
   const monitors = AsyncResult.getOrElse(useAtomValue(monitorsAtom), () => []);
   const incidents = AsyncResult.getOrElse(useAtomValue(incidentsAtom), () => []);
-  const down = countByStatus(monitors.map((summary) => summary.monitor)).down;
   const open = incidents.filter((incident) => incident.resolvedAt === null).length;
+
+  // On phones the sidebar is a sheet over the page: close it once a link has navigated.
+  const { setOpenMobile } = useSidebar();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   return (
     <Sidebar>
-      <SidebarHeader className="gap-3 border-b p-3">
-        <Link to="/" className="flex items-center gap-2.5 rounded-md p-1">
-          <img src="/logo.svg" alt="" className="size-8 rounded-md" />
+      <SidebarHeader className="h-14 justify-center border-b px-3">
+        <Link to="/" className="flex items-center gap-2.5 rounded-md">
+          <img src="/logo.svg" alt="" className="size-7 rounded-md" />
           <span className="flex flex-col leading-tight">
             <span className="text-sm font-medium">{m.app_name()}</span>
             <span className="font-mono text-xs text-muted-foreground">{m.app_tagline()}</span>
           </span>
         </Link>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={props.onSearch}
-              className="bg-sidebar-accent text-muted-foreground"
-            >
-              <MagnifyingGlassIcon />
-              <span>{m.search()}</span>
-              <KbdGroup className="ml-auto">
-                <Kbd>⌘</Kbd>
-                <Kbd>K</Kbd>
-              </KbdGroup>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="font-mono">
+      <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -81,43 +71,15 @@ export function AppSidebar(props: { readonly onSearch: () => void }) {
                   <span>{m.nav_overview()}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel className="font-sans">{m.nav_group_monitor()}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={matchRoute({ to: "/monitors", fuzzy: true }) !== false}
+                  isActive={matchRoute({ to: "/monitors" }) !== false}
                   render={<Link to="/monitors" />}
                 >
                   <PulseIcon />
                   <span>{m.nav_monitors()}</span>
                 </SidebarMenuButton>
-                {monitors.length > 0 && (
-                  <SidebarMenuBadge className="gap-1.5 tabular-nums">
-                    {monitors.length}
-                    <span
-                      className={
-                        down > 0
-                          ? "size-2 rounded-full bg-destructive"
-                          : "size-2 rounded-full bg-success"
-                      }
-                    />
-                  </SidebarMenuBadge>
-                )}
               </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel className="font-sans">{m.nav_group_respond()}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={matchRoute({ to: "/incidents" }) !== false}
@@ -133,14 +95,6 @@ export function AppSidebar(props: { readonly onSearch: () => void }) {
                   </SidebarMenuBadge>
                 )}
               </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel className="font-sans">{m.nav_group_communicate()}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
               <SidebarMenuItem>
                 {/* The public page opens on its own: it is what visitors see, outside the app. */}
                 <SidebarMenuButton render={<a href="/status" target="_blank" rel="noreferrer" />}>
@@ -149,23 +103,60 @@ export function AppSidebar(props: { readonly onSearch: () => void }) {
                   <ArrowSquareOutIcon className="ml-auto text-muted-foreground" />
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={matchRoute({ to: "/notifications" }) !== false}
+                  render={<Link to="/notifications" />}
+                >
+                  <BellIcon />
+                  <span>{m.nav_notifications()}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>{m.nav_monitors_count({ count: monitors.length })}</SidebarGroupLabel>
+          <SidebarGroupAction title={m.monitor_new()} render={<Link to="/monitors/new" />}>
+            <PlusIcon />
+            <span className="sr-only">{m.monitor_new()}</span>
+          </SidebarGroupAction>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {monitors.map(({ monitor }) => (
+                <SidebarMenuItem key={monitor.id}>
+                  <SidebarMenuButton
+                    isActive={
+                      matchRoute({
+                        to: "/monitors/$id",
+                        params: { id: monitor.id },
+                        fuzzy: true,
+                      }) !== false
+                    }
+                    render={<Link to="/monitors/$id" params={{ id: monitor.id }} />}
+                  >
+                    <span className="truncate">{monitor.name}</span>
+                  </SidebarMenuButton>
+                  <SidebarMenuBadge>
+                    <StatusDot status={displayStatus(monitor)} />
+                  </SidebarMenuBadge>
+                </SidebarMenuItem>
+              ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t font-mono">
+      <SidebarFooter className="border-t">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              onClick={async () => {
-                await signOut();
-                refreshSession();
-                await navigate({ to: "/login" });
-              }}
+              isActive={matchRoute({ to: "/settings" }) !== false}
+              render={<Link to="/settings" />}
             >
-              <SignOutIcon />
-              <span>{m.sign_out()}</span>
+              <GearIcon />
+              <span>{m.nav_settings()}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
