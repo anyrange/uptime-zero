@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { z } from "zod";
 
 import type { ChartConfig } from "@/components/ui/chart";
 import type { Incident } from "@/lib/schemas/incidents";
@@ -26,6 +27,8 @@ import {
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { buildHourlyStatusBarData } from "@/lib/status-blocks";
 import { m } from "@/paraglide/messages.js";
+
+const TooltipPoint = z.object({ timestamp: z.number() });
 
 type LatencyPoint = {
   timestamp: number;
@@ -225,16 +228,21 @@ function LatencySummaryChart({ charts }: { charts: MonitorChartData }) {
         <YAxis
           axisLine={false}
           orientation="right"
-          tickFormatter={(value) => m.common_ms({ value })}
+          tickFormatter={(value: number) => m.common_ms({ value })}
           tickLine={false}
           width={56}
         />
         <ChartTooltip
           content={
             <ChartTooltipContent
-              labelFormatter={(_, payload) =>
-                formatChartTooltipTime(payload[0]?.payload?.timestamp)
-              }
+              labelFormatter={(_, payload) => {
+                // Recharts types each item's source datum as `any`.
+                const point: unknown = payload[0]?.payload;
+
+                return formatChartTooltipTime(
+                  TooltipPoint.safeParse(point).data?.timestamp,
+                );
+              }}
               valueFormatter={(value) =>
                 m.common_ms({ value: Number(value).toLocaleString() })
               }

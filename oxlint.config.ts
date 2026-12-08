@@ -24,15 +24,34 @@ export default defineConfig({
     "react/incompatible-library": "off",
     "react/purity": "off",
     "react/set-state-in-effect": "off",
-    "typescript/no-unsafe-argument": "off",
-    "typescript/no-unsafe-assignment": "off",
-    "typescript/no-unsafe-call": "off",
-    "typescript/no-unsafe-member-access": "off",
-    "typescript/no-unsafe-return": "off",
     "typescript/no-unsafe-type-assertion": "off",
     "unicorn/prefer-top-level-await": "off",
   },
   overrides: [
+    {
+      // One tsconfig covers Worker and Node code, and the Workers types declare
+      // a global `process: any` that shadows @types/node in Node-side files.
+      files: ["vite.config.ts", "playwright.config.ts", "e2e/**"],
+      rules: {
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+      },
+    },
+    {
+      // Tests inspect provider payloads as parsed JSON.
+      files: ["test/**"],
+      rules: { "typescript/no-unsafe-return": "off" },
+    },
+    {
+      // shadcn primitives keep their upstream shape; Recharts types payloads as `any`.
+      files: ["src/components/ui/**"],
+      rules: {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-member-access": "off",
+      },
+    },
     {
       // React event handlers may be async; the preset README recommends this.
       files: ["**/*.tsx"],

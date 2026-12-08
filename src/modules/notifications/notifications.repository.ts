@@ -24,7 +24,7 @@ export type DeliveryIntent = typeof schema.notificationDeliveries.$inferSelect;
 function toDestination({ configJson, ...row }: DestinationRow) {
   return NotificationDestination.parse({
     ...row,
-    config: JSON.parse(configJson),
+    config: JSON.parse(configJson) as unknown,
   });
 }
 

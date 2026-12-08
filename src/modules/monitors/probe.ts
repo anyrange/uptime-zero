@@ -237,10 +237,17 @@ async function readBoundedText(response: Response) {
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      // Workers types leave the chunk type as `any`; fetch bodies yield bytes.
+      const result: ReadableStreamReadResult<unknown> = await reader.read();
 
-      if (done) {
+      if (result.done) {
         break;
+      }
+
+      const value = result.value;
+
+      if (!ArrayBuffer.isView(value)) {
+        throw new TypeError("Response body chunk is not a byte view");
       }
 
       bytesRead += value.byteLength;
