@@ -35,7 +35,6 @@ export default defineConfig({
       "typescript/no-unsafe-type-assertion": "off",
       "react/purity": "off",
       "unicorn/consistent-function-scoping": "off",
-      "react/set-state-in-effect": "off",
       "quality/no-array-filter-map": "off",
     },
     overrides: [
