@@ -175,7 +175,7 @@ export function StatusComponentFooter({
   data,
   isLoading,
 }: {
-  data: StatusBarData[];
+  data: Array<StatusBarData>;
   isLoading?: boolean;
 }) {
   const labels = useStatusBlocksLabels();

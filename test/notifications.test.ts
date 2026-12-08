@@ -4,16 +4,13 @@ import * as schema from "@schema";
 import { describe, expect, it } from "vitest";
 import { and, db, eq } from "void/db";
 
-import {
-  type NotificationDestination,
-  NotificationInput,
-} from "@/lib/schemas/notifications";
+import type { NotificationDestination } from "@/lib/schemas/notifications";
+import type { NotificationEvent } from "@/modules/notifications/providers";
+
+import { NotificationInput } from "@/lib/schemas/notifications";
 import * as monitors from "@/modules/monitors/monitors.service";
 import * as notifications from "@/modules/notifications/notifications.service";
-import {
-  deliverNotification,
-  type NotificationEvent,
-} from "@/modules/notifications/providers";
+import { deliverNotification } from "@/modules/notifications/providers";
 
 import { respondWith, seedMonitor, setNow, stubFetch } from "./support";
 
@@ -94,7 +91,7 @@ type RecordedRequest = {
 
 /** Records outbound requests and answers each with `status(url)`. */
 const recordRequests = (status: (url: string) => number = () => 200) => {
-  const requests: RecordedRequest[] = [];
+  const requests: Array<RecordedRequest> = [];
 
   const handler: typeof fetch = async (request, init) => {
     const url = String(request);
@@ -320,7 +317,9 @@ describe("notification outbox", () => {
 
     const { pushToken } = seeded;
 
-    if (!pushToken) throw new Error("push token missing");
+    if (!pushToken) {
+      throw new Error("push token missing");
+    }
 
     return {
       id: seeded.id,

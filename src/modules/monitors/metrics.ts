@@ -11,10 +11,10 @@ type IncidentSpan = {
 export function slowestP95ResponseMs(
   durations: ReadonlyArray<{ monitorId: string; durationMs: number | null }>,
 ) {
-  const byMonitor = new Map<string, number[]>();
+  const byMonitor = new Map<string, Array<number>>();
 
   for (const row of durations) {
-    if (row.durationMs == null) {
+    if (row.durationMs === null) {
       continue;
     }
 
@@ -35,7 +35,7 @@ export function slowestP95ResponseMs(
       0.95,
     );
 
-    if (p95 != null && (slowest == null || p95 > slowest)) {
+    if (p95 !== null && (slowest === null || p95 > slowest)) {
       slowest = p95;
     }
   }
@@ -95,7 +95,7 @@ function latestCheckedAt(heartbeats: ReadonlyArray<Heartbeat>): string | null {
   return heartbeats.length > 0 ? heartbeats[0].createdAt : null;
 }
 
-function percentile(values: number[], ratio: number) {
+function percentile(values: Array<number>, ratio: number) {
   if (values.length === 0) {
     return null;
   }
@@ -110,10 +110,12 @@ function percentile(values: number[], ratio: number) {
 
 function computeMttrMinutes(incidents: ReadonlyArray<IncidentSpan>) {
   const durations = incidents.flatMap((incident) => {
-    if (!hasClosedAt(incident)) return [];
+    if (!hasClosedAt(incident)) {
+      return [];
+    }
 
     const duration =
-      (Date.parse(incident.closedAt) - Date.parse(incident.openedAt)) / 60000;
+      (Date.parse(incident.closedAt) - Date.parse(incident.openedAt)) / 60_000;
 
     return Number.isFinite(duration) && duration >= 0 ? [duration] : [];
   });
@@ -130,13 +132,13 @@ function computeMttrMinutes(incidents: ReadonlyArray<IncidentSpan>) {
 function hasClosedAt(
   incident: IncidentSpan,
 ): incident is IncidentSpan & { closedAt: string } {
-  return incident.closedAt != null;
+  return incident.closedAt !== null;
 }
 
 function isSuccessfulHeartbeat(
   heartbeat: Heartbeat,
 ): heartbeat is Heartbeat & { durationMs: number } {
-  return heartbeat.status === "up" && heartbeat.durationMs != null;
+  return heartbeat.status === "up" && heartbeat.durationMs !== null;
 }
 
 function roundTo(value: number, digits = 2) {

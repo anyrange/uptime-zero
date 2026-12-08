@@ -115,12 +115,17 @@ async function probeHttp(
 
   let body = "";
 
-  if (needsBody) body = await readBoundedText(response);
-  else await response.body?.cancel();
+  if (needsBody) {
+    body = await readBoundedText(response);
+  } else {
+    await response.body?.cancel();
+  }
 
   const failure = httpAssertionFailure(target.assertions, response, body);
 
-  if (failure) return down(response.status, failure);
+  if (failure) {
+    return down(response.status, failure);
+  }
 
   const assertsStatus = target.assertions.some((a) => a.type === "status");
 
@@ -221,18 +226,29 @@ async function readBoundedText(response: Response) {
     throw new ProbeFailure(tooLarge);
   }
 
-  if (!response.body) return "";
+  if (!response.body) {
+    return "";
+  }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  const chunks: string[] = [];
+  const chunks: Array<string> = [];
   let bytesRead = 0;
 
   try {
     while (true) {
-      const { done, value } = await reader.read();
+      // Workers types leave the chunk type as `any`; fetch bodies yield bytes.
+      const result: ReadableStreamReadResult<unknown> = await reader.read();
 
-      if (done) break;
+      if (result.done) {
+        break;
+      }
+
+      const value = result.value;
+
+      if (!ArrayBuffer.isView(value)) {
+        throw new TypeError("Response body chunk is not a byte view");
+      }
 
       bytesRead += value.byteLength;
 
@@ -320,7 +336,7 @@ async function queryDns(
     answer.data
       ? [
           {
-            data: answer.data.trim().replace(/^"|"$/g, ""),
+            data: answer.data.trim().replaceAll(/^"|"$/g, ""),
             type: recordTypeFromCode(answer.type) ?? recordType,
           },
         ]
@@ -367,7 +383,9 @@ function httpAssertionFailure(
           // An empty body reads as `null`.
           const payload = body ? parseJson(body) : null;
 
-          if (payload === undefined) return "Response was not valid JSON";
+          if (payload === undefined) {
+            return "Response was not valid JSON";
+          }
 
           if (
             !compareJsonValue(
@@ -420,7 +438,9 @@ export function compareJsonValue(
     case "ne":
       return actual !== expected;
     case "includes":
-      if (Array.isArray(actual)) return actual.includes(expected);
+      if (Array.isArray(actual)) {
+        return actual.includes(expected);
+      }
 
       return Text.safeParse(actual).data?.includes(expectedRaw) ?? false;
     case "gt":
@@ -436,10 +456,12 @@ export function compareJsonValue(
 
 /** Reads `a.b[0].c`-style paths; an empty path selects the whole value. */
 export function readJsonPath(input: Json, path: string): Json | undefined {
-  if (!path) return input;
+  if (!path) {
+    return input;
+  }
 
   return path
-    .replace(/\[(\d+)\]/g, ".$1")
+    .replaceAll(/\[(\d+)\]/g, ".$1")
     .split(".")
     .filter(Boolean)
     .reduce<Json | undefined>((current, segment) => {
@@ -455,11 +477,17 @@ export function readJsonPath(input: Json, path: string): Json | undefined {
 }
 
 function parseScalar(value: string): string | number | boolean | null {
-  if (value === "true") return true;
+  if (value === "true") {
+    return true;
+  }
 
-  if (value === "false") return false;
+  if (value === "false") {
+    return false;
+  }
 
-  if (value === "null") return null;
+  if (value === "null") {
+    return null;
+  }
 
   const number = Number(value);
 

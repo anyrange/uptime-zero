@@ -67,7 +67,9 @@ export function formatRelativeDateTime(
 }
 
 export function formatDurationMs(value: number | null | undefined) {
-  return value == null ? m.common_not_available() : m.common_ms({ value });
+  return value === null || value === undefined
+    ? m.common_not_available()
+    : m.common_ms({ value });
 }
 
 export function formatUptimePercent(value: number) {
@@ -80,7 +82,11 @@ export function formatIncidentDuration(incident: {
   closedAt: string | null;
   durationMs?: number | null;
 }) {
-  if (incident.status === "closed" && incident.durationMs != null) {
+  if (
+    incident.status === "closed" &&
+    incident.durationMs !== null &&
+    incident.durationMs !== undefined
+  ) {
     return formatDurationSpan(incident.durationMs);
   }
 
@@ -153,7 +159,7 @@ export function notificationSummary(destination: NotificationDestination) {
 }
 
 export function groupHeartbeats(heartbeats: ReadonlyArray<Heartbeat>) {
-  const map = new Map<string, Heartbeat[]>();
+  const map = new Map<string, Array<Heartbeat>>();
 
   for (const heartbeat of heartbeats) {
     const monitorHeartbeats = map.get(heartbeat.monitorId);

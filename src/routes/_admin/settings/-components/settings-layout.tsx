@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 export function SettingsPanel({ children }: { children: ReactNode }) {
   return <div className="grid gap-0 rounded-xl border">{children}</div>;

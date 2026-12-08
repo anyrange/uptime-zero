@@ -33,7 +33,7 @@ export function StatusFeed({
   renderEvent,
   ...props
 }: React.ComponentProps<"div"> & {
-  statusReports?: StatusReport[];
+  statusReports?: Array<StatusReport>;
   footer?: React.ReactNode;
   emptyAction?: React.ReactNode;
   renderReportMessage?: (message: string) => React.ReactNode;
@@ -44,13 +44,12 @@ export function StatusFeed({
 }) {
   const labels = useStatusBlocksLabels();
 
-  const unifiedEvents = useMemo<UnifiedEvent[]>(() => {
+  const unifiedEvents = useMemo<Array<UnifiedEvent>>(() => {
     return [...statusReports]
       .map((report) => ({
         id: report.id,
         title: report.title,
-        startDate:
-          report.updates[report.updates.length - 1]?.date || new Date(),
+        startDate: report.updates.at(-1)?.date || new Date(),
         data: report,
       }))
       .sort((a, b) => b.startDate.getTime() - a.startDate.getTime());

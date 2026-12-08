@@ -35,7 +35,9 @@ export const links = repo.listLinks;
 export async function detail(id: string) {
   const found = await repo.findById(id);
 
-  if (!found) throw notFound();
+  if (!found) {
+    throw notFound();
+  }
 
   return found;
 }
@@ -113,11 +115,15 @@ export async function publicPage(slug: string): Promise<PublicPage> {
 
   const cached = await cache.match(cacheKey);
 
-  if (cached) return cached.json<PublicPage>();
+  if (cached) {
+    return cached.json<PublicPage>();
+  }
 
   const page = await repo.findPublishedBySlug(slug);
 
-  if (!page) throw notFound();
+  if (!page) {
+    throw notFound();
+  }
 
   const view = await buildPublicPage(page);
 

@@ -3,6 +3,11 @@ import { notFound } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { logger } from "void/log";
 
+import type {
+  MonitorConfig,
+  MonitorExport,
+  MonitorExportInput,
+} from "@/lib/schemas/monitor-config";
 import type { Monitor } from "@/lib/schemas/monitors";
 
 import { AppError } from "@/lib/errors";
@@ -10,12 +15,7 @@ import {
   clampMonitorLogsPage,
   MONITOR_LOGS_PAGE_SIZE,
 } from "@/lib/monitor-logs";
-import {
-  type MonitorConfig,
-  type MonitorExport,
-  type MonitorExportInput,
-  normalizeMonitorConfig,
-} from "@/lib/schemas/monitor-config";
+import { normalizeMonitorConfig } from "@/lib/schemas/monitor-config";
 import * as incidents from "@/modules/incidents/incidents.service";
 import * as notifications from "@/modules/notifications/notifications.service";
 import { m } from "@/paraglide/messages.js";
@@ -147,11 +147,15 @@ export function recentHeartbeatCounts() {
 export async function create(config: MonitorConfig) {
   const saved = await repo.insert(normalizeMonitorConfig(config));
 
-  if (!saved) throw new Error("inserted monitor was not found");
+  if (!saved) {
+    throw new Error("inserted monitor was not found");
+  }
 
   // The detail page then opens with real data; the per-minute cron runs
   // every later check.
-  if (saved.active && saved.kind !== "push") await runCheck(saved);
+  if (saved.active && saved.kind !== "push") {
+    await runCheck(saved);
+  }
 
   return saved;
 }
@@ -211,12 +215,14 @@ export async function exportConfig() {
 
 /** Imports monitors as new rows with fresh ids and push tokens. */
 export async function importConfig(file: MonitorExport) {
-  const saved: Monitor[] = [];
+  const saved: Array<Monitor> = [];
 
   for (const config of file.monitors) {
     const monitor = await repo.insert(normalizeMonitorConfig(config));
 
-    if (monitor) saved.push(monitor);
+    if (monitor) {
+      saved.push(monitor);
+    }
   }
 
   return saved;
@@ -258,7 +264,9 @@ export async function runScheduledCheck(
   const monitor = await repo.findById(id);
   const now = Date.now();
 
-  if (!monitor?.active || !isDue(monitor, now)) return "skipped";
+  if (!monitor?.active || !isDue(monitor, now)) {
+    return "skipped";
+  }
 
   try {
     await runCheck(monitor);
@@ -283,7 +291,9 @@ export async function runScheduledCheck(
 export async function recordHeartbeat(token: string) {
   const monitor = await repo.findByPushToken(token);
 
-  if (!monitor) return null;
+  if (!monitor) {
+    return null;
+  }
 
   if (monitor.active) {
     await repo.recordCheck(
@@ -298,7 +308,9 @@ export async function recordHeartbeat(token: string) {
 }
 
 function orNotFound<A>(value: A | null): A {
-  if (value === null) throw notFound();
+  if (value === null) {
+    throw notFound();
+  }
 
   return value;
 }
@@ -358,7 +370,9 @@ async function cachedForAMinute<A>(key: string, lookup: () => Promise<A>) {
 
   const value = await lookup();
 
-  if (statsCache.size >= MAX_CACHE_ENTRIES) statsCache.clear();
+  if (statsCache.size >= MAX_CACHE_ENTRIES) {
+    statsCache.clear();
+  }
 
   statsCache.set(key, { expiresAt: now + STATS_TTL_MS, value });
 

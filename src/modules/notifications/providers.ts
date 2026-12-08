@@ -133,8 +133,8 @@ export async function deliverNotification(
       headers: { ...notificationRequestHeaders(), ...request.headers },
       body: JSON.stringify(request.body),
     });
-  } catch (cause) {
-    throw new AppError(m.notification_delivery_failed(names), { cause });
+  } catch (error) {
+    throw new AppError(m.notification_delivery_failed(names), { cause: error });
   }
 
   await response.body?.cancel();

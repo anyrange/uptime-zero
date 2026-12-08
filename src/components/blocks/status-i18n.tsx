@@ -7,14 +7,14 @@ import type {
   StatusType,
   ThemeValue,
 } from "@/components/blocks/status.types";
-
-import {
-  defaultStatusBlocksLabels,
-  type formatDate,
-  type formatDateRange,
-  type formatDateShort,
-  type formatDateTime,
+import type {
+  formatDate,
+  formatDateRange,
+  formatDateShort,
+  formatDateTime,
 } from "@/components/blocks/status.utils";
+
+import { defaultStatusBlocksLabels } from "@/components/blocks/status.utils";
 
 export interface StatusBlocksLabels {
   systemStatus: Record<StatusType, { long: string; short: string }>;

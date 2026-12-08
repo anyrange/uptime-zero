@@ -1,8 +1,10 @@
 import { createMiddleware } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
+import type { Capability } from "@/lib/permissions";
+
 import { AppError } from "@/lib/errors";
-import { type Capability, can } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import { getAuth, toSessionUser } from "@/modules/auth/better-auth";
 import { m } from "@/paraglide/messages.js";
 
@@ -22,7 +24,9 @@ export const sessionMiddleware = createMiddleware({ type: "function" }).server(
 export const authenticatedMiddleware = createMiddleware({ type: "function" })
   .middleware([sessionMiddleware])
   .server(async ({ context, next }) => {
-    if (!context.user) throw new AppError(m.error_unauthenticated());
+    if (!context.user) {
+      throw new AppError(m.error_unauthenticated());
+    }
 
     return next({ context: { user: context.user } });
   });

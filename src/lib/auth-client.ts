@@ -9,7 +9,9 @@ export async function unwrapAuthResult<
 >(request: Promise<T>) {
   const result = await request;
 
-  if (result.error) throw new Error(result.error.message ?? "Request failed");
+  if (result.error) {
+    throw new Error(result.error.message ?? "Request failed");
+  }
 
   return result;
 }

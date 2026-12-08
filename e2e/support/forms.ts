@@ -48,7 +48,7 @@ export async function expectErrorFree(page: Page) {
 }
 
 function escapeRegExp(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return value.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
 async function replaceValue(locator: Locator, value: string) {

@@ -21,14 +21,14 @@ export interface StatusReportUpdate {
 export interface StatusReport {
   id: number;
   title: string;
-  affected: string[];
-  updates: StatusReportUpdate[];
+  affected: Array<string>;
+  updates: Array<StatusReportUpdate>;
 }
 
 export interface Maintenance {
   id: number;
   title: string;
-  affected: string[];
+  affected: Array<string>;
   message: string;
   from: Date;
   to: Date;
@@ -41,21 +41,21 @@ export type StatusEventData =
 
 export type StatusBarData = {
   day: string;
-  bar: {
+  bar: Array<{
     status: StatusType;
     // NOTE: is in percentage! should sum up to 100%
     height: number;
-  }[];
-  card: {
+  }>;
+  card: Array<{
     status: StatusType;
     value: string;
-  }[];
-  events: {
+  }>;
+  events: Array<{
     id: number;
     name: string;
     type: StatusEventType;
     from: Date | null;
     to: Date | null;
     isAggregated?: boolean;
-  }[];
+  }>;
 };

@@ -299,17 +299,25 @@ function SidebarResourceGroup({
 }
 
 function getMonitorStatusLabel(status: MonitorStatus) {
-  if (status === "up") return m.common_up();
+  if (status === "up") {
+    return m.common_up();
+  }
 
-  if (status === "down") return m.common_down();
+  if (status === "down") {
+    return m.common_down();
+  }
 
   return m.common_unknown();
 }
 
 function getMonitorStatusClass(status: MonitorStatus) {
-  if (status === "up") return "bg-success";
+  if (status === "up") {
+    return "bg-success";
+  }
 
-  if (status === "down") return "bg-destructive";
+  if (status === "down") {
+    return "bg-destructive";
+  }
 
   return "bg-muted-foreground";
 }

@@ -22,7 +22,7 @@ import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 
 interface StatusBarProps {
-  data: StatusBarData[];
+  data: Array<StatusBarData>;
   renderCard?: (
     data: StatusBarData["card"][number],
     index: number,
@@ -47,7 +47,7 @@ type InteractionType = "pin" | "hover" | "focus" | null;
 function useStatusBar({ dataLength, isTouch }: UseStatusBarProps) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [interactionType, setInteractionType] = useState<InteractionType>(null);
-  const buttonRefs = useRef<(HTMLElement | null)[]>([]);
+  const buttonRefs = useRef<Array<HTMLElement | null>>([]);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -308,7 +308,7 @@ interface StatusBarItemProps {
 }
 
 const StatusBarItem = forwardRef<HTMLDivElement, StatusBarItemProps>(
-  (
+  function StatusBarItem(
     {
       index,
       item,
@@ -322,7 +322,7 @@ const StatusBarItem = forwardRef<HTMLDivElement, StatusBarItemProps>(
       renderEvent,
     },
     ref,
-  ) => {
+  ) {
     const labels = useStatusBlocksLabels();
 
     return (

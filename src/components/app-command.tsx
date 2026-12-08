@@ -32,7 +32,7 @@ import { m } from "@/paraglide/messages.js";
 type CommandDestination = {
   id: string;
   label: string;
-  keywords?: string[];
+  keywords?: Array<string>;
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   to: string;
 };
@@ -44,7 +44,7 @@ export function AppCommand() {
   // status page the palette links to.
   const { data: dashboard } = useSuspenseQuery(dashboardQueryOptions());
 
-  const navigationItems = useMemo<CommandDestination[]>(
+  const navigationItems = useMemo<Array<CommandDestination>>(
     () => [
       {
         id: "overview",
@@ -86,7 +86,7 @@ export function AppCommand() {
     [],
   );
 
-  const actionItems = useMemo<CommandDestination[]>(
+  const actionItems = useMemo<Array<CommandDestination>>(
     () => [
       {
         id: "new-monitor",

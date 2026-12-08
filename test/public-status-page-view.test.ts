@@ -197,7 +197,7 @@ function publicStatusPageData({
   page?: Partial<StatusPage>;
   monitors?: PublicStatusPage["monitors"];
   incidents?: PublicStatusPage["incidents"];
-  heartbeats?: Heartbeat[];
+  heartbeats?: Array<Heartbeat>;
   historyDays?: number;
   status?: MonitorStatus;
 }): PublicStatusPage {

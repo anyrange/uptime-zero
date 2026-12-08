@@ -49,7 +49,7 @@ describe("formatting helpers", () => {
 
   it("formats durations, availability, and incident summaries consistently", () => {
     expect(formatDurationMs(null)).toBe(m.common_not_available());
-    expect(formatDurationMs(1_234)).toBe(m.common_ms({ value: 1_234 }));
+    expect(formatDurationMs(1234)).toBe(m.common_ms({ value: 1234 }));
 
     expect(
       formatIncidentDuration({
@@ -148,7 +148,7 @@ describe("formatting helpers", () => {
   });
 
   it("groups heartbeat records by monitor id", () => {
-    const heartbeats: Heartbeat[] = [
+    const heartbeats: Array<Heartbeat> = [
       {
         id: "1",
         monitorId: "m1",

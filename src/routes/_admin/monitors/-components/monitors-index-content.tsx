@@ -1,9 +1,13 @@
+import type {
+  ColumnDef,
+  ColumnFiltersState,
+  SortingState,
+  VisibilityState,
+} from "@tanstack/react-table";
+import type { ReactNode } from "react";
+
 import { Link } from "@tanstack/react-router";
 import {
-  type ColumnDef,
-  type ColumnFiltersState,
-  type SortingState,
-  type VisibilityState,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -20,7 +24,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 
 import type { Monitor } from "@/lib/schemas/monitors";
 
@@ -137,7 +141,7 @@ function MonitorDataTable({ monitors }: { monitors: ReadonlyArray<Monitor> }) {
 
   const table = useReactTable({
     // SAFETY: TanStack Table never mutates `data`; its option type just is not readonly.
-    data: monitors as Monitor[],
+    data: monitors as Array<Monitor>,
     columns: monitorColumns,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -166,7 +170,9 @@ function MonitorDataTable({ monitors }: { monitors: ReadonlyArray<Monitor> }) {
   const nameFilter = String(nameFilterValue ?? "");
 
   async function handleImport(file: File | undefined) {
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     setImportError(null);
 
     const payload = await readMonitorExportFile(file);
@@ -374,7 +380,7 @@ function MonitorDataTable({ monitors }: { monitors: ReadonlyArray<Monitor> }) {
   );
 }
 
-const monitorColumns: ColumnDef<Monitor>[] = [
+const monitorColumns: Array<ColumnDef<Monitor>> = [
   {
     id: "select",
     size: 44,
@@ -403,7 +409,9 @@ const monitorColumns: ColumnDef<Monitor>[] = [
     filterFn: (row, columnId, filterValue) => {
       const query = String(filterValue).toLowerCase().trim();
 
-      if (!query) return true;
+      if (!query) {
+        return true;
+      }
       const monitor = row.original;
 
       return [
