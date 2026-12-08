@@ -31,7 +31,6 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error",
       // Off while adopting @cloudflare/oxlint-config; each is evaluated in its own commit.
       "import/no-namespace": "off",
-      "typescript/no-misused-promises": "off",
       "typescript/no-unsafe-type-assertion": "off",
       "react/purity": "off",
       "unicorn/consistent-function-scoping": "off",
@@ -40,6 +39,13 @@ export default defineConfig({
     overrides: [
       // Maintainer scripts report progress on the console.
       { files: ["scripts/**"], rules: { "no-console": "off" } },
+      // Async JSX event handlers are fine: mutations resolve to an Exit instead of rejecting.
+      {
+        files: ["**/*.tsx"],
+        rules: {
+          "typescript/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+        },
+      },
     ],
     options: { typeAware: true, typeCheck: true },
   },
