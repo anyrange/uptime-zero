@@ -117,7 +117,9 @@ const make = Effect.gen(function* () {
 
   const find = Effect.fn("Notifications.find")(function* (id: string) {
     const [row] = yield* db.select().from(channels).where(eq(channels.id, id)).pipe(Effect.orDie);
-    if (row === undefined) return yield* new ChannelNotFound({ id });
+    if (row === undefined) {
+      return yield* new ChannelNotFound({ id });
+    }
     return row;
   });
 
@@ -183,7 +185,9 @@ const make = Effect.gen(function* () {
       .where(eq(channels.id, id))
       .returning({ id: channels.id })
       .pipe(Effect.orDie);
-    if (deleted.length === 0) return yield* new ChannelNotFound({ id });
+    if (deleted.length === 0) {
+      return yield* new ChannelNotFound({ id });
+    }
   });
 
   const test = Effect.fn("Notifications.test")(function* (id: string) {

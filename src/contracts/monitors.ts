@@ -17,7 +17,9 @@ export const MonitorStatus = Schema.Literals(["pending", "up", "down"]);
 export type MonitorStatus = typeof MonitorStatus.Type;
 
 export const isHttpUrl = Schema.makeFilter<string>((value) => {
-  if (!URL.canParse(value)) return false;
+  if (!URL.canParse(value)) {
+    return false;
+  }
   const { protocol } = new URL(value);
   return protocol === "http:" || protocol === "https:";
 });

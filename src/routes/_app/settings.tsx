@@ -205,7 +205,9 @@ function Data() {
             onChange={async (event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
-              if (file === undefined) return;
+              if (file === undefined) {
+                return;
+              }
               const parsed = await readMonitorExport(file);
               if (parsed === undefined) {
                 toast.error(m.settings_import_invalid());

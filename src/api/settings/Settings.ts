@@ -25,7 +25,9 @@ const make = Effect.gen(function* () {
 
   const get = Effect.gen(function* () {
     const [row] = yield* db.select().from(settings).where(eq(settings.id, ROW_ID));
-    if (row === undefined) return DEFAULT_SETTINGS;
+    if (row === undefined) {
+      return DEFAULT_SETTINGS;
+    }
     return {
       checkRetentionDays: row.checkRetentionDays,
       incidentRetentionDays: row.incidentRetentionDays,

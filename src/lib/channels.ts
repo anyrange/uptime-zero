@@ -29,7 +29,9 @@ export function toChannelDraft(channel?: Channel): ChannelDraft {
     headers: [],
     monitorIds: [...(channel?.monitorIds ?? [])],
   };
-  if (channel === undefined) return draft;
+  if (channel === undefined) {
+    return draft;
+  }
   const { config } = channel;
   return config.provider === "webhook"
     ? { ...draft, ...config, headers: config.headers.map((header) => ({ ...header })) }

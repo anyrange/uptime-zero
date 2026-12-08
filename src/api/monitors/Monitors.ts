@@ -128,7 +128,9 @@ const make = Effect.gen(function* () {
 
   const find = Effect.fn("Monitors.find")(function* (id: string) {
     const [row] = yield* db.select().from(monitors).where(eq(monitors.id, id)).pipe(Effect.orDie);
-    if (row === undefined) return yield* new MonitorNotFound({ id });
+    if (row === undefined) {
+      return yield* new MonitorNotFound({ id });
+    }
     return row;
   });
 
@@ -172,7 +174,9 @@ const make = Effect.gen(function* () {
       .values({ ...input, id: crypto.randomUUID(), createdAt: now, updatedAt: now })
       .returning()
       .pipe(Effect.orDie);
-    if (row === undefined) return yield* Effect.die("An insert returned no row");
+    if (row === undefined) {
+      return yield* Effect.die("An insert returned no row");
+    }
     return toMonitor(row);
   });
 
@@ -188,7 +192,9 @@ const make = Effect.gen(function* () {
       .where(eq(monitors.id, id))
       .returning()
       .pipe(Effect.orDie);
-    if (row === undefined) return yield* new MonitorNotFound({ id });
+    if (row === undefined) {
+      return yield* new MonitorNotFound({ id });
+    }
     return toMonitor(row);
   });
 
@@ -204,7 +210,9 @@ const make = Effect.gen(function* () {
       .where(eq(monitors.id, id))
       .returning({ id: monitors.id })
       .pipe(Effect.orDie);
-    if (deleted.length === 0) return yield* new MonitorNotFound({ id });
+    if (deleted.length === 0) {
+      return yield* new MonitorNotFound({ id });
+    }
   });
 
   const listIncidents = db
@@ -223,7 +231,9 @@ const make = Effect.gen(function* () {
     .pipe(Effect.orDie, Effect.withSpan("Monitors.listIncidents"));
 
   const importAll = Effect.fn("Monitors.importAll")(function* (file: MonitorExport) {
-    if (file.monitors.length === 0) return 0;
+    if (file.monitors.length === 0) {
+      return 0;
+    }
     const now = yield* Clock.currentTimeMillis;
     yield* batch(
       db,

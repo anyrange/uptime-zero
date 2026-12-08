@@ -24,14 +24,18 @@ const GREEN = 0x22c55e;
 const GREY = 0x737373;
 
 const title = (event: AlertEvent) => {
-  if (event.kind === "test") return `Test alert for ${event.channelName}`;
+  if (event.kind === "test") {
+    return `Test alert for ${event.channelName}`;
+  }
   return event.status === "down"
     ? `${event.monitor.name} is down`
     : `${event.monitor.name} is back up`;
 };
 
 const details = (event: AlertEvent) => {
-  if (event.kind === "test") return "Uptime Zero can reach this channel.";
+  if (event.kind === "test") {
+    return "Uptime Zero can reach this channel.";
+  }
   return event.status === "down"
     ? `${event.cause ?? "Check failed"}\n${event.monitor.url}`
     : event.monitor.url;

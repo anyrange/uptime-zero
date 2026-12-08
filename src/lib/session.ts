@@ -9,9 +9,15 @@ export async function signIn(password: string): Promise<SignInResult> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ password }),
   });
-  if (response.ok) return "ok";
-  if (response.status === 401) return "invalid";
-  if (response.status === 429) return "rate-limited";
+  if (response.ok) {
+    return "ok";
+  }
+  if (response.status === 401) {
+    return "invalid";
+  }
+  if (response.status === 429) {
+    return "rate-limited";
+  }
   return "failed";
 }
 

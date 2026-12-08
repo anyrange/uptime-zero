@@ -229,7 +229,9 @@ function ChannelSheet(props: {
                     payload: { id: channel.id, ...input },
                     reactivityKeys: channelKeys,
                   });
-            if (Exit.isFailure(exit)) return false;
+            if (Exit.isFailure(exit)) {
+              return false;
+            }
             toast.success(m.channel_saved({ name: input.name }));
             props.onDone();
             return true;

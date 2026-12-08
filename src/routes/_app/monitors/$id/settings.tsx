@@ -42,7 +42,9 @@ function MonitorSettings() {
             submitLabel={m.save()}
             onSubmit={async (input) => {
               const exit = await update({ payload: { id, ...input }, reactivityKeys: monitorKeys });
-              if (Exit.isFailure(exit)) return false;
+              if (Exit.isFailure(exit)) {
+                return false;
+              }
               toast.success(m.monitor_saved());
               return true;
             }}

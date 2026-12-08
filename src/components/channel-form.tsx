@@ -92,7 +92,9 @@ export function ChannelForm(props: {
               <Select
                 value={field.state.value}
                 onValueChange={(value) => {
-                  if (Schema.is(ChannelProvider)(value)) field.handleChange(value);
+                  if (Schema.is(ChannelProvider)(value)) {
+                    field.handleChange(value);
+                  }
                 }}
               >
                 <SelectTrigger id={field.name} className="w-48">

@@ -11,6 +11,8 @@ export function transition(
   previous: MonitorStatus,
   ok: boolean,
 ): { readonly status: MonitorStatus; readonly incident: IncidentChange } {
-  if (ok) return { status: "up", incident: previous === "down" ? "resolve" : "none" };
+  if (ok) {
+    return { status: "up", incident: previous === "down" ? "resolve" : "none" };
+  }
   return { status: "down", incident: previous === "down" ? "none" : "open" };
 }

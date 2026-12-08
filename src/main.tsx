@@ -29,7 +29,9 @@ applyTheme();
 dark.addEventListener("change", applyTheme);
 
 const root = document.getElementById("app");
-if (root === null) throw new Error("index.html has no #app element");
+if (root === null) {
+  throw new Error("index.html has no #app element");
+}
 
 createRoot(root).render(
   <StrictMode>

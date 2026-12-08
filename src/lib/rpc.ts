@@ -40,7 +40,9 @@ export const monitorAtom = (id: string) =>
 /** The tag of the typed failure in `result`, such as `Unauthorized` or `MonitorNotFound`. */
 export function failureTag(result: AsyncResult.AsyncResult<unknown, unknown>): string | undefined {
   const error = AsyncResult.error(result);
-  if (error._tag === "None") return undefined;
+  if (error._tag === "None") {
+    return undefined;
+  }
   const value = error.value;
   return typeof value === "object" &&
     value !== null &&

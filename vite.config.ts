@@ -31,7 +31,6 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error",
       // Off while adopting @cloudflare/oxlint-config; each is evaluated in its own commit.
       "import/no-namespace": "off",
-      curly: "off",
       "import/consistent-type-specifier-style": "off",
       "typescript/no-misused-promises": "off",
       "typescript/no-unsafe-type-assertion": "off",

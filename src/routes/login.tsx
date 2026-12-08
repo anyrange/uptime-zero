@@ -45,7 +45,9 @@ function Login() {
             setPending(true);
             const result = await signIn(password);
             setPending(false);
-            if (result !== "ok") return setFailure(result);
+            if (result !== "ok") {
+              return setFailure(result);
+            }
             refreshSession();
             await navigate({ to: "/" });
           }}
