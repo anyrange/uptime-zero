@@ -49,8 +49,7 @@ export function StatusFeed({
       .map((report) => ({
         id: report.id,
         title: report.title,
-        startDate:
-          report.updates[report.updates.length - 1]?.date || new Date(),
+        startDate: report.updates.at(-1)?.date || new Date(),
         data: report,
       }))
       .sort((a, b) => b.startDate.getTime() - a.startDate.getTime());

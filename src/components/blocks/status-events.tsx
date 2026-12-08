@@ -233,6 +233,8 @@ export function StatusEventTimelineReport({
     ? sortedUpdates.slice(0, maxUpdates)
     : sortedUpdates;
 
+  const firstUpdate = sortedUpdates.at(-1);
+
   return (
     <div
       className={cn("text-sm text-muted-foreground", className)}
@@ -242,10 +244,8 @@ export function StatusEventTimelineReport({
       {displayedUpdates.map((update, index) => {
         let durationText: string | undefined;
 
-        if (index === 0) {
-          const startedAt = new Date(
-            sortedUpdates[sortedUpdates.length - 1].date,
-          );
+        if (index === 0 && firstUpdate) {
+          const startedAt = new Date(firstUpdate.date);
 
           const duration = formatDistanceStrict(startedAt, update.date);
 

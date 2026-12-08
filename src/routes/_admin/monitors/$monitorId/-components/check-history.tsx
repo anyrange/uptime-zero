@@ -443,7 +443,7 @@ function buildIncidentMarkers(
   latencyPoints: Array<LatencyPoint>,
 ) {
   const first = latencyPoints[0]?.timestamp;
-  const last = latencyPoints[latencyPoints.length - 1]?.timestamp;
+  const last = latencyPoints.at(-1)?.timestamp;
 
   if (first == null || last == null) {
     return [];
