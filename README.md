@@ -1,72 +1,57 @@
 # Uptime Zero
 
-**Simple self-hostable uptime monitoring, built to run on Cloudflare.**
+**Simple self-hostable uptime monitoring that runs on the Cloudflare free plan.**
 
-Uptime Zero is heavily inspired by [Uptime Kuma](https://github.com/louislam/uptime-kuma) and [OpenStatus](https://github.com/openstatusHQ/openstatus), but built for people who want a simple monitor dashboard, public status pages, and webhook alerts without keeping a separate server around.
+Uptime Zero checks your HTTP endpoints on a schedule, records incidents when they go down and
+come back, and publishes a public status page. It runs entirely on Cloudflare Workers, D1 and
+cron triggers, with nothing else to keep running.
 
 > [!WARNING]
-> Uptime Zero is still early-stage software. Expect breaking changes, rough edges, and missing pieces while the project is actively taking shape.
+> Uptime Zero is early-stage software. Expect breaking changes while it takes shape.
 
-## Live Demo
+## Features
 
-Try the hosted demo at [uptime-zero-demo.anyranges.workers.dev](https://uptime-zero-demo.anyranges.workers.dev/).
+- HTTP monitors (GET or HEAD), checked every 1 to 1440 minutes
+- Incidents opened on the first failed check and resolved on the first success
+- Uptime over 24 hours, 7 days and 30 days, with the latest checks per monitor
+- A public status page at `/status` for the monitors you mark public
+- One admin account behind a password; 30 days of checks and a year of incidents are kept
 
-```txt
-Email: admin@gmail.com
-Password: AdminPass24!
-```
+## Stack
 
-## Preview
+[Alchemy](https://alchemy.run) deploys two Workers and a D1 database from `alchemy.run.ts`. The
+server is [Effect](https://effect.website) with Effect RPC; the client is a React SPA on TanStack
+Router. [Vite+](https://viteplus.dev) (`vp`) formats, lints, type checks, tests and builds.
+[docs/architecture.md](docs/architecture.md) has the details.
 
-![Uptime Zero admin overview dashboard](docs/assets/admin-overview.png)
+## Local development
 
-## ✨ Features
-
-- HTTP and DNS uptime monitors
-- Public status pages for sharing service health
-- Incident history from monitor state changes
-- Webhook alerts when monitors change state
-- Configurable retention for monitor checks and incidents
-- Cloudflare-native runtime with Workers, D1, and cron triggers, deployed with Void
-
-## 🚀 Deploy
-
-The full deployment guide is in [docs/deployment.md](docs/deployment.md). The code layout and its rules are in [docs/architecture.md](docs/architecture.md).
-
-For the short version, install dependencies, set the auth secrets, and deploy with [Void](https://void.cloud):
+You need Node.js 24+, [Vite+](https://viteplus.dev) and a Cloudflare account signed in with
+Alchemy (Alchemy keeps its state in your account, also during development).
 
 ```sh
-pnpm install
-pnpm void secret put BETTER_AUTH_SECRET
-pnpm void secret put BETTER_AUTH_URL
-pnpm run deploy
+vp install
+pnpm exec alchemy profile create  # once, if `alchemy profile list` has no Cloudflare account
+cp .env.example .env              # then set ADMIN_PASSWORD
+vp run dev                        # alchemy dev: local workerd and D1, live reload
 ```
 
-After deploy, open `/setup` on your Worker URL and create the first admin account.
+`vp run dev` runs the whole stack. `vp dev` runs only the Vite dev server for the SPA, without the
+API, so it is of little use on its own.
 
-## 🛠️ Local Development
-
-Put local secrets in `.env` (see `env.ts`), for example `BETTER_AUTH_SECRET=` with a random value, then:
+Before you push:
 
 ```sh
-pnpm install
-pnpm run db:migrate
-pnpm run dev
+vp check   # format, lint, type check
+vp test
+vp build
 ```
 
-The app runs in the local Workers runtime on `http://localhost:5173`. Crons don't fire locally; the dev server prints a `curl` command that triggers them through `/__void/scheduled`.
+## Deploy
 
-`void db` commands use the local database the dev server last started with. E2E runs (`pnpm e2e`) use their own database in `.void/e2e-state`, so start `pnpm run dev` once before running `pnpm run db:migrate` again afterwards.
+```sh
+vp run deploy   # alchemy deploy: D1 migrations, both Workers, secrets from .env
+```
 
-## 🧱 Stack
-
-- Cloudflare Workers
-- Cloudflare D1
-- Void
-- React 19
-- TanStack Start (SSR, server functions, server routes)
-- TanStack Query
-- Drizzle ORM
-- Zod
-- Better Auth
-- shadcn/ui
+The output prints the site URL. Sign in at `/login` with `ADMIN_PASSWORD`. `vp run destroy`
+deletes everything the stack created.

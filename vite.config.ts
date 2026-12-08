@@ -1,48 +1,42 @@
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import tailwindcss from "@tailwindcss/vite";
-import { devtools } from "@tanstack/devtools-vite";
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
-import { voidPlugin } from "void";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import { defineConfig, lazyPlugins } from "vite-plus";
 
-import pkg from "./package.json" with { type: "json" };
+// CHANGELOG.md is written by release-please.
+const generated = [
+  "src/routeTree.gen.ts",
+  "src/paraglide/**",
+  "migrations/**",
+  ".repos/**",
+  "CHANGELOG.md",
+];
 
-const commitSha =
-  process.env.WORKERS_CI_COMMIT_SHA ??
-  process.env.COMMIT_SHA ??
-  process.env.CF_PAGES_COMMIT_SHA ??
-  process.env.GITHUB_SHA;
-
-const buildInfo = {
-  branch: process.env.WORKERS_CI_BRANCH ?? process.env.CF_PAGES_BRANCH ?? null,
-  sha: commitSha ?? null,
-  version: `${pkg.version}${commitSha ? `.${commitSha.slice(0, 8)}` : ""}`,
-};
-
-const isE2E = process.env.PLAYWRIGHT_TEST || process.env.E2E;
-
-const config = defineConfig({
-  resolve: { tsconfigPaths: true },
-  define: {
-    __BUILD_INFO__: JSON.stringify(buildInfo),
+// One config for the toolchain (`vp check`, `vp test`) and the app's build. Alchemy builds the app
+// with it too (`Cloudflare.Website.Vite` in alchemy.run.ts), adding its own Cloudflare plugin: do
+// not add @cloudflare/vite-plugin here.
+export default defineConfig({
+  fmt: { ignorePatterns: generated },
+  lint: {
+    ignorePatterns: generated,
+    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+    options: { typeAware: true, typeCheck: true },
   },
-  plugins: [
-    devtools(),
+  test: {
+    include: ["src/**/*.test.ts"],
+    // @effect/vitest reads the suite being collected from the runner. Loaded by Node, outside
+    // the runner's module graph, it gets a second copy of the runner that has no suite.
+    server: { deps: { inline: ["@effect/vitest"] } },
+  },
+  resolve: { tsconfigPaths: true },
+  plugins: lazyPlugins(() => [
+    // Compiles messages/en.json into src/paraglide (generated, not committed). Options live in
+    // project.inlang/paraglide.config.ts.
+    paraglideVitePlugin({ project: "./project.inlang" }),
+    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    viteReact(),
     tailwindcss(),
-    paraglideVitePlugin({
-      project: "./project.inlang",
-      outdir: "./src/paraglide",
-      emitTsDeclarations: true,
-    }),
-    // Void runs Start inside the Workers runtime (local D1 and the rate
-    // limiter included) and must precede the framework plugin. E2E runs keep
-    // their own local state so they never touch development data.
-    voidPlugin({ persistTo: isE2E ? ".void/e2e-state" : undefined }),
-    // Start must precede the React plugin.
-    tanstackStart(),
-    react(),
-  ],
+  ]),
 });
-
-export default config;
