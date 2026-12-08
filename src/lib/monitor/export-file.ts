@@ -1,7 +1,6 @@
-import {
-  MonitorExport,
-  type MonitorExportInput,
-} from "@/lib/schemas/monitor-config";
+import type { MonitorExportInput } from "@/lib/schemas/monitor-config";
+
+import { MonitorExport } from "@/lib/schemas/monitor-config";
 
 function isMonitorExport(json: unknown): json is MonitorExportInput {
   return MonitorExport.safeParse(json).success;

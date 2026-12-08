@@ -77,9 +77,8 @@ export function AccountSettings() {
           void form.handleSubmit();
         }}
       >
-        <form.Field
-          name="name"
-          children={(field) => {
+        <form.Field name="name">
+          {(field) => {
             const error = field.state.meta.isTouched
               ? firstFieldError(field.state.meta.errors)
               : null;
@@ -118,7 +117,7 @@ export function AccountSettings() {
               </SettingsRow>
             );
           }}
-        />
+        </form.Field>
         {update.error ? (
           <p className="border-b px-4 py-3 text-sm text-destructive">
             {update.error.message}
@@ -208,7 +207,9 @@ export function AccountSettings() {
         onOpenChange={(open) => {
           setConfirmOpen(open);
 
-          if (!open) setConfirmEmail("");
+          if (!open) {
+            setConfirmEmail("");
+          }
         }}
         open={confirmOpen}
       >
@@ -260,7 +261,9 @@ function providerName(providerId: string) {
 }
 
 function formatDateTime(value: Date | string | number | null) {
-  if (!value) return m.common_unknown();
+  if (!value) {
+    return m.common_unknown();
+  }
   const date = new Date(value);
 
   return Number.isNaN(date.valueOf())

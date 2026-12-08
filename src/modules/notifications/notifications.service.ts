@@ -61,7 +61,9 @@ export async function detail(
     repo.assignments([id]),
   ]);
 
-  if (!destination) throw notFound();
+  if (!destination) {
+    throw notFound();
+  }
 
   return {
     ...destination,
@@ -88,7 +90,9 @@ export async function create(input: NotificationInput) {
 }
 
 export async function update(id: string, input: NotificationInput) {
-  if (!(await repo.findById(id))) throw notFound();
+  if (!(await repo.findById(id))) {
+    throw notFound();
+  }
 
   await requireKnownMonitors(input);
   await repo.save(input, id);
@@ -102,7 +106,9 @@ export const remove = repo.remove;
 export async function sendTest(id: string) {
   const destination = await repo.findById(id);
 
-  if (!destination) throw notFound();
+  if (!destination) {
+    throw notFound();
+  }
 
   await deliverNotification(destination, {
     kind: "test",
@@ -122,7 +128,9 @@ async function deliverIntent(intent: repo.DeliveryIntent) {
   ]);
 
   // Both cascade-delete their intents, so a missing one is a race.
-  if (!destination || !monitor) return;
+  if (!destination || !monitor) {
+    return;
+  }
 
   await deliverNotification(destination, {
     kind: "transition",
@@ -154,8 +162,8 @@ export async function deliverDue() {
   await Promise.all(
     due.map((intent) =>
       // Any failure, including a bug, only reschedules this intent.
-      deliverIntent(intent).catch((cause: unknown) =>
-        retryLater(intent, cause),
+      deliverIntent(intent).catch((error: unknown) =>
+        retryLater(intent, error),
       ),
     ),
   );
@@ -168,8 +176,10 @@ export async function deliverDue() {
  */
 export function deliverDueAfterResponse() {
   waitUntil(
-    deliverDue().catch((error: Error) => {
-      logger.error("notification delivery failed", { error: error.stack });
+    deliverDue().catch((error: unknown) => {
+      logger.error("notification delivery failed", {
+        error: error instanceof Error ? error.stack : String(error),
+      });
     }),
   );
 }

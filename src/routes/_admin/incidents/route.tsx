@@ -1,12 +1,12 @@
+import type { ColumnDef } from "@tanstack/react-table";
+
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
-import { useEffect, useState } from "react";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
+
+import type { IncidentSummary } from "@/lib/api/incidents";
 
 import { DataTable } from "@/components/data-table";
 import { IncidentDuration } from "@/components/incident-duration";
@@ -27,10 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { dashboardQueryOptions } from "@/lib/api/dashboard";
-import {
-  type IncidentSummary,
-  incidentsQueryOptions,
-} from "@/lib/api/incidents";
+import { incidentsQueryOptions } from "@/lib/api/incidents";
 import { formatDateTime } from "@/lib/formatters";
 import { IncidentFilters } from "@/lib/schemas/incidents";
 import { m } from "@/paraglide/messages.js";
@@ -80,24 +77,28 @@ function IncidentsRoute() {
     setQueryValue(search.q ?? "");
   }, [search.monitor, search.q, search.status]);
 
-  const updateSearch = async (next: {
-    status?: typeof search.status;
-    monitor?: string;
-    q?: string;
-  }) => {
-    await navigate({
-      to: "/incidents",
-      search: () => ({
-        status: next.status && next.status !== "all" ? next.status : undefined,
-        monitor:
-          next.monitor && next.monitor !== ALL_MONITORS_VALUE
-            ? next.monitor
-            : undefined,
-        q: next.q?.trim() ? next.q.trim() : undefined,
-      }),
-      replace: true,
-    });
-  };
+  const updateSearch = useCallback(
+    async (next: {
+      status?: typeof search.status;
+      monitor?: string;
+      q?: string;
+    }) => {
+      await navigate({
+        to: "/incidents",
+        search: () => ({
+          status:
+            next.status && next.status !== "all" ? next.status : undefined,
+          monitor:
+            next.monitor && next.monitor !== ALL_MONITORS_VALUE
+              ? next.monitor
+              : undefined,
+          q: next.q?.trim() ? next.q.trim() : undefined,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
 
   const handleStatusChange = (value: string) => {
     if (value === "open" || value === "closed" || value === "all") {
@@ -127,7 +128,7 @@ function IncidentsRoute() {
     }, 250);
 
     return () => window.clearTimeout(timeoutId);
-  }, [monitorValue, navigate, queryValue, search.q, statusValue]);
+  }, [monitorValue, queryValue, search.q, statusValue, updateSearch]);
 
   return (
     <AppPage title={m.incident_history()}>
@@ -192,7 +193,7 @@ function IncidentsTable({
 }) {
   const table = useReactTable({
     // SAFETY: TanStack Table never mutates `data`; its option type just is not readonly.
-    data: incidents as IncidentSummary[],
+    data: incidents as Array<IncidentSummary>,
     columns: incidentColumns,
     getCoreRowModel: getCoreRowModel(),
   });
@@ -206,7 +207,7 @@ function IncidentsTable({
   );
 }
 
-const incidentColumns: ColumnDef<IncidentSummary>[] = [
+const incidentColumns: Array<ColumnDef<IncidentSummary>> = [
   {
     accessorKey: "status",
     header: m.common_status(),

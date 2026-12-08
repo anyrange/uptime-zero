@@ -40,7 +40,7 @@ export function buildStatusBarData(
   heartbeats: ReadonlyArray<Heartbeat>,
   incidents: ReadonlyArray<Incident> = [],
   count = 24,
-): StatusBarData[] {
+): Array<StatusBarData> {
   return heartbeats
     .slice(0, count)
     .reverse()
@@ -56,9 +56,9 @@ export function buildStatusBarData(
           {
             status: monitorStatusToBlockStatus(heartbeat.status),
             value:
-              heartbeat.durationMs != null
+              heartbeat.durationMs !== null
                 ? m.monitor_response_ms({ value: heartbeat.durationMs })
-                : heartbeat.statusCode != null
+                : heartbeat.statusCode !== null
                   ? m.monitor_http_status({ code: heartbeat.statusCode })
                   : heartbeat.error || m.common_no_details(),
           },
@@ -69,7 +69,7 @@ export function buildStatusBarData(
                 {
                   id:
                     Number.parseInt(
-                      incident.id.replace(/\D/g, "").slice(0, 9),
+                      incident.id.replaceAll(/\D/g, "").slice(0, 9),
                       10,
                     ) || index + 1,
                   name: incident.title,
@@ -88,7 +88,7 @@ export function buildHourlyStatusBarData(
   heartbeats: ReadonlyArray<Heartbeat>,
   incidents: ReadonlyArray<Incident> = [],
   count = 48,
-): StatusBarData[] {
+): Array<StatusBarData> {
   return buildBucketedStatusBarData({
     heartbeats,
     incidents,
@@ -103,7 +103,7 @@ export function buildDailyStatusBarData(
   heartbeats: ReadonlyArray<Heartbeat>,
   incidents: ReadonlyArray<Incident> = [],
   count = 45,
-): StatusBarData[] {
+): Array<StatusBarData> {
   return buildBucketedStatusBarData({
     heartbeats,
     incidents,
@@ -128,7 +128,7 @@ function buildBucketedStatusBarData({
   intervalMs: number;
   startOfBucket: (date: Date) => Date;
   emptyBuckets: boolean;
-}): StatusBarData[] {
+}): Array<StatusBarData> {
   const latestBucketStart = startOfBucket(new Date());
 
   const firstBucketStart = new Date(
@@ -137,7 +137,7 @@ function buildBucketedStatusBarData({
 
   const buckets = Array.from({ length: count }, (_, index) => {
     const start = new Date(firstBucketStart.getTime() + index * intervalMs);
-    const bucketHeartbeats: Heartbeat[] = [];
+    const bucketHeartbeats: Array<Heartbeat> = [];
 
     return {
       start,
@@ -315,7 +315,7 @@ function incidentOverlapsWindow(
 function incidentToStatusBarEvent(incident: Incident, index: number) {
   return {
     id:
-      Number.parseInt(incident.id.replace(/\D/g, "").slice(0, 9), 10) ||
+      Number.parseInt(incident.id.replaceAll(/\D/g, "").slice(0, 9), 10) ||
       index + 1,
     name: incident.title,
     type: "incident" as const,

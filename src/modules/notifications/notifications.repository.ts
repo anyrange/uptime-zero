@@ -3,11 +3,12 @@ import * as schema from "@schema";
 import dayjs from "dayjs";
 import { and, asc, db, desc, eq, inArray, isNull, lte, sql } from "void/db";
 
-import {
-  type AssignedMonitor,
-  NotificationDestination,
-  type NotificationInput,
+import type {
+  AssignedMonitor,
+  NotificationInput,
 } from "@/lib/schemas/notifications";
+
+import { NotificationDestination } from "@/lib/schemas/notifications";
 
 /**
  * Persistence for notification destinations, their monitor assignments, and
@@ -23,7 +24,7 @@ export type DeliveryIntent = typeof schema.notificationDeliveries.$inferSelect;
 function toDestination({ configJson, ...row }: DestinationRow) {
   return NotificationDestination.parse({
     ...row,
-    config: JSON.parse(configJson),
+    config: JSON.parse(configJson) as unknown,
   });
 }
 
@@ -131,7 +132,9 @@ export async function listForMonitor(monitorId: string) {
 
 /** Monitor ids from `ids` that don't exist. */
 export async function missingMonitorIds(ids: ReadonlyArray<string>) {
-  if (ids.length === 0) return [];
+  if (ids.length === 0) {
+    return [];
+  }
 
   const rows = await db
     .select({ id: schema.monitors.id })

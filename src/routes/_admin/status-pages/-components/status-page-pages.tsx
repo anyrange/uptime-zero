@@ -1,16 +1,19 @@
+import type { ColumnDef } from "@tanstack/react-table";
+import type { ReactNode } from "react";
+
 import { useForm } from "@tanstack/react-form";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { Ellipsis, ExternalLink, Pencil, Search, Trash2 } from "lucide-react";
 import { nanoid } from "nanoid";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import type { Monitor } from "@/lib/schemas/monitors";
+import type {
+  StatusPage,
+  StatusPageInputEncoded,
+} from "@/lib/schemas/status-pages";
 
 import { DataTable } from "@/components/data-table";
 import {
@@ -63,11 +66,7 @@ import {
 import { firstFieldError } from "@/lib/form-errors";
 import { formatDateTime } from "@/lib/formatters";
 import { usePermissions } from "@/lib/hooks/use-permissions";
-import {
-  type StatusPage,
-  StatusPageInput,
-  type StatusPageInputEncoded,
-} from "@/lib/schemas/status-pages";
+import { StatusPageInput } from "@/lib/schemas/status-pages";
 import { m } from "@/paraglide/messages.js";
 
 export function StatusPagesPage() {
@@ -112,7 +111,7 @@ interface StatusPageTableRow {
   monitorCount: number;
 }
 
-function StatusPagesTable({ pages }: { pages: StatusPageTableRow[] }) {
+function StatusPagesTable({ pages }: { pages: Array<StatusPageTableRow> }) {
   const table = useReactTable({
     data: pages,
     columns: statusPageColumns,
@@ -128,7 +127,7 @@ function StatusPagesTable({ pages }: { pages: StatusPageTableRow[] }) {
   );
 }
 
-const statusPageColumns: ColumnDef<StatusPageTableRow>[] = [
+const statusPageColumns: Array<ColumnDef<StatusPageTableRow>> = [
   {
     id: "page",
     header: () => <span className="pl-5">{m.status_page_page()}</span>,
@@ -441,9 +440,8 @@ function StatusPageForm({
       }}
     >
       <div className="grid gap-4 border-b border-border/70 pb-5 md:grid-cols-2">
-        <form.Field
-          name="title"
-          children={(field) => {
+        <form.Field name="title">
+          {(field) => {
             const error = field.state.meta.isTouched
               ? firstFieldError(field.state.meta.errors)
               : null;
@@ -467,10 +465,9 @@ function StatusPageForm({
               </Field>
             );
           }}
-        />
-        <form.Field
-          name="slug"
-          children={(field) => {
+        </form.Field>
+        <form.Field name="slug">
+          {(field) => {
             const error = field.state.meta.isTouched
               ? firstFieldError(field.state.meta.errors)
               : null;
@@ -494,11 +491,10 @@ function StatusPageForm({
               </Field>
             );
           }}
-        />
+        </form.Field>
       </div>
-      <form.Field
-        name="description"
-        children={(field) => {
+      <form.Field name="description">
+        {(field) => {
           const error = field.state.meta.isTouched
             ? firstFieldError(field.state.meta.errors)
             : null;
@@ -526,7 +522,7 @@ function StatusPageForm({
             </Field>
           );
         }}
-      />
+      </form.Field>
       <div className="grid gap-4 border-b border-border/70 pb-5">
         <div>
           <p className="text-sm font-medium">
@@ -549,9 +545,8 @@ function StatusPageForm({
             />
           </div>
         ) : null}
-        <form.Field
-          name="monitorIds"
-          children={(field) => {
+        <form.Field name="monitorIds">
+          {(field) => {
             const monitorIds = field.state.value ?? [];
 
             return (
@@ -600,12 +595,11 @@ function StatusPageForm({
               </div>
             );
           }}
-        />
+        </form.Field>
       </div>
       <div className="grid gap-3 border-b border-border/70 pb-5">
-        <form.Field
-          name="published"
-          children={(field) => (
+        <form.Field name="published">
+          {(field) => (
             <Item asChild size="sm" variant="outline">
               <label>
                 <ItemMedia>
@@ -622,10 +616,9 @@ function StatusPageForm({
               </label>
             </Item>
           )}
-        />
-        <form.Field
-          name="showHistory"
-          children={(field) => (
+        </form.Field>
+        <form.Field name="showHistory">
+          {(field) => (
             <Item asChild size="sm" variant="outline">
               <label>
                 <ItemMedia>
@@ -642,10 +635,9 @@ function StatusPageForm({
               </label>
             </Item>
           )}
-        />
-        <form.Field
-          name="showTarget"
-          children={(field) => (
+        </form.Field>
+        <form.Field name="showTarget">
+          {(field) => (
             <Item asChild size="sm" variant="outline">
               <label>
                 <ItemMedia>
@@ -662,7 +654,7 @@ function StatusPageForm({
               </label>
             </Item>
           )}
-        />
+        </form.Field>
       </div>
       {submitError ? (
         <p className="text-sm text-destructive">{submitError}</p>

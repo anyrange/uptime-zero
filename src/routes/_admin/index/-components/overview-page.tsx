@@ -1,11 +1,10 @@
+import type { ColumnDef } from "@tanstack/react-table";
+import type { ReactNode } from "react";
+
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
-import { useMemo, type ReactNode } from "react";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useMemo } from "react";
 
 import type { Dashboard } from "@/lib/api/dashboard";
 import type { Incident } from "@/lib/schemas/incidents";
@@ -195,7 +194,7 @@ interface LatestCheckRow {
   monitorName: string | undefined;
 }
 
-const latestCheckColumns: ColumnDef<LatestCheckRow>[] = [
+const latestCheckColumns: Array<ColumnDef<LatestCheckRow>> = [
   {
     id: "monitor",
     header: () => <span className="pl-5">{m.incident_monitor()}</span>,
@@ -320,7 +319,7 @@ interface RecentIncidentRow {
   monitorName: string | undefined;
 }
 
-const recentIncidentColumns: ColumnDef<RecentIncidentRow>[] = [
+const recentIncidentColumns: Array<ColumnDef<RecentIncidentRow>> = [
   {
     id: "monitor",
     header: m.incident_monitor(),

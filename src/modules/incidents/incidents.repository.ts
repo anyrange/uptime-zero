@@ -72,7 +72,9 @@ export async function listForMonitors(
   monitorIds: ReadonlyArray<string>,
   limit: number,
 ) {
-  if (monitorIds.length === 0) return [];
+  if (monitorIds.length === 0) {
+    return [];
+  }
 
   return db
     .select()

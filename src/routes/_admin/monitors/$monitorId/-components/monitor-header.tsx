@@ -36,30 +36,33 @@ function MonitorOverviewContent({
   data: MonitorDetail;
   monitorId: string;
 }) {
+  const primaryWindow = data.metrics.windows.at(0);
+
   return (
     <div className="grid gap-4">
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         <OverviewMetricCard accent="emerald">
           <OverviewMetricCardBody>
             <CardDescription className="text-sm font-medium">
-              {data.metrics.windows[0] == null
+              {primaryWindow === undefined
                 ? m.monitor_availability()
                 : m.monitor_availability_window_label({
-                    days: data.metrics.windows[0].days,
+                    days: primaryWindow.days,
                   })}
             </CardDescription>
             <CardTitle className="text-2xl">
-              {data.metrics.windows[0]?.uptimePercentage == null
+              {primaryWindow === undefined ||
+              primaryWindow.uptimePercentage === null
                 ? m.common_not_available()
-                : `${formatUptimePercent(data.metrics.windows[0].uptimePercentage)}%`}
+                : `${formatUptimePercent(primaryWindow.uptimePercentage)}%`}
             </CardTitle>
           </OverviewMetricCardBody>
           <OverviewMetricCardMeta>
-            {data.metrics.windows[0] == null
+            {primaryWindow === undefined
               ? m.monitor_no_checks_recorded()
               : m.monitor_successful_check_ratio({
-                  up: data.metrics.windows[0].upChecks,
-                  total: data.metrics.windows[0].totalChecks,
+                  up: primaryWindow.upChecks,
+                  total: primaryWindow.totalChecks,
                 })}
           </OverviewMetricCardMeta>
         </OverviewMetricCard>
@@ -147,7 +150,7 @@ function MonitorOverviewContent({
                     })}
                   </CardDescription>
                   <CardTitle className="text-2xl">
-                    {window.uptimePercentage == null
+                    {window.uptimePercentage === null
                       ? m.common_not_available()
                       : `${formatUptimePercent(window.uptimePercentage)}%`}
                   </CardTitle>
@@ -165,7 +168,7 @@ function MonitorOverviewContent({
                 {m.monitor_mean_time_to_recovery()}
               </OverviewStatLabel>
               <OverviewStatValue>
-                {data.metrics.mttrMinutes == null
+                {data.metrics.mttrMinutes === null
                   ? m.common_not_available()
                   : m.monitor_mttr_minutes({
                       minutes: data.metrics.mttrMinutes,

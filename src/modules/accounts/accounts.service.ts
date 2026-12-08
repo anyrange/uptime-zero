@@ -16,7 +16,9 @@ export async function hasAdmin() {
 export async function find(userId: string) {
   const account = await repo.findAccount(userId);
 
-  if (!account) throw notFound();
+  if (!account) {
+    throw notFound();
+  }
 
   return account;
 }

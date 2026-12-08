@@ -36,7 +36,9 @@ export const getDashboard = createServerFn({ method: "GET" })
       unknown: 0,
     };
 
-    for (const monitor of allMonitors) counts[monitor.lastStatus] += 1;
+    for (const monitor of allMonitors) {
+      counts[monitor.lastStatus] += 1;
+    }
 
     return {
       monitors: allMonitors,

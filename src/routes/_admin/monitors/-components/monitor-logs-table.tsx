@@ -1,9 +1,7 @@
+import type { ColumnDef } from "@tanstack/react-table";
+
 import { Link } from "@tanstack/react-router";
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 
 import type { MonitorLogs } from "@/lib/api/monitors";
 import type { Heartbeat } from "@/lib/schemas/monitors";
@@ -25,7 +23,7 @@ export function MonitorLogsTable({
 }) {
   const table = useReactTable({
     // SAFETY: TanStack Table never mutates `data`; its option type just is not readonly.
-    data: pageData.heartbeats as Heartbeat[],
+    data: pageData.heartbeats,
     columns: monitorLogColumns,
     getCoreRowModel: getCoreRowModel(),
   });
@@ -42,7 +40,7 @@ export function MonitorLogsTable({
   );
 }
 
-const monitorLogColumns: ColumnDef<Heartbeat>[] = [
+const monitorLogColumns: Array<ColumnDef<Heartbeat>> = [
   {
     accessorKey: "createdAt",
     header: () => <span className="pl-5">{m.monitor_timestamp()}</span>,
@@ -121,7 +119,7 @@ function MonitorLogsPagination({
   return (
     <div className="flex flex-col gap-3 border-t border-border/70 px-5 py-4 text-sm md:flex-row md:items-center md:justify-between">
       <p className="text-muted-foreground">
-        {range == null
+        {range === null
           ? m.monitor_showing_zero_checks()
           : m.monitor_showing_check_range({
               start: range.start,

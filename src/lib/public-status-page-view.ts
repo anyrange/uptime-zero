@@ -17,13 +17,13 @@ export interface PublicStatusPageMonitorView {
   status: Exclude<StatusType, "empty">;
   meta: string;
   uptime: string;
-  history: StatusBarData[];
+  history: Array<StatusBarData>;
 }
 
 export interface PublicStatusPageMonitorGroup {
   title: string;
   status: Exclude<StatusType, "empty">;
-  monitors: PublicStatusPageMonitorView[];
+  monitors: Array<PublicStatusPageMonitorView>;
 }
 
 export interface PublicStatusPageIncidentView {
@@ -49,11 +49,11 @@ export interface PublicStatusPageViewModel {
   overallStatus: Exclude<StatusType, "empty">;
   showHistory: boolean;
   updatedAt: Date;
-  uptimeWindows: PublicStatusPageUptimeWindow[];
-  monitors: PublicStatusPageMonitorView[];
-  monitorGroups: PublicStatusPageMonitorGroup[];
-  incidents: PublicStatusPageIncidentView[];
-  statusReports: StatusReport[];
+  uptimeWindows: Array<PublicStatusPageUptimeWindow>;
+  monitors: Array<PublicStatusPageMonitorView>;
+  monitorGroups: Array<PublicStatusPageMonitorGroup>;
+  incidents: Array<PublicStatusPageIncidentView>;
+  statusReports: Array<StatusReport>;
 }
 
 export function buildPublicStatusPageView(
@@ -129,7 +129,7 @@ export function buildPublicStatusPageView(
 
 function buildPublicUptimeWindows(
   rows: PublicStatusPage["uptime"],
-): PublicStatusPageUptimeWindow[] {
+): Array<PublicStatusPageUptimeWindow> {
   const windows = [
     {
       label: m.status_page_uptime_last_24_hours(),
@@ -163,14 +163,14 @@ function buildPublicUptimeWindows(
 function buildPublicHistory(
   rows: PublicStatusPage["history"],
   days: number,
-): StatusBarData[] {
+): Array<StatusBarData> {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const byDay = new Map(rows.map((row) => [row.day, row]));
 
   return Array.from({ length: days }, (_, index) => {
     const day = new Date(
-      today.getTime() - (days - index - 1) * 86400000,
+      today.getTime() - (days - index - 1) * 86_400_000,
     ).toISOString();
 
     const row = byDay.get(day.slice(0, 10));
@@ -209,15 +209,15 @@ function buildPublicHistory(
 }
 
 function groupPublicMonitors(
-  monitors: PublicStatusPageMonitorView[],
-): PublicStatusPageMonitorGroup[] {
+  monitors: Array<PublicStatusPageMonitorView>,
+): Array<PublicStatusPageMonitorGroup> {
   const labels = {
     http: m.status_block_http_monitors(),
     dns: m.status_block_dns_monitors(),
     push: m.status_block_push_monitors(),
   } satisfies Record<MonitorKind, string>;
 
-  const grouped = new Map<MonitorKind, PublicStatusPageMonitorView[]>();
+  const grouped = new Map<MonitorKind, Array<PublicStatusPageMonitorView>>();
 
   for (const monitor of monitors) {
     const bucket = monitor.kind;
@@ -232,7 +232,7 @@ function groupPublicMonitors(
 }
 
 function aggregateBlockStatus(
-  statuses: Exclude<StatusType, "empty">[],
+  statuses: Array<Exclude<StatusType, "empty">>,
 ): Exclude<StatusType, "empty"> {
   if (statuses.includes("error")) {
     return "error";

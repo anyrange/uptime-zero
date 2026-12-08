@@ -10,7 +10,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { z } from "zod";
 
+import type { ChartConfig } from "@/components/ui/chart";
 import type { Incident } from "@/lib/schemas/incidents";
 import type { Heartbeat, MonitorKind } from "@/lib/schemas/monitors";
 
@@ -21,11 +23,12 @@ import {
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
-  type ChartConfig,
 } from "@/components/ui/chart";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { buildHourlyStatusBarData } from "@/lib/status-blocks";
 import { m } from "@/paraglide/messages.js";
+
+const TooltipPoint = z.object({ timestamp: z.number() });
 
 type LatencyPoint = {
   timestamp: number;
@@ -40,7 +43,7 @@ type OutcomePoint = {
 };
 
 type MonitorChartData = {
-  latencyPoints: LatencyPoint[];
+  latencyPoints: Array<LatencyPoint>;
   percentilePoints: Array<{
     timestamp: number;
     timeLabel: string;
@@ -48,7 +51,7 @@ type MonitorChartData = {
     p95: number;
     avg: number;
   }>;
-  outcomePoints: OutcomePoint[];
+  outcomePoints: Array<OutcomePoint>;
   incidentMarkers: Array<{
     id: string;
     start: number;
@@ -225,16 +228,21 @@ function LatencySummaryChart({ charts }: { charts: MonitorChartData }) {
         <YAxis
           axisLine={false}
           orientation="right"
-          tickFormatter={(value) => m.common_ms({ value })}
+          tickFormatter={(value: number) => m.common_ms({ value })}
           tickLine={false}
           width={56}
         />
         <ChartTooltip
           content={
             <ChartTooltipContent
-              labelFormatter={(_, payload) =>
-                formatChartTooltipTime(payload[0]?.payload?.timestamp)
-              }
+              labelFormatter={(_, payload) => {
+                // Recharts types each item's source datum as `any`.
+                const point: unknown = payload[0]?.payload;
+
+                return formatChartTooltipTime(
+                  TooltipPoint.safeParse(point).data?.timestamp,
+                );
+              }}
               valueFormatter={(value) =>
                 m.common_ms({ value: Number(value).toLocaleString() })
               }
@@ -378,7 +386,7 @@ function selectLatencyBucket(pointCount: number) {
   return { label: m.monitor_latency_1_hour_bucket(), ms: 60 * 60 * 1000 };
 }
 
-function buildPercentileSeries(points: LatencyPoint[], bucketMs: number) {
+function buildPercentileSeries(points: Array<LatencyPoint>, bucketMs: number) {
   if (bucketMs === 0) {
     return points.map((point) => ({
       timestamp: point.timestamp,
@@ -389,7 +397,7 @@ function buildPercentileSeries(points: LatencyPoint[], bucketMs: number) {
     }));
   }
 
-  const buckets = new Map<number, number[]>();
+  const buckets = new Map<number, Array<number>>();
 
   for (const point of points) {
     const bucketStart = Math.floor(point.timestamp / bucketMs) * bucketMs;
@@ -417,7 +425,7 @@ function buildPercentileSeries(points: LatencyPoint[], bucketMs: number) {
 
 function buildOutcomePoints(
   heartbeats: ReadonlyArray<Heartbeat>,
-): OutcomePoint[] {
+): Array<OutcomePoint> {
   const counts = heartbeats.reduce(
     (totals, heartbeat) => {
       totals[heartbeat.status] += 1;
@@ -440,12 +448,12 @@ function buildOutcomePoints(
 
 function buildIncidentMarkers(
   incidents: ReadonlyArray<Incident>,
-  latencyPoints: LatencyPoint[],
+  latencyPoints: Array<LatencyPoint>,
 ) {
   const first = latencyPoints[0]?.timestamp;
-  const last = latencyPoints[latencyPoints.length - 1]?.timestamp;
+  const last = latencyPoints.at(-1)?.timestamp;
 
-  if (first == null || last == null) {
+  if (first === undefined || last === undefined) {
     return [];
   }
 
@@ -470,7 +478,7 @@ function buildStatusCodeSummary(heartbeats: ReadonlyArray<Heartbeat>) {
   const grouped = new Map<string, number>();
 
   for (const heartbeat of heartbeats) {
-    if (heartbeat.statusCode == null) {
+    if (heartbeat.statusCode === null) {
       continue;
     }
 
@@ -504,7 +512,7 @@ function formatChartTick(value: number | string) {
 }
 
 function formatChartTooltipTime(
-  value: number | string | readonly (number | string)[] | null | undefined,
+  value: number | string | ReadonlyArray<number | string> | null | undefined,
 ) {
   const timestamp = Number(value);
 
@@ -518,7 +526,7 @@ function formatChartTooltipTime(
   }).format(new Date(timestamp));
 }
 
-function percentile(values: number[], ratio: number) {
+function percentile(values: Array<number>, ratio: number) {
   if (values.length === 0) {
     return null;
   }

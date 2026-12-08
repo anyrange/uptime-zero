@@ -1,18 +1,18 @@
+import type { QueryClient } from "@tanstack/react-query";
+
 import {
   queryOptions,
   useMutation,
   useQueryClient,
-  type QueryClient,
 } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import type { NotificationProvider } from "@/lib/schemas/notifications";
+
 import { privateKey } from "@/lib/api/keys";
 import { permissionMiddleware } from "@/lib/api/middleware";
-import {
-  NotificationInput,
-  type NotificationProvider,
-} from "@/lib/schemas/notifications";
+import { NotificationInput } from "@/lib/schemas/notifications";
 import * as notifications from "@/modules/notifications/notifications.service";
 import { m } from "@/paraglide/messages.js";
 

@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 
+import type { Capability } from "@/lib/permissions";
+
 import { sessionQueryOptions } from "@/lib/api/auth";
-import { type Capability, can } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 
 /**
  * Whether the signed-in user may perform an action, for hiding controls.

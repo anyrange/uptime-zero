@@ -1,3 +1,5 @@
+import type { FormEvent } from "react";
+
 import {
   ActivityIcon,
   Globe2Icon,
@@ -5,9 +7,11 @@ import {
   RadioTowerIcon,
   ServerIcon,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
+import type { MonitorConfigInput } from "@/lib/schemas/monitor-config";
+import type { Monitor, MonitorAssertion } from "@/lib/schemas/monitors";
 import type { NotificationDestination } from "@/lib/schemas/notifications";
 
 import { Button } from "@/components/ui/button";
@@ -70,15 +74,9 @@ import {
   createHeaderAssertion,
   createStatusAssertion,
   MonitorConfig,
-  type MonitorConfigInput,
   monitorConfigDefaults,
 } from "@/lib/schemas/monitor-config";
-import {
-  HeartbeatMode,
-  type Monitor,
-  type MonitorAssertion,
-  MonitorKind,
-} from "@/lib/schemas/monitors";
+import { HeartbeatMode, MonitorKind } from "@/lib/schemas/monitors";
 import { m } from "@/paraglide/messages.js";
 
 import { AssertionEditor } from "./assertion-editor";
@@ -189,7 +187,9 @@ export function MonitorForm({
   }
 
   async function handleTest() {
-    if (!onTest) return;
+    if (!onTest) {
+      return;
+    }
     setSubmitError(null);
 
     const result = validateCurrentConfig();
@@ -251,7 +251,9 @@ export function MonitorForm({
                 onValueChange={(value) => {
                   const nextKind = MonitorKind.safeParse(value);
 
-                  if (nextKind.success) handleKindChange(nextKind.data);
+                  if (nextKind.success) {
+                    handleKindChange(nextKind.data);
+                  }
                 }}
                 type="single"
                 value={kind}
@@ -495,7 +497,9 @@ export function MonitorForm({
                   onValueChange={(value) => {
                     const mode = HeartbeatMode.safeParse(value);
 
-                    if (mode.success) setHeartbeatMode(mode.data);
+                    if (mode.success) {
+                      setHeartbeatMode(mode.data);
+                    }
                   }}
                   value={heartbeatMode}
                 >
@@ -531,7 +535,9 @@ export function MonitorForm({
                   onValueChange={([nextIndex]) => {
                     const nextInterval = monitorIntervalOptions[nextIndex ?? 0];
 
-                    if (nextInterval) setIntervalSec(nextInterval);
+                    if (nextInterval) {
+                      setIntervalSec(nextInterval);
+                    }
                   }}
                   step={1}
                   value={[intervalIndex]}

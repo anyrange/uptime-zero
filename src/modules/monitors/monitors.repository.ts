@@ -22,14 +22,10 @@ import { logger } from "void/log";
 import { z } from "zod";
 
 import type { MonitorConfig } from "@/lib/schemas/monitor-config";
+import type { Heartbeat, Monitor, MonitorStatus } from "@/lib/schemas/monitors";
 import type { CheckResult } from "@/modules/monitors/probe";
 
-import {
-  type Heartbeat,
-  type Monitor,
-  MonitorAssertion,
-  type MonitorStatus,
-} from "@/lib/schemas/monitors";
+import { MonitorAssertion } from "@/lib/schemas/monitors";
 
 /**
  * Persistence for the monitor aggregate: monitors, their heartbeats and
@@ -211,7 +207,9 @@ export async function setRetryAt(id: string, retryAt: number) {
 }
 
 export async function remove(ids: ReadonlyArray<string>) {
-  if (ids.length === 0) return;
+  if (ids.length === 0) {
+    return;
+  }
 
   await db.delete(schema.monitors).where(inArray(schema.monitors.id, [...ids]));
 }
@@ -512,7 +510,10 @@ export async function countHeartbeats(monitorId: string) {
     .where(eq(schema.heartbeatDaily.monitorId, monitorId))
     .get();
 
-  if (rollup?.count != null) return rollup.count;
+  // SQL SUM yields NULL without rows; mapWith(Number) skips NULLs at runtime.
+  if (typeof rollup?.count === "number") {
+    return rollup.count;
+  }
 
   const raw = await db
     .select({ count: count() })
@@ -555,29 +556,32 @@ export async function countRecentHeartbeats(cutoffs: {
   return { lastHour: hour?.count ?? 0, lastDay };
 }
 
+/** Daily rollup rows are keyed by the ISO timestamp's date part. */
+function isoDay(iso: string) {
+  return iso.slice(0, 10);
+}
+
 export async function availabilityCounts(
   monitorId: string,
   cutoffs: MetricCutoffs,
 ) {
-  const day = (iso: string) => iso.slice(0, 10);
-
   const rollup = await db
     .select({
       requestCount: sum(schema.heartbeatDaily.total).mapWith(Number),
       last7DaysTotal:
-        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, day(cutoffs.last7Days))} then ${schema.heartbeatDaily.total} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, isoDay(cutoffs.last7Days))} then ${schema.heartbeatDaily.total} else 0 end)`.mapWith(
           Number,
         ),
       last7DaysUp:
-        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, day(cutoffs.last7Days))} then ${schema.heartbeatDaily.up} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, isoDay(cutoffs.last7Days))} then ${schema.heartbeatDaily.up} else 0 end)`.mapWith(
           Number,
         ),
       last30DaysTotal:
-        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, day(cutoffs.last30Days))} then ${schema.heartbeatDaily.total} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, isoDay(cutoffs.last30Days))} then ${schema.heartbeatDaily.total} else 0 end)`.mapWith(
           Number,
         ),
       last30DaysUp:
-        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, day(cutoffs.last30Days))} then ${schema.heartbeatDaily.up} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeatDaily.day, isoDay(cutoffs.last30Days))} then ${schema.heartbeatDaily.up} else 0 end)`.mapWith(
           Number,
         ),
       last365DaysTotal: sum(schema.heartbeatDaily.total).mapWith(Number),
@@ -587,12 +591,15 @@ export async function availabilityCounts(
     .where(
       and(
         eq(schema.heartbeatDaily.monitorId, monitorId),
-        gte(schema.heartbeatDaily.day, day(cutoffs.last365Days)),
+        gte(schema.heartbeatDaily.day, isoDay(cutoffs.last365Days)),
       ),
     )
     .get();
 
-  if (rollup?.requestCount != null) return toAvailabilityCounts(rollup);
+  // SQL SUM yields NULL without rows; mapWith(Number) skips NULLs at runtime.
+  if (typeof rollup?.requestCount === "number") {
+    return toAvailabilityCounts(rollup);
+  }
 
   // Rollups are missing for history recorded before they existed.
   const isUp = eq(schema.heartbeats.status, "up");
@@ -605,7 +612,7 @@ export async function availabilityCounts(
           Number,
         ),
       last7DaysUp:
-        sql<number>`sum(case when ${and(gte(schema.heartbeats.createdAt, cutoffs.last7Days), isUp)!} then 1 else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeats.createdAt, cutoffs.last7Days)} and ${isUp} then 1 else 0 end)`.mapWith(
           Number,
         ),
       last30DaysTotal:
@@ -613,7 +620,7 @@ export async function availabilityCounts(
           Number,
         ),
       last30DaysUp:
-        sql<number>`sum(case when ${and(gte(schema.heartbeats.createdAt, cutoffs.last30Days), isUp)!} then 1 else 0 end)`.mapWith(
+        sql<number>`sum(case when ${gte(schema.heartbeats.createdAt, cutoffs.last30Days)} and ${isUp} then 1 else 0 end)`.mapWith(
           Number,
         ),
       last365DaysTotal: count(),

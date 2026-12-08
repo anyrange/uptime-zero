@@ -3,10 +3,9 @@ import { isNotFound } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
 import { db } from "void/db";
 
-import {
-  StatusPageInput,
-  type StatusPageInputEncoded,
-} from "@/lib/schemas/status-pages";
+import type { StatusPageInputEncoded } from "@/lib/schemas/status-pages";
+
+import { StatusPageInput } from "@/lib/schemas/status-pages";
 import * as monitorsRepo from "@/modules/monitors/monitors.repository";
 import * as settings from "@/modules/settings/settings.service";
 import * as statusPages from "@/modules/status-pages/status-pages.service";

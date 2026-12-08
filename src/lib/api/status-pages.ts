@@ -7,12 +7,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 
+import type { StatusPageInputEncoded } from "@/lib/schemas/status-pages";
+
 import { privateKey } from "@/lib/api/keys";
 import { permissionMiddleware } from "@/lib/api/middleware";
-import {
-  StatusPageInput,
-  type StatusPageInputEncoded,
-} from "@/lib/schemas/status-pages";
+import { StatusPageInput } from "@/lib/schemas/status-pages";
 import * as monitors from "@/modules/monitors/monitors.service";
 import * as statusPages from "@/modules/status-pages/status-pages.service";
 
