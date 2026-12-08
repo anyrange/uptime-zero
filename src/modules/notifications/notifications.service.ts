@@ -176,8 +176,10 @@ export async function deliverDue() {
  */
 export function deliverDueAfterResponse() {
   waitUntil(
-    deliverDue().catch((error: Error) => {
-      logger.error("notification delivery failed", { error: error.stack });
+    deliverDue().catch((error: unknown) => {
+      logger.error("notification delivery failed", {
+        error: error instanceof Error ? error.stack : String(error),
+      });
     }),
   );
 }
