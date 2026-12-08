@@ -179,8 +179,6 @@
   ],
   "status_page_today": "Today",
   "status_page_powered_by": "Powered by",
-  "login_pitch_title": "Know when it breaks, before your users do.",
-  "login_pitch_description": "Uptime Zero checks your endpoints every minute and keeps a public status page, all on the Cloudflare free plan.",
   "actions": "Actions",
   "edit": "Edit",
   "nav_notifications": "Notifications",
