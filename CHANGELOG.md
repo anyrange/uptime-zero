@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/anyrange/uptime-zero/compare/uptime-zero-v1.0.1...uptime-zero-v2.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* new stack and data model; existing deployments are not migrated.
+
+### Miscellaneous Chores
+
+* **lint:** replace anti-slop with @cloudflare/oxlint-config ([#20](https://github.com/anyrange/uptime-zero/issues/20)) ([3b6f418](https://github.com/anyrange/uptime-zero/commit/3b6f4180773d8613e1f2b129f43cfe53b87be87a))
+
+
+### Code Refactoring
+
+* rebuild on Alchemy, Effect and Effect RPC ([#22](https://github.com/anyrange/uptime-zero/issues/22)) ([5d30195](https://github.com/anyrange/uptime-zero/commit/5d3019558d021b86ecc6b02ad403204fccff03da))
+
 ## [1.0.1](https://github.com/anyrange/uptime-zero/compare/uptime-zero-v1.0.0...uptime-zero-v1.0.1) (2026-10-24)
 
 
