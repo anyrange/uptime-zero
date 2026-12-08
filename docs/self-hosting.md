@@ -13,7 +13,7 @@ vp install
 pnpm exec alchemy profile create default
 pnpm exec alchemy profile edit --add Cloudflare  # sign in to the Cloudflare account to deploy to
 cp .env.example .env                      # set ADMIN_PASSWORD, and DOMAIN if you have one
-vp run deploy -- --stage prod
+vp run deploy --stage prod
 ```
 
 The output prints the site URL. Sign in at `/login` with `ADMIN_PASSWORD`; the public status page
@@ -34,7 +34,7 @@ Pull the latest `main` (or a [release](https://github.com/anyrange/uptime-zero/r
 deploy again with the same stage:
 
 ```sh
-git pull && vp install && vp run deploy -- --stage prod
+git pull && vp install && vp run deploy --stage prod
 ```
 
 Database migrations run as part of the deploy.
@@ -47,7 +47,7 @@ another install.
 ## Remove
 
 ```sh
-vp run destroy -- --stage prod
+vp run destroy --stage prod
 ```
 
 This deletes everything the stage created, including the database and its history.
