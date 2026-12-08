@@ -18,13 +18,18 @@ export default defineConfig({
   rules: {
     "oxc/no-accumulating-spread": "error",
 
-    // Temporarily off while migrating to @cloudflare/oxlint-config.
+    // `instanceof` is how we narrow caught errors and DOM event targets.
     "@nkzw/no-instanceof": "off",
+    // Services are imported as namespaces (`import * as monitors`), and shadcn
+    // primitives use `import * as React`.
     "import/no-namespace": "off",
+    // React Compiler diagnostics; the app does not use the compiler.
     "react/incompatible-library": "off",
     "react/purity": "off",
     "react/set-state-in-effect": "off",
+    // Remaining assertions are deliberate and carry a `SAFETY:` comment.
     "typescript/no-unsafe-type-assertion": "off",
+    // Reports zod `.catch()` fallbacks as promise chains.
     "unicorn/prefer-top-level-await": "off",
   },
   overrides: [
