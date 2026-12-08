@@ -25,7 +25,6 @@ export default defineConfig({
     "react/no-children-prop": "off",
     "react/purity": "off",
     "react/set-state-in-effect": "off",
-    "react/exhaustive-deps": "off",
     "typescript/no-misused-promises": "off",
     "typescript/no-unsafe-argument": "off",
     "typescript/no-unsafe-assignment": "off",

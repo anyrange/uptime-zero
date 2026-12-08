@@ -3,7 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
 
 import type { IncidentSummary } from "@/lib/api/incidents";
@@ -77,24 +77,28 @@ function IncidentsRoute() {
     setQueryValue(search.q ?? "");
   }, [search.monitor, search.q, search.status]);
 
-  const updateSearch = async (next: {
-    status?: typeof search.status;
-    monitor?: string;
-    q?: string;
-  }) => {
-    await navigate({
-      to: "/incidents",
-      search: () => ({
-        status: next.status && next.status !== "all" ? next.status : undefined,
-        monitor:
-          next.monitor && next.monitor !== ALL_MONITORS_VALUE
-            ? next.monitor
-            : undefined,
-        q: next.q?.trim() ? next.q.trim() : undefined,
-      }),
-      replace: true,
-    });
-  };
+  const updateSearch = useCallback(
+    async (next: {
+      status?: typeof search.status;
+      monitor?: string;
+      q?: string;
+    }) => {
+      await navigate({
+        to: "/incidents",
+        search: () => ({
+          status:
+            next.status && next.status !== "all" ? next.status : undefined,
+          monitor:
+            next.monitor && next.monitor !== ALL_MONITORS_VALUE
+              ? next.monitor
+              : undefined,
+          q: next.q?.trim() ? next.q.trim() : undefined,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
 
   const handleStatusChange = (value: string) => {
     if (value === "open" || value === "closed" || value === "all") {
@@ -124,7 +128,7 @@ function IncidentsRoute() {
     }, 250);
 
     return () => window.clearTimeout(timeoutId);
-  }, [monitorValue, navigate, queryValue, search.q, statusValue]);
+  }, [monitorValue, queryValue, search.q, statusValue, updateSearch]);
 
   return (
     <AppPage title={m.incident_history()}>
