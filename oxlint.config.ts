@@ -37,9 +37,22 @@ export default defineConfig({
   },
   overrides: [
     {
-      // Temporarily off while migrating: the preset re-enables it for TS files.
+      // TanStack Router control flow throws `redirect()` and `notFound()`.
       files: ["**/*.{ts,tsx,mts,cts}"],
-      rules: { "typescript/only-throw-error": "off" },
+      rules: {
+        "typescript/only-throw-error": [
+          "error",
+          {
+            allow: [
+              {
+                from: "package",
+                package: "@tanstack/router-core",
+                name: ["Redirect", "NotFoundError"],
+              },
+            ],
+          },
+        ],
+      },
     },
   ],
 });
