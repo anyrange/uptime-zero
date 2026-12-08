@@ -1,3 +1,5 @@
+import type { MonitorAssertion } from "@/lib/schemas/monitors";
+
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,7 +28,6 @@ import {
 import {
   DnsRecordType,
   JsonOperator,
-  type MonitorAssertion,
   TextAssertionOperator,
 } from "@/lib/schemas/monitors";
 import { m } from "@/paraglide/messages.js";

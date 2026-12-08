@@ -1,6 +1,7 @@
+import type { Table as TanStackTable } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 
-import { flexRender, type Table as TanStackTable } from "@tanstack/react-table";
+import { flexRender } from "@tanstack/react-table";
 
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";

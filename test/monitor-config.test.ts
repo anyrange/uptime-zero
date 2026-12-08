@@ -2,6 +2,10 @@ import type { z } from "zod";
 
 import { describe, expect, it } from "vitest";
 
+import type {
+  MonitorConfigInput,
+  MonitorExportInput,
+} from "@/lib/schemas/monitor-config";
 import type { Monitor } from "@/lib/schemas/monitors";
 
 import {
@@ -12,10 +16,8 @@ import {
   createHeaderAssertion,
   createStatusAssertion,
   MonitorConfig,
-  type MonitorConfigInput,
   monitorConfigDefaults,
   MonitorExport,
-  type MonitorExportInput,
   normalizeMonitorConfig,
 } from "@/lib/schemas/monitor-config";
 import { m } from "@/paraglide/messages.js";

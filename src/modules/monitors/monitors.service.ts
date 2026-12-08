@@ -3,6 +3,11 @@ import { notFound } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { logger } from "void/log";
 
+import type {
+  MonitorConfig,
+  MonitorExport,
+  MonitorExportInput,
+} from "@/lib/schemas/monitor-config";
 import type { Monitor } from "@/lib/schemas/monitors";
 
 import { AppError } from "@/lib/errors";
@@ -10,12 +15,7 @@ import {
   clampMonitorLogsPage,
   MONITOR_LOGS_PAGE_SIZE,
 } from "@/lib/monitor-logs";
-import {
-  type MonitorConfig,
-  type MonitorExport,
-  type MonitorExportInput,
-  normalizeMonitorConfig,
-} from "@/lib/schemas/monitor-config";
+import { normalizeMonitorConfig } from "@/lib/schemas/monitor-config";
 import * as incidents from "@/modules/incidents/incidents.service";
 import * as notifications from "@/modules/notifications/notifications.service";
 import { m } from "@/paraglide/messages.js";

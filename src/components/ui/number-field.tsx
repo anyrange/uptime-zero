@@ -1,9 +1,12 @@
 "use client";
 
+import type { VariantProps } from "class-variance-authority";
+import type { ReactNode } from "react";
+
 import { NumberField as NumberFieldPrimitive } from "@base-ui/react/number-field";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { MinusIcon, PlusIcon } from "lucide-react";
-import { createContext, useContext, useId, type ReactNode } from "react";
+import { createContext, useContext, useId } from "react";
 
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";

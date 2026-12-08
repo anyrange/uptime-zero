@@ -22,14 +22,10 @@ import { logger } from "void/log";
 import { z } from "zod";
 
 import type { MonitorConfig } from "@/lib/schemas/monitor-config";
+import type { Heartbeat, Monitor, MonitorStatus } from "@/lib/schemas/monitors";
 import type { CheckResult } from "@/modules/monitors/probe";
 
-import {
-  type Heartbeat,
-  type Monitor,
-  MonitorAssertion,
-  type MonitorStatus,
-} from "@/lib/schemas/monitors";
+import { MonitorAssertion } from "@/lib/schemas/monitors";
 
 /**
  * Persistence for the monitor aggregate: monitors, their heartbeats and

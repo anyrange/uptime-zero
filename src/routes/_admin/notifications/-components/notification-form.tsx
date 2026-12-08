@@ -3,6 +3,12 @@ import type { z } from "zod";
 
 import { useEffect, useState } from "react";
 
+import type {
+  AssignedMonitor,
+  NotificationDestinationDetail,
+  NotificationHeader,
+} from "@/lib/schemas/notifications";
+
 import { SensitiveInput } from "@/components/sensitive-input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,9 +32,6 @@ import {
 import { providerLabel } from "@/lib/api/notifications";
 import { firstSchemaErrorMessage } from "@/lib/form-errors";
 import {
-  type AssignedMonitor,
-  type NotificationDestinationDetail,
-  type NotificationHeader,
   NotificationInput,
   NotificationProvider,
 } from "@/lib/schemas/notifications";

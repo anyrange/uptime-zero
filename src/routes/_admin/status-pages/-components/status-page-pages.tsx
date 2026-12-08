@@ -1,16 +1,19 @@
+import type { ColumnDef } from "@tanstack/react-table";
+import type { ReactNode } from "react";
+
 import { useForm } from "@tanstack/react-form";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { Ellipsis, ExternalLink, Pencil, Search, Trash2 } from "lucide-react";
 import { nanoid } from "nanoid";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import type { Monitor } from "@/lib/schemas/monitors";
+import type {
+  StatusPage,
+  StatusPageInputEncoded,
+} from "@/lib/schemas/status-pages";
 
 import { DataTable } from "@/components/data-table";
 import {
@@ -63,11 +66,7 @@ import {
 import { firstFieldError } from "@/lib/form-errors";
 import { formatDateTime } from "@/lib/formatters";
 import { usePermissions } from "@/lib/hooks/use-permissions";
-import {
-  type StatusPage,
-  StatusPageInput,
-  type StatusPageInputEncoded,
-} from "@/lib/schemas/status-pages";
+import { StatusPageInput } from "@/lib/schemas/status-pages";
 import { m } from "@/paraglide/messages.js";
 
 export function StatusPagesPage() {

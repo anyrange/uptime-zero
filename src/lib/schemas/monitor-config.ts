@@ -3,12 +3,9 @@ import { z } from "zod";
 
 import { m } from "@/paraglide/messages.js";
 
-import {
-  HeartbeatMode,
-  type Monitor,
-  MonitorAssertion,
-  MonitorKind,
-} from "./monitors";
+import type { Monitor } from "./monitors";
+
+import { HeartbeatMode, MonitorAssertion, MonitorKind } from "./monitors";
 
 /**
  * What a user configures about a monitor. One schema validates the monitor

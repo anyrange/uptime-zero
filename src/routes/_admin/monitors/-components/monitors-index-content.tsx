@@ -1,9 +1,13 @@
+import type {
+  ColumnDef,
+  ColumnFiltersState,
+  SortingState,
+  VisibilityState,
+} from "@tanstack/react-table";
+import type { ReactNode } from "react";
+
 import { Link } from "@tanstack/react-router";
 import {
-  type ColumnDef,
-  type ColumnFiltersState,
-  type SortingState,
-  type VisibilityState,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -20,7 +24,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 
 import type { Monitor } from "@/lib/schemas/monitors";
 

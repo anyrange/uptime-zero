@@ -1,8 +1,6 @@
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
+
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 
 import type { Incident } from "@/lib/schemas/incidents";
 

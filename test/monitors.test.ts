@@ -2,11 +2,10 @@ import { isNotFound } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 
+import type { MonitorConfigInput } from "@/lib/schemas/monitor-config";
+
 import { AppError } from "@/lib/errors";
-import {
-  MonitorConfig,
-  type MonitorConfigInput,
-} from "@/lib/schemas/monitor-config";
+import { MonitorConfig } from "@/lib/schemas/monitor-config";
 import * as monitors from "@/modules/monitors/monitors.service";
 
 import { respondWith, seedMonitor, setNow } from "./support";

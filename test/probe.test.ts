@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { ProbeTarget } from "@/modules/monitors/probe";
+
 import {
   compareJsonValue,
-  type ProbeTarget,
   probe,
   readJsonPath,
 } from "@/modules/monitors/probe";

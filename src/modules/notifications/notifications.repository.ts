@@ -3,11 +3,12 @@ import * as schema from "@schema";
 import dayjs from "dayjs";
 import { and, asc, db, desc, eq, inArray, isNull, lte, sql } from "void/db";
 
-import {
-  type AssignedMonitor,
-  NotificationDestination,
-  type NotificationInput,
+import type {
+  AssignedMonitor,
+  NotificationInput,
 } from "@/lib/schemas/notifications";
+
+import { NotificationDestination } from "@/lib/schemas/notifications";
 
 /**
  * Persistence for notification destinations, their monitor assignments, and

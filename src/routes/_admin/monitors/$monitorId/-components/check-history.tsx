@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 
+import type { ChartConfig } from "@/components/ui/chart";
 import type { Incident } from "@/lib/schemas/incidents";
 import type { Heartbeat, MonitorKind } from "@/lib/schemas/monitors";
 
@@ -21,7 +22,6 @@ import {
   ChartLegendContent,
   ChartTooltip,
   ChartTooltipContent,
-  type ChartConfig,
 } from "@/components/ui/chart";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { buildHourlyStatusBarData } from "@/lib/status-blocks";

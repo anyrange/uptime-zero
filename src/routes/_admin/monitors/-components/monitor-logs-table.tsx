@@ -1,9 +1,7 @@
+import type { ColumnDef } from "@tanstack/react-table";
+
 import { Link } from "@tanstack/react-router";
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 
 import type { MonitorLogs } from "@/lib/api/monitors";
 import type { Heartbeat } from "@/lib/schemas/monitors";

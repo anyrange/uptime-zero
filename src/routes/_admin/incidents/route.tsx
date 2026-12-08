@@ -1,12 +1,12 @@
+import type { ColumnDef } from "@tanstack/react-table";
+
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  type ColumnDef,
-  getCoreRowModel,
-  useReactTable,
-} from "@tanstack/react-table";
+import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+
+import type { IncidentSummary } from "@/lib/api/incidents";
 
 import { DataTable } from "@/components/data-table";
 import { IncidentDuration } from "@/components/incident-duration";
@@ -27,10 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { dashboardQueryOptions } from "@/lib/api/dashboard";
-import {
-  type IncidentSummary,
-  incidentsQueryOptions,
-} from "@/lib/api/incidents";
+import { incidentsQueryOptions } from "@/lib/api/incidents";
 import { formatDateTime } from "@/lib/formatters";
 import { IncidentFilters } from "@/lib/schemas/incidents";
 import { m } from "@/paraglide/messages.js";
