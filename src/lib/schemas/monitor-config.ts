@@ -217,7 +217,9 @@ export function applyMonitorKindChange(
   },
   nextKind: MonitorKind,
 ): Pick<MonitorConfig, "assertions" | "target"> {
-  if (nextKind === "push") return { assertions: [], target: "" };
+  if (nextKind === "push") {
+    return { assertions: [], target: "" };
+  }
 
   const kept = assertionsForKind(nextKind, state.assertions);
 
@@ -234,7 +236,9 @@ export function assertionsForKind(
   kind: MonitorKind,
   assertions: ReadonlyArray<MonitorAssertion>,
 ) {
-  if (kind === "push") return [];
+  if (kind === "push") {
+    return [];
+  }
 
   return assertions.filter((assertion) =>
     kind === "dns" ? assertion.type === "record" : assertion.type !== "record",

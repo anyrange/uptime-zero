@@ -38,7 +38,9 @@ type CronHeartbeat = Pick<
  * - cron heartbeats, the next scheduled run plus its grace period.
  */
 export function nextDueAt(monitor: Schedulable): number {
-  if (monitor.retryAt) return monitor.retryAt;
+  if (monitor.retryAt) {
+    return monitor.retryAt;
+  }
 
   const baseline = Date.parse(monitor.lastCheckedAt ?? monitor.createdAt);
 
@@ -82,9 +84,13 @@ export function nextCronRunAt(monitor: CronHeartbeat, baselineMs: number) {
 export function aggregateStatus(
   statuses: ReadonlyArray<MonitorStatus>,
 ): MonitorStatus {
-  if (statuses.includes("down")) return "down";
+  if (statuses.includes("down")) {
+    return "down";
+  }
 
-  if (statuses.includes("up")) return "up";
+  if (statuses.includes("up")) {
+    return "up";
+  }
 
   return "unknown";
 }

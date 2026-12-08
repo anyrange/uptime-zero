@@ -189,7 +189,9 @@ export function MonitorForm({
   }
 
   async function handleTest() {
-    if (!onTest) return;
+    if (!onTest) {
+      return;
+    }
     setSubmitError(null);
 
     const result = validateCurrentConfig();
@@ -251,7 +253,9 @@ export function MonitorForm({
                 onValueChange={(value) => {
                   const nextKind = MonitorKind.safeParse(value);
 
-                  if (nextKind.success) handleKindChange(nextKind.data);
+                  if (nextKind.success) {
+                    handleKindChange(nextKind.data);
+                  }
                 }}
                 type="single"
                 value={kind}
@@ -495,7 +499,9 @@ export function MonitorForm({
                   onValueChange={(value) => {
                     const mode = HeartbeatMode.safeParse(value);
 
-                    if (mode.success) setHeartbeatMode(mode.data);
+                    if (mode.success) {
+                      setHeartbeatMode(mode.data);
+                    }
                   }}
                   value={heartbeatMode}
                 >
@@ -531,7 +537,9 @@ export function MonitorForm({
                   onValueChange={([nextIndex]) => {
                     const nextInterval = monitorIntervalOptions[nextIndex ?? 0];
 
-                    if (nextInterval) setIntervalSec(nextInterval);
+                    if (nextInterval) {
+                      setIntervalSec(nextInterval);
+                    }
                   }}
                   step={1}
                   value={[intervalIndex]}

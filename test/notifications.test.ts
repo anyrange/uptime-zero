@@ -320,7 +320,9 @@ describe("notification outbox", () => {
 
     const { pushToken } = seeded;
 
-    if (!pushToken) throw new Error("push token missing");
+    if (!pushToken) {
+      throw new Error("push token missing");
+    }
 
     return {
       id: seeded.id,

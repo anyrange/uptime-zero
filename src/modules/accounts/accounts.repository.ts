@@ -18,7 +18,9 @@ export async function findAccount(userId: string) {
     .from(schema.user)
     .where(eq(schema.user.id, userId));
 
-  if (!user) return null;
+  if (!user) {
+    return null;
+  }
 
   const [accounts, sessions] = await Promise.all([
     db

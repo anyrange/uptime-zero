@@ -24,7 +24,9 @@ import { m } from "@/paraglide/messages.js";
 function decode<S extends z.ZodType>(schema: S, input: z.input<S>) {
   const result = schema.safeParse(input);
 
-  if (result.success) return { ok: true as const, value: result.data };
+  if (result.success) {
+    return { ok: true as const, value: result.data };
+  }
 
   return {
     ok: false as const,

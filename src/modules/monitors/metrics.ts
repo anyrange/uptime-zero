@@ -110,7 +110,9 @@ function percentile(values: number[], ratio: number) {
 
 function computeMttrMinutes(incidents: ReadonlyArray<IncidentSpan>) {
   const durations = incidents.flatMap((incident) => {
-    if (!hasClosedAt(incident)) return [];
+    if (!hasClosedAt(incident)) {
+      return [];
+    }
 
     const duration =
       (Date.parse(incident.closedAt) - Date.parse(incident.openedAt)) / 60000;

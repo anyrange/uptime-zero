@@ -20,7 +20,6 @@ export default defineConfig({
 
     // Temporarily off while migrating to @cloudflare/oxlint-config.
     "@nkzw/no-instanceof": "off",
-    curly: "off",
     eqeqeq: "off",
     "import/consistent-type-specifier-style": "off",
     "import/no-namespace": "off",

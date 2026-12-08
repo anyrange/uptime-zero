@@ -131,7 +131,9 @@ export async function listForMonitor(monitorId: string) {
 
 /** Monitor ids from `ids` that don't exist. */
 export async function missingMonitorIds(ids: ReadonlyArray<string>) {
-  if (ids.length === 0) return [];
+  if (ids.length === 0) {
+    return [];
+  }
 
   const rows = await db
     .select({ id: schema.monitors.id })

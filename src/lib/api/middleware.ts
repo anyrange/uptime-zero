@@ -22,7 +22,9 @@ export const sessionMiddleware = createMiddleware({ type: "function" }).server(
 export const authenticatedMiddleware = createMiddleware({ type: "function" })
   .middleware([sessionMiddleware])
   .server(async ({ context, next }) => {
-    if (!context.user) throw new AppError(m.error_unauthenticated());
+    if (!context.user) {
+      throw new AppError(m.error_unauthenticated());
+    }
 
     return next({ context: { user: context.user } });
   });

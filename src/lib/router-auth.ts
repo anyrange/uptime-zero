@@ -11,7 +11,9 @@ import { sessionQueryOptions } from "@/lib/api/auth";
 export async function requireSession({ queryClient }: AppRouterContext) {
   const session = await queryClient.ensureQueryData(sessionQueryOptions());
 
-  if (!session.user) throw redirect({ to: "/login" });
+  if (!session.user) {
+    throw redirect({ to: "/login" });
+  }
 
   return session;
 }

@@ -166,7 +166,9 @@ function MonitorDataTable({ monitors }: { monitors: ReadonlyArray<Monitor> }) {
   const nameFilter = String(nameFilterValue ?? "");
 
   async function handleImport(file: File | undefined) {
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     setImportError(null);
 
     const payload = await readMonitorExportFile(file);
@@ -403,7 +405,9 @@ const monitorColumns: ColumnDef<Monitor>[] = [
     filterFn: (row, columnId, filterValue) => {
       const query = String(filterValue).toLowerCase().trim();
 
-      if (!query) return true;
+      if (!query) {
+        return true;
+      }
       const monitor = row.original;
 
       return [

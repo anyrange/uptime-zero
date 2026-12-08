@@ -45,7 +45,9 @@ export function DataSettings({ data }: { data: SettingsOverview }) {
   }
 
   async function handleImport(file: File | undefined) {
-    if (!file) return;
+    if (!file) {
+      return;
+    }
     setImportError(null);
 
     const payload = await readMonitorExportFile(file);

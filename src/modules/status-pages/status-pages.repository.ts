@@ -36,7 +36,9 @@ export async function findById(id: string) {
     .from(schema.statusPages)
     .where(eq(schema.statusPages.id, id));
 
-  if (!page) return null;
+  if (!page) {
+    return null;
+  }
 
   return { page, monitorIds: await linkedMonitorIds(id) };
 }
@@ -151,7 +153,9 @@ export async function dailyCounts(
     )
     .groupBy(schema.heartbeatDaily.monitorId, schema.heartbeatDaily.day);
 
-  if (rollups.length > 0) return rollups;
+  if (rollups.length > 0) {
+    return rollups;
+  }
 
   // Rollups are missing for history recorded before they existed.
   return db
@@ -225,7 +229,9 @@ export async function uptimeCounts(
     .where(and(inArray(daily.monitorId, ids), fromDay(cutoffs.since)))
     .groupBy(daily.monitorId);
 
-  if (rollups.length > 0) return rollups;
+  if (rollups.length > 0) {
+    return rollups;
+  }
 
   // Rollups are missing for history recorded before they existed.
   const heartbeats = schema.heartbeats;

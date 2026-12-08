@@ -208,7 +208,9 @@ export function AccountSettings() {
         onOpenChange={(open) => {
           setConfirmOpen(open);
 
-          if (!open) setConfirmEmail("");
+          if (!open) {
+            setConfirmEmail("");
+          }
         }}
         open={confirmOpen}
       >
@@ -260,7 +262,9 @@ function providerName(providerId: string) {
 }
 
 function formatDateTime(value: Date | string | number | null) {
-  if (!value) return m.common_unknown();
+  if (!value) {
+    return m.common_unknown();
+  }
   const date = new Date(value);
 
   return Number.isNaN(date.valueOf())

@@ -20,7 +20,9 @@ export async function get() {
     .from(schema.appSettings)
     .where(eq(schema.appSettings.id, SETTINGS_ID));
 
-  if (row) return row;
+  if (row) {
+    return row;
+  }
 
   const created = {
     id: SETTINGS_ID,

@@ -211,7 +211,9 @@ export async function setRetryAt(id: string, retryAt: number) {
 }
 
 export async function remove(ids: ReadonlyArray<string>) {
-  if (ids.length === 0) return;
+  if (ids.length === 0) {
+    return;
+  }
 
   await db.delete(schema.monitors).where(inArray(schema.monitors.id, [...ids]));
 }
@@ -512,7 +514,9 @@ export async function countHeartbeats(monitorId: string) {
     .where(eq(schema.heartbeatDaily.monitorId, monitorId))
     .get();
 
-  if (rollup?.count != null) return rollup.count;
+  if (rollup?.count != null) {
+    return rollup.count;
+  }
 
   const raw = await db
     .select({ count: count() })
@@ -592,7 +596,9 @@ export async function availabilityCounts(
     )
     .get();
 
-  if (rollup?.requestCount != null) return toAvailabilityCounts(rollup);
+  if (rollup?.requestCount != null) {
+    return toAvailabilityCounts(rollup);
+  }
 
   // Rollups are missing for history recorded before they existed.
   const isUp = eq(schema.heartbeats.status, "up");
