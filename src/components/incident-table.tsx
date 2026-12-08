@@ -1,7 +1,6 @@
-// Incidents, newest first. Open ones show how long they have lasted so far.
+// Incidents, newest first, in a bordered panel. Open ones show as ongoing.
 import { Link } from "@tanstack/react-router";
 
-import { Badge } from "#/components/ui/badge.tsx";
 import {
   Table,
   TableBody,
@@ -20,41 +19,62 @@ export function IncidentTable(props: {
   readonly showMonitor: boolean;
 }) {
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {props.showMonitor && <TableHead>{m.incident_monitor()}</TableHead>}
-          <TableHead>{m.incident_cause()}</TableHead>
-          <TableHead>{m.incident_started()}</TableHead>
-          <TableHead className="text-right">{m.incident_duration()}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {props.incidents.map((incident) => (
-          <TableRow key={incident.id}>
-            {props.showMonitor && (
-              <TableCell>
-                <Link
-                  to="/monitors/$id"
-                  params={{ id: incident.monitorId }}
-                  className="font-medium hover:underline"
-                >
-                  {incident.monitorName}
-                </Link>
-              </TableCell>
-            )}
-            <TableCell className="max-w-80 truncate">{incident.cause}</TableCell>
-            <TableCell className="tabular-nums">{formatDateTime(incident.startedAt)}</TableCell>
-            <TableCell className="text-right tabular-nums">
-              {incident.resolvedAt === null ? (
-                <Badge variant="destructive">{m.incident_ongoing()}</Badge>
-              ) : (
-                formatDuration(incident.resolvedAt - incident.startedAt)
-              )}
-            </TableCell>
+    <div className="overflow-hidden rounded-lg border">
+      <Table>
+        <TableHeader className="bg-card">
+          <TableRow>
+            {props.showMonitor && <TableHead className="pl-4">{m.incident_monitor()}</TableHead>}
+            <TableHead className={props.showMonitor ? undefined : "pl-4"}>
+              {m.incident_cause()}
+            </TableHead>
+            <TableHead>{m.incident_started()}</TableHead>
+            <TableHead className="pr-4 text-right">{m.incident_duration()}</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {props.incidents.map((incident) => (
+            <TableRow key={incident.id}>
+              {props.showMonitor && (
+                <TableCell className="pl-4">
+                  <Link
+                    to="/monitors/$id"
+                    params={{ id: incident.monitorId }}
+                    className="flex items-center gap-2 font-medium hover:underline"
+                  >
+                    <span
+                      className={
+                        incident.resolvedAt === null
+                          ? "size-2 shrink-0 rounded-full bg-destructive"
+                          : "size-2 shrink-0 rounded-full bg-success"
+                      }
+                    />
+                    {incident.monitorName}
+                  </Link>
+                </TableCell>
+              )}
+              <TableCell
+                className={
+                  props.showMonitor
+                    ? "max-w-80 truncate text-muted-foreground"
+                    : "max-w-80 truncate pl-4 text-muted-foreground"
+                }
+              >
+                {incident.cause}
+              </TableCell>
+              <TableCell className="font-mono tabular-nums">
+                {formatDateTime(incident.startedAt)}
+              </TableCell>
+              <TableCell className="pr-4 text-right font-mono tabular-nums">
+                {incident.resolvedAt === null ? (
+                  <span className="text-destructive">{m.incident_ongoing()}</span>
+                ) : (
+                  formatDuration(incident.resolvedAt - incident.startedAt)
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

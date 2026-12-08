@@ -22,7 +22,9 @@ export function ResultView<A, E>(props: {
 }) {
   const { result } = props;
   if (AsyncResult.isSuccess(result)) return props.children(result.value);
-  if (AsyncResult.isFailure(result)) {
+  // A refetch keeps the previous failure while it runs: after signing in, the session still reads
+  // `Unauthorized` until the new answer arrives, so wait for it rather than redirect.
+  if (AsyncResult.isFailure(result) && !result.waiting) {
     if (failureTag(result) === "Unauthorized") return <Navigate to="/login" />;
     return <ErrorState />;
   }

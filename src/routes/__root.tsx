@@ -41,7 +41,7 @@ function NotFound() {
           <EmptyDescription>{m.not_found_description()}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button variant="outline" render={<Link to="/" />}>
+          <Button variant="outline" nativeButton={false} render={<Link to="/" />}>
             {m.not_found_back()}
           </Button>
         </EmptyContent>

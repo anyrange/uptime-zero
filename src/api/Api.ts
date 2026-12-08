@@ -92,7 +92,8 @@ export default class Api extends Cloudflare.Worker<Api>()(
       );
 
     const fetch = Layer.mergeAll(
-      RpcServer.layerHttp({ group: Rpcs, path: "/rpc", protocol: "http" }).pipe(
+      // "/rpc/", with the slash: the client joins its base URL with an empty path (src/lib/rpc.ts).
+      RpcServer.layerHttp({ group: Rpcs, path: "/rpc/", protocol: "http" }).pipe(
         Layer.provide(layerHandlers),
         Layer.provide(AuthHttp.layerAuthorization),
         Layer.provide(RpcSerialization.layerJson),

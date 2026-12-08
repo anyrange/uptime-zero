@@ -7,7 +7,6 @@
   "sign_out": "Sign out",
   "cancel": "Cancel",
   "save": "Save",
-  "edit": "Edit",
   "delete": "Delete",
   "action_failed": "That didn't work. Try again.",
   "error_title": "Something went wrong",
@@ -16,7 +15,7 @@
   "not_found_description": "There's nothing at this address.",
   "not_found_back": "Back to monitors",
   "login_title": "Sign in",
-  "login_description": "Enter the admin password to manage your monitors.",
+  "login_description": "Enter the admin password to continue.",
   "login_password": "Password",
   "login_submit": "Sign in",
   "login_invalid": "That password is incorrect.",
@@ -54,7 +53,6 @@
   "monitors_latency": "Latency",
   "monitor_new": "New monitor",
   "monitor_create": "Create monitor",
-  "monitor_edit": "Edit monitor",
   "monitor_name": "Name",
   "monitor_name_invalid": "Enter a name of up to 100 characters.",
   "monitor_url": "URL",
@@ -79,14 +77,14 @@
   "monitor_never_checked": "Not checked yet",
   "monitor_checks": "Recent checks",
   "incidents_empty_title": "No incidents",
-  "incidents_empty_description": "Nothing has gone down.",
+  "incidents_empty_description": "Nothing has gone down yet.",
   "incident_monitor": "Monitor",
   "incident_cause": "Cause",
   "incident_started": "Started",
   "incident_duration": "Duration",
   "incident_ongoing": "Ongoing",
   "status_page_title": "Status",
-  "status_page_all_up": "All systems operational",
+  "status_page_all_up": "Everything is running",
   "status_page_some_down": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -97,7 +95,93 @@
       }
     }
   ],
-  "status_page_updated": "Updated {time}",
-  "status_page_empty": "No services are listed yet.",
-  "status_page_uptime": "{uptime} uptime"
+  "status_page_empty": "Monitors marked public show up here.",
+  "app_tagline": "Uptime monitoring",
+  "nav_overview": "Overview",
+  "nav_group_monitor": "Monitor",
+  "nav_group_respond": "Respond",
+  "nav_group_communicate": "Communicate",
+  "search": "Search",
+  "search_description": "Jump to a page or a monitor.",
+  "search_placeholder": "Type a page or monitor name…",
+  "search_empty": "Nothing matches.",
+  "search_pages": "Pages",
+  "overview_all_clear": "Nothing needs your attention",
+  "overview_some_down": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 monitor is down",
+        "countPlural=other": "{count} monitors are down"
+      }
+    }
+  ],
+  "overview_open_incidents": "Open incidents",
+  "overview_open": "Open",
+  "overview_open_hint": "Stays here until resolved",
+  "overview_open_empty_title": "All clear",
+  "overview_open_empty_description": "Monitors that go down show up here.",
+  "overview_resolved": "Resolved",
+  "overview_resolved_hint": "Last 7 days",
+  "overview_resolved_empty_title": "Quiet week",
+  "overview_resolved_empty_description": "Nothing was resolved in the last 7 days.",
+  "monitors_description": "Endpoints checked on a schedule.",
+  "monitors_filter": "Filter by name or URL",
+  "monitors_filter_empty_title": "No matches",
+  "monitors_filter_empty_description": "No monitor has that in its name or URL.",
+  "monitors_last_checked": "Last checked",
+  "monitor_new_description": "Check an HTTP endpoint on a schedule.",
+  "monitor_tab_overview": "Overview",
+  "monitor_tab_checks": "Checks",
+  "monitor_tab_incidents": "Incidents",
+  "monitor_tab_settings": "Settings",
+  "monitor_latency": "Latency",
+  "monitor_latency_hint": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "From the last check",
+        "countPlural=other": "From the last {count} checks"
+      }
+    }
+  ],
+  "monitor_never_checked_description": "The first check runs within a minute.",
+  "monitor_saved": "Monitor saved",
+  "monitor_danger_zone": "Danger zone",
+  "monitor_delete": "Delete monitor",
+  "latency_chart_label": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Response time of the last check",
+        "countPlural=other": "Response times of the last {count} checks"
+      }
+    }
+  ],
+  "check_time": "Time",
+  "check_result": "Result",
+  "check_status_code": "Status code",
+  "check_error": "Error",
+  "incident_ongoing_since": "Started {time}",
+  "incident_lasted": "Lasted {duration}",
+  "incidents_description": "Every time a monitor went down, newest first.",
+  "status_page_description": "Live availability of our services.",
+  "status_page_empty_title": "No services listed",
+  "status_page_days_ago": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 day ago",
+        "countPlural=other": "{count} days ago"
+      }
+    }
+  ],
+  "status_page_today": "Today",
+  "status_page_powered_by": "Powered by",
+  "login_pitch_title": "Know when it breaks, before your users do.",
+  "login_pitch_description": "Uptime Zero checks your endpoints every minute and keeps a public status page, all on the Cloudflare free plan."
 }

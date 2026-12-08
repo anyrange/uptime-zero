@@ -1,13 +1,23 @@
-// Everything behind sign-in. The session check is an RPC, so an expired cookie lands here too.
-import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { PulseIcon, SignOutIcon } from "@phosphor-icons/react";
-import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
+// Everything behind sign-in: the sidebar shell around each screen. The session check is an RPC,
+// so an expired cookie lands here too.
+import { useAtomValue } from "@effect/atom-react";
+import { createFileRoute, Link, Outlet, useMatches } from "@tanstack/react-router";
+import { Fragment, useState } from "react";
 
+import { AppSidebar } from "#/components/app-sidebar.tsx";
+import { CommandMenu } from "#/components/command-menu.tsx";
 import { ResultView } from "#/components/result-view.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "#/components/ui/breadcrumb.tsx";
+import { Separator } from "#/components/ui/separator.tsx";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar.tsx";
 import { sessionAtom } from "#/lib/rpc.ts";
-import { signOut } from "#/lib/session.ts";
-import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app")({
   component: AppLayout,
@@ -15,56 +25,56 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
   const session = useAtomValue(sessionAtom);
+  const [searching, setSearching] = useState(false);
   return (
     <ResultView result={session}>
       {() => (
-        <div className="flex min-h-svh flex-col">
-          <AppHeader />
-          <Outlet />
-        </div>
+        <SidebarProvider>
+          <AppSidebar onSearch={() => setSearching(true)} />
+          <SidebarInset>
+            <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+              <SidebarTrigger className="-ml-1" />
+              <Separator
+                orientation="vertical"
+                className="mr-1 data-vertical:h-4 data-vertical:self-center"
+              />
+              <Crumbs />
+            </header>
+            <Outlet />
+          </SidebarInset>
+          <CommandMenu open={searching} onOpenChange={setSearching} />
+        </SidebarProvider>
       )}
     </ResultView>
   );
 }
 
-const navLinkClass =
-  "rounded-md px-2 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground data-[status=active]:text-foreground";
-
-function AppHeader() {
-  const navigate = useNavigate();
-  const refreshSession = useAtomRefresh(sessionAtom);
+/** One crumb per matched route that declares `staticData.crumb`; the last is the current page. */
+function Crumbs() {
+  const crumbs = useMatches().flatMap((match) => {
+    const Crumb = match.staticData.crumb;
+    return Crumb === undefined ? [] : [{ id: match.id, pathname: match.pathname, Crumb }];
+  });
   return (
-    <header className="border-b">
-      <div className="mx-auto flex h-14 w-full max-w-5xl items-center gap-6 px-4">
-        <Link to="/" className="flex items-center gap-2 font-semibold">
-          <PulseIcon className="size-5" />
-          {m.app_name()}
-        </Link>
-        <nav className="flex items-center gap-1">
-          <Link to="/" activeOptions={{ exact: true }} className={navLinkClass}>
-            {m.nav_monitors()}
-          </Link>
-          <Link to="/incidents" className={navLinkClass}>
-            {m.nav_incidents()}
-          </Link>
-          <Link to="/status" className={navLinkClass}>
-            {m.nav_status_page()}
-          </Link>
-        </nav>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="ml-auto"
-          onClick={async () => {
-            await signOut();
-            refreshSession();
-            await navigate({ to: "/login" });
-          }}
-        >
-          <SignOutIcon />
-          {m.sign_out()}
-        </Button>
-      </div>
-    </header>
+    <Breadcrumb>
+      <BreadcrumbList className="font-mono">
+        {crumbs.map(({ id, pathname, Crumb }, index) => (
+          <Fragment key={id}>
+            {index > 0 && <BreadcrumbSeparator />}
+            <BreadcrumbItem>
+              {index === crumbs.length - 1 ? (
+                <BreadcrumbPage>
+                  <Crumb />
+                </BreadcrumbPage>
+              ) : (
+                <BreadcrumbLink render={<Link to={pathname} />}>
+                  <Crumb />
+                </BreadcrumbLink>
+              )}
+            </BreadcrumbItem>
+          </Fragment>
+        ))}
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }

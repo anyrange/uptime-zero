@@ -1,204 +1,126 @@
-// One monitor: its state, uptime over three windows, recent checks and incidents.
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { PauseIcon, PencilSimpleIcon, PlayIcon, TrashIcon } from "@phosphor-icons/react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import * as Exit from "effect/Exit";
-import { useMemo, useState } from "react";
-import { toast } from "sonner";
+// A monitor's overview tab: uptime over three windows, latency percentiles, the latest checks
+// and their response times.
+import { useAtomValue } from "@effect/atom-react";
+import { WarningIcon } from "@phosphor-icons/react";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { CheckBars } from "#/components/check-bars.tsx";
-import { IncidentTable } from "#/components/incident-table.tsx";
-import { displayStatus, StatusBadge } from "#/components/monitor-status.tsx";
-import { Page, PageActions, PageDescription, PageHeader, PageTitle } from "#/components/page.tsx";
+import { LatencyChart } from "#/components/latency-chart.tsx";
 import { ResultView } from "#/components/result-view.tsx";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "#/components/ui/alert-dialog.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "#/components/ui/card.tsx";
-import type { Monitor, MonitorDetail } from "#/contracts/monitors.ts";
+  EmptyRow,
+  EmptyRowHint,
+  Section,
+  SectionHeader,
+  SectionHint,
+  SectionTitle,
+} from "#/components/section.tsx";
+import { Stat, StatLabel, StatStrip, StatValue } from "#/components/stat-strip.tsx";
+import type { MonitorDetail } from "#/contracts/monitors.ts";
 import { formatLatency, formatPercent, formatRelative } from "#/lib/format.ts";
-import { useRefreshEvery } from "#/lib/refresh.ts";
-import { Api, monitorAtom, monitorKeys } from "#/lib/rpc.ts";
+import { monitorAtom } from "#/lib/rpc.ts";
+import { latencyPercentile } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
+/** The API returns up to 100 checks: the latency chart has room for all of them. */
+const CHART_CHECKS = 100;
+/** The latest checks shown as status bars. */
+const BAR_CHECKS = 50;
+
 export const Route = createFileRoute("/_app/monitors/$id/")({
-  component: MonitorPage,
+  staticData: { crumb: () => m.monitor_tab_overview() },
+  component: MonitorOverview,
 });
 
-function MonitorPage() {
+function MonitorOverview() {
   const { id } = Route.useParams();
-  // `monitorAtom` builds a fresh atom per call; keep one per id so it is not refetched each render.
-  const atom = useMemo(() => monitorAtom(id), [id]);
-  const result = useAtomValue(atom);
-  useRefreshEvery(atom);
-
-  return (
-    <Page>
-      <ResultView result={result}>{(detail) => <MonitorDetailView detail={detail} />}</ResultView>
-    </Page>
-  );
+  const result = useAtomValue(monitorAtom(id));
+  return <ResultView result={result}>{(detail) => <Overview detail={detail} />}</ResultView>;
 }
 
-function MonitorDetailView({ detail }: { readonly detail: MonitorDetail }) {
+const percent = (uptime: number | null) => (uptime === null ? "–" : formatPercent(uptime));
+const latency = (ms: number | null) => (ms === null ? "–" : formatLatency(ms));
+
+function Overview({ detail }: { readonly detail: MonitorDetail }) {
   const { monitor } = detail;
-  // Captured once per render so every relative time on screen agrees.
   const now = Date.now();
+  // The API sends the newest first; charts read left to right, oldest first.
+  const checks = [...detail.checks].reverse();
+
   return (
     <>
-      <PageHeader>
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex items-center gap-3">
-            <PageTitle>{monitor.name}</PageTitle>
-            <StatusBadge status={displayStatus(monitor)} />
-          </div>
-          <PageDescription>
-            {monitor.method} {monitor.url}
-          </PageDescription>
+      {monitor.status === "down" && monitor.lastError !== null && !monitor.paused && (
+        <div className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2.5 text-sm">
+          <WarningIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
+          <span className="font-mono break-all">{monitor.lastError}</span>
         </div>
-        <PageActions>
-          <PauseButton monitor={monitor} />
-          <Button
-            variant="outline"
-            render={<Link to="/monitors/$id/edit" params={{ id: monitor.id }} />}
-          >
-            <PencilSimpleIcon />
-            {m.edit()}
-          </Button>
-          <DeleteButton monitor={monitor} />
-        </PageActions>
-      </PageHeader>
+      )}
 
-      <div className="grid gap-4 sm:grid-cols-4">
-        <UptimeCard label={m.monitor_uptime_24h()} uptime={detail.uptime24h} />
-        <UptimeCard label={m.monitor_uptime_7d()} uptime={detail.uptime7d} />
-        <UptimeCard label={m.monitor_uptime_30d()} uptime={detail.uptime30d} />
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>{m.monitor_last_check()}</CardDescription>
-            <CardTitle className="text-xl tabular-nums">
-              {monitor.lastLatencyMs === null ? "–" : formatLatency(monitor.lastLatencyMs)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
+      <StatStrip>
+        <Stat>
+          <StatLabel>{m.monitor_uptime_24h()}</StatLabel>
+          <StatValue>{percent(detail.uptime24h)}</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>{m.monitor_uptime_7d()}</StatLabel>
+          <StatValue>{percent(detail.uptime7d)}</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>{m.monitor_uptime_30d()}</StatLabel>
+          <StatValue>{percent(detail.uptime30d)}</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>{m.monitor_last_check()}</StatLabel>
+          <StatValue>
             {monitor.lastCheckedAt === null
               ? m.monitor_never_checked()
               : formatRelative(monitor.lastCheckedAt, now)}
-          </CardContent>
-        </Card>
-      </div>
+          </StatValue>
+        </Stat>
+      </StatStrip>
 
-      {monitor.status === "down" && monitor.lastError !== null && (
-        <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-          {monitor.lastError}
-        </p>
-      )}
+      <Section>
+        <SectionHeader>
+          <SectionTitle>{m.monitor_latency()}</SectionTitle>
+          <SectionHint>{m.monitor_latency_hint({ count: checks.length })}</SectionHint>
+        </SectionHeader>
+        <StatStrip>
+          <Stat>
+            <StatLabel>P50</StatLabel>
+            <StatValue>{latency(latencyPercentile(checks, 50))}</StatValue>
+          </Stat>
+          <Stat>
+            <StatLabel>P90</StatLabel>
+            <StatValue>{latency(latencyPercentile(checks, 90))}</StatValue>
+          </Stat>
+          <Stat>
+            <StatLabel>P95</StatLabel>
+            <StatValue>{latency(latencyPercentile(checks, 95))}</StatValue>
+          </Stat>
+          <Stat>
+            <StatLabel>P99</StatLabel>
+            <StatValue>{latency(latencyPercentile(checks, 99))}</StatValue>
+          </Stat>
+        </StatStrip>
+        {checks.length > 0 && <LatencyChart checks={checks} slots={CHART_CHECKS} />}
+      </Section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-medium">{m.monitor_checks()}</h2>
-        {detail.checks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{m.monitor_never_checked()}</p>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>{m.monitor_checks()}</SectionTitle>
+          <SectionHint>
+            {m.checks_recent_label({ count: Math.min(checks.length, BAR_CHECKS) })}
+          </SectionHint>
+        </SectionHeader>
+        {checks.length === 0 ? (
+          <EmptyRow>
+            {m.monitor_never_checked()}
+            <EmptyRowHint>{m.monitor_never_checked_description()}</EmptyRowHint>
+          </EmptyRow>
         ) : (
-          <CheckBars checks={detail.checks} />
+          <CheckBars checks={checks.slice(-BAR_CHECKS)} slots={BAR_CHECKS} className="h-10" />
         )}
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="font-medium">{m.nav_incidents()}</h2>
-        {detail.incidents.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{m.incidents_empty_description()}</p>
-        ) : (
-          <IncidentTable incidents={detail.incidents} showMonitor={false} />
-        )}
-      </section>
+      </Section>
     </>
-  );
-}
-
-function UptimeCard(props: { readonly label: string; readonly uptime: number | null }) {
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardDescription>{props.label}</CardDescription>
-        <CardTitle className="text-xl tabular-nums">
-          {props.uptime === null ? "–" : formatPercent(props.uptime)}
-        </CardTitle>
-      </CardHeader>
-    </Card>
-  );
-}
-
-function PauseButton({ monitor }: { readonly monitor: Monitor }) {
-  const setPaused = useAtomSet(Api.mutation("setMonitorPaused"), { mode: "promiseExit" });
-  const [pending, setPending] = useState(false);
-  return (
-    <Button
-      variant="outline"
-      disabled={pending}
-      onClick={async () => {
-        setPending(true);
-        const exit = await setPaused({
-          payload: { id: monitor.id, paused: !monitor.paused },
-          reactivityKeys: monitorKeys,
-        });
-        setPending(false);
-        if (Exit.isFailure(exit)) toast.error(m.action_failed());
-      }}
-    >
-      {monitor.paused ? <PlayIcon /> : <PauseIcon />}
-      {monitor.paused ? m.monitor_resume() : m.monitor_pause()}
-    </Button>
-  );
-}
-
-function DeleteButton({ monitor }: { readonly monitor: Monitor }) {
-  const navigate = useNavigate();
-  const remove = useAtomSet(Api.mutation("deleteMonitor"), { mode: "promiseExit" });
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger render={<Button variant="destructive" />}>
-        <TrashIcon />
-        {m.delete()}
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{m.monitor_delete_title({ name: monitor.name })}</AlertDialogTitle>
-          <AlertDialogDescription>{m.monitor_delete_description()}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{m.cancel()}</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={async () => {
-              const exit = await remove({
-                payload: { id: monitor.id },
-                reactivityKeys: monitorKeys,
-              });
-              if (Exit.isFailure(exit)) {
-                toast.error(m.action_failed());
-                return;
-              }
-              await navigate({ to: "/" });
-            }}
-          >
-            {m.delete()}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }

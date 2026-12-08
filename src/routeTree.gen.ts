@@ -14,9 +14,14 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppIncidentsRouteImport } from './routes/_app/incidents'
+import { Route as AppMonitorsRouteRouteImport } from './routes/_app/monitors/route'
+import { Route as AppMonitorsIndexRouteImport } from './routes/_app/monitors/index'
+import { Route as AppMonitorsIdRouteRouteImport } from './routes/_app/monitors/$id/route'
 import { Route as AppMonitorsNewRouteImport } from './routes/_app/monitors/new'
 import { Route as AppMonitorsIdIndexRouteImport } from './routes/_app/monitors/$id/index'
-import { Route as AppMonitorsIdEditRouteImport } from './routes/_app/monitors/$id/edit'
+import { Route as AppMonitorsIdChecksRouteImport } from './routes/_app/monitors/$id/checks'
+import { Route as AppMonitorsIdIncidentsRouteImport } from './routes/_app/monitors/$id/incidents'
+import { Route as AppMonitorsIdSettingsRouteImport } from './routes/_app/monitors/$id/settings'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -42,29 +47,59 @@ const AppIncidentsRoute = AppIncidentsRouteImport.update({
   path: '/incidents',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppMonitorsNewRoute = AppMonitorsNewRouteImport.update({
-  id: '/monitors/new',
-  path: '/monitors/new',
+const AppMonitorsRouteRoute = AppMonitorsRouteRouteImport.update({
+  id: '/monitors',
+  path: '/monitors',
   getParentRoute: () => AppRouteRoute,
+} as any)
+const AppMonitorsIndexRoute = AppMonitorsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppMonitorsRouteRoute,
+} as any)
+const AppMonitorsIdRouteRoute = AppMonitorsIdRouteRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppMonitorsRouteRoute,
+} as any)
+const AppMonitorsNewRoute = AppMonitorsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppMonitorsRouteRoute,
 } as any)
 const AppMonitorsIdIndexRoute = AppMonitorsIdIndexRouteImport.update({
-  id: '/monitors/$id/',
-  path: '/monitors/$id/',
-  getParentRoute: () => AppRouteRoute,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppMonitorsIdRouteRoute,
 } as any)
-const AppMonitorsIdEditRoute = AppMonitorsIdEditRouteImport.update({
-  id: '/monitors/$id/edit',
-  path: '/monitors/$id/edit',
-  getParentRoute: () => AppRouteRoute,
+const AppMonitorsIdChecksRoute = AppMonitorsIdChecksRouteImport.update({
+  id: '/checks',
+  path: '/checks',
+  getParentRoute: () => AppMonitorsIdRouteRoute,
+} as any)
+const AppMonitorsIdIncidentsRoute = AppMonitorsIdIncidentsRouteImport.update({
+  id: '/incidents',
+  path: '/incidents',
+  getParentRoute: () => AppMonitorsIdRouteRoute,
+} as any)
+const AppMonitorsIdSettingsRoute = AppMonitorsIdSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppMonitorsIdRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
+  '/monitors': typeof AppMonitorsRouteRouteWithChildren
   '/incidents': typeof AppIncidentsRoute
+  '/monitors/$id': typeof AppMonitorsIdRouteRouteWithChildren
   '/monitors/new': typeof AppMonitorsNewRoute
-  '/monitors/$id/edit': typeof AppMonitorsIdEditRoute
+  '/monitors/': typeof AppMonitorsIndexRoute
+  '/monitors/$id/checks': typeof AppMonitorsIdChecksRoute
+  '/monitors/$id/incidents': typeof AppMonitorsIdIncidentsRoute
+  '/monitors/$id/settings': typeof AppMonitorsIdSettingsRoute
   '/monitors/$id/': typeof AppMonitorsIdIndexRoute
 }
 export interface FileRoutesByTo {
@@ -73,7 +108,10 @@ export interface FileRoutesByTo {
   '/incidents': typeof AppIncidentsRoute
   '/': typeof AppIndexRoute
   '/monitors/new': typeof AppMonitorsNewRoute
-  '/monitors/$id/edit': typeof AppMonitorsIdEditRoute
+  '/monitors': typeof AppMonitorsIndexRoute
+  '/monitors/$id/checks': typeof AppMonitorsIdChecksRoute
+  '/monitors/$id/incidents': typeof AppMonitorsIdIncidentsRoute
+  '/monitors/$id/settings': typeof AppMonitorsIdSettingsRoute
   '/monitors/$id': typeof AppMonitorsIdIndexRoute
 }
 export interface FileRoutesById {
@@ -81,10 +119,15 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
+  '/_app/monitors': typeof AppMonitorsRouteRouteWithChildren
   '/_app/incidents': typeof AppIncidentsRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/monitors/$id': typeof AppMonitorsIdRouteRouteWithChildren
   '/_app/monitors/new': typeof AppMonitorsNewRoute
-  '/_app/monitors/$id/edit': typeof AppMonitorsIdEditRoute
+  '/_app/monitors/': typeof AppMonitorsIndexRoute
+  '/_app/monitors/$id/checks': typeof AppMonitorsIdChecksRoute
+  '/_app/monitors/$id/incidents': typeof AppMonitorsIdIncidentsRoute
+  '/_app/monitors/$id/settings': typeof AppMonitorsIdSettingsRoute
   '/_app/monitors/$id/': typeof AppMonitorsIdIndexRoute
 }
 export interface FileRouteTypes {
@@ -93,9 +136,14 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/status'
+    | '/monitors'
     | '/incidents'
+    | '/monitors/$id'
     | '/monitors/new'
-    | '/monitors/$id/edit'
+    | '/monitors/'
+    | '/monitors/$id/checks'
+    | '/monitors/$id/incidents'
+    | '/monitors/$id/settings'
     | '/monitors/$id/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -104,17 +152,25 @@ export interface FileRouteTypes {
     | '/incidents'
     | '/'
     | '/monitors/new'
-    | '/monitors/$id/edit'
+    | '/monitors'
+    | '/monitors/$id/checks'
+    | '/monitors/$id/incidents'
+    | '/monitors/$id/settings'
     | '/monitors/$id'
   id:
     | '__root__'
     | '/_app'
     | '/login'
     | '/status'
+    | '/_app/monitors'
     | '/_app/incidents'
     | '/_app/'
+    | '/_app/monitors/$id'
     | '/_app/monitors/new'
-    | '/_app/monitors/$id/edit'
+    | '/_app/monitors/'
+    | '/_app/monitors/$id/checks'
+    | '/_app/monitors/$id/incidents'
+    | '/_app/monitors/$id/settings'
     | '/_app/monitors/$id/'
   fileRoutesById: FileRoutesById
 }
@@ -161,44 +217,107 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIncidentsRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/monitors': {
+      id: '/_app/monitors'
+      path: '/monitors'
+      fullPath: '/monitors'
+      preLoaderRoute: typeof AppMonitorsRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/monitors/': {
+      id: '/_app/monitors/'
+      path: '/'
+      fullPath: '/monitors/'
+      preLoaderRoute: typeof AppMonitorsIndexRouteImport
+      parentRoute: typeof AppMonitorsRouteRoute
+    }
+    '/_app/monitors/$id': {
+      id: '/_app/monitors/$id'
+      path: '/$id'
+      fullPath: '/monitors/$id'
+      preLoaderRoute: typeof AppMonitorsIdRouteRouteImport
+      parentRoute: typeof AppMonitorsRouteRoute
+    }
     '/_app/monitors/new': {
       id: '/_app/monitors/new'
-      path: '/monitors/new'
+      path: '/new'
       fullPath: '/monitors/new'
       preLoaderRoute: typeof AppMonitorsNewRouteImport
-      parentRoute: typeof AppRouteRoute
+      parentRoute: typeof AppMonitorsRouteRoute
     }
     '/_app/monitors/$id/': {
       id: '/_app/monitors/$id/'
-      path: '/monitors/$id'
+      path: '/'
       fullPath: '/monitors/$id/'
       preLoaderRoute: typeof AppMonitorsIdIndexRouteImport
-      parentRoute: typeof AppRouteRoute
+      parentRoute: typeof AppMonitorsIdRouteRoute
     }
-    '/_app/monitors/$id/edit': {
-      id: '/_app/monitors/$id/edit'
-      path: '/monitors/$id/edit'
-      fullPath: '/monitors/$id/edit'
-      preLoaderRoute: typeof AppMonitorsIdEditRouteImport
-      parentRoute: typeof AppRouteRoute
+    '/_app/monitors/$id/checks': {
+      id: '/_app/monitors/$id/checks'
+      path: '/checks'
+      fullPath: '/monitors/$id/checks'
+      preLoaderRoute: typeof AppMonitorsIdChecksRouteImport
+      parentRoute: typeof AppMonitorsIdRouteRoute
+    }
+    '/_app/monitors/$id/incidents': {
+      id: '/_app/monitors/$id/incidents'
+      path: '/incidents'
+      fullPath: '/monitors/$id/incidents'
+      preLoaderRoute: typeof AppMonitorsIdIncidentsRouteImport
+      parentRoute: typeof AppMonitorsIdRouteRoute
+    }
+    '/_app/monitors/$id/settings': {
+      id: '/_app/monitors/$id/settings'
+      path: '/settings'
+      fullPath: '/monitors/$id/settings'
+      preLoaderRoute: typeof AppMonitorsIdSettingsRouteImport
+      parentRoute: typeof AppMonitorsIdRouteRoute
     }
   }
 }
 
-interface AppRouteRouteChildren {
-  AppIncidentsRoute: typeof AppIncidentsRoute
-  AppIndexRoute: typeof AppIndexRoute
-  AppMonitorsNewRoute: typeof AppMonitorsNewRoute
-  AppMonitorsIdEditRoute: typeof AppMonitorsIdEditRoute
+interface AppMonitorsIdRouteRouteChildren {
+  AppMonitorsIdChecksRoute: typeof AppMonitorsIdChecksRoute
+  AppMonitorsIdIncidentsRoute: typeof AppMonitorsIdIncidentsRoute
+  AppMonitorsIdSettingsRoute: typeof AppMonitorsIdSettingsRoute
   AppMonitorsIdIndexRoute: typeof AppMonitorsIdIndexRoute
 }
 
+const AppMonitorsIdRouteRouteChildren: AppMonitorsIdRouteRouteChildren = {
+  AppMonitorsIdChecksRoute: AppMonitorsIdChecksRoute,
+  AppMonitorsIdIncidentsRoute: AppMonitorsIdIncidentsRoute,
+  AppMonitorsIdSettingsRoute: AppMonitorsIdSettingsRoute,
+  AppMonitorsIdIndexRoute: AppMonitorsIdIndexRoute,
+}
+
+const AppMonitorsIdRouteRouteWithChildren =
+  AppMonitorsIdRouteRoute._addFileChildren(AppMonitorsIdRouteRouteChildren)
+
+interface AppMonitorsRouteRouteChildren {
+  AppMonitorsIdRouteRoute: typeof AppMonitorsIdRouteRouteWithChildren
+  AppMonitorsNewRoute: typeof AppMonitorsNewRoute
+  AppMonitorsIndexRoute: typeof AppMonitorsIndexRoute
+}
+
+const AppMonitorsRouteRouteChildren: AppMonitorsRouteRouteChildren = {
+  AppMonitorsIdRouteRoute: AppMonitorsIdRouteRouteWithChildren,
+  AppMonitorsNewRoute: AppMonitorsNewRoute,
+  AppMonitorsIndexRoute: AppMonitorsIndexRoute,
+}
+
+const AppMonitorsRouteRouteWithChildren =
+  AppMonitorsRouteRoute._addFileChildren(AppMonitorsRouteRouteChildren)
+
+interface AppRouteRouteChildren {
+  AppMonitorsRouteRoute: typeof AppMonitorsRouteRouteWithChildren
+  AppIncidentsRoute: typeof AppIncidentsRoute
+  AppIndexRoute: typeof AppIndexRoute
+}
+
 const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppMonitorsRouteRoute: AppMonitorsRouteRouteWithChildren,
   AppIncidentsRoute: AppIncidentsRoute,
   AppIndexRoute: AppIndexRoute,
-  AppMonitorsNewRoute: AppMonitorsNewRoute,
-  AppMonitorsIdEditRoute: AppMonitorsIdEditRoute,
-  AppMonitorsIdIndexRoute: AppMonitorsIdIndexRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

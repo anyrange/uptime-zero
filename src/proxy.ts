@@ -1,4 +1,4 @@
-// The Web worker's code. It runs only for /rpc and /auth/* (alchemy.run.ts) and hands each request,
+// The Web worker's code. It runs only for /rpc/ and /auth/* (alchemy.run.ts) and hands each request,
 // cookies included, to the private Api worker. The browser stays same-origin: no CORS, and the
 // session cookie can be `SameSite=Strict`.
 import type { WebEnv } from "../alchemy.run.ts";

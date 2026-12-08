@@ -1,13 +1,17 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/geist";
+@import "@fontsource/commit-mono/400.css";
+
+/* The design system: DESIGN.md. Dark is the reference (taste/openstatus); light mirrors it. */
 
 /* Dark follows the system: the `.dark` class is set from `prefers-color-scheme` (src/main.tsx). */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Commit Mono", ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -28,6 +32,12 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -38,10 +48,10 @@
 }
 
 :root {
-  --radius: 0.75rem;
+  --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
+  --card: oklch(0.985 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
@@ -57,32 +67,45 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
-  /* Monitor states: up and degraded. Down uses `destructive`. */
-  --success: oklch(0.627 0.17 149);
-  --warning: oklch(0.769 0.165 70);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+  /* Status: up and pending/paused. Down uses `destructive`. */
+  --success: oklch(0.627 0.194 149.214);
+  --warning: oklch(0.666 0.179 58.318);
 }
 
+/* Measured from the openstatus dashboard: Tailwind's neutral scale with white hairlines. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --success: oklch(0.723 0.19 149);
-  --warning: oklch(0.828 0.165 80);
+  --background: lab(2.75381% 0 0);
+  --foreground: lab(98.26% 0 0);
+  --card: lab(7.78201% 0 0);
+  --card-foreground: lab(98.26% 0 0);
+  --popover: lab(7.78201% 0 0);
+  --popover-foreground: lab(98.26% 0 0);
+  --primary: lab(90.952% 0 0);
+  --primary-foreground: lab(7.78201% 0 0);
+  --secondary: lab(15.204% 0 0);
+  --secondary-foreground: lab(98.26% 0 0);
+  --muted: lab(15.204% 0 0);
+  --muted-foreground: lab(66.128% 0 0);
+  --accent: lab(15.204% 0 0);
+  --accent-foreground: lab(98.26% 0 0);
+  --destructive: lab(63.7053% 60.745 31.3109);
+  --border: lab(100% 0 0 / 0.1);
+  --input: lab(100% 0 0 / 0.15);
+  --ring: lab(48.496% 0 0);
+  --sidebar: lab(7.78201% 0 0);
+  --sidebar-foreground: lab(98.26% 0 0);
+  --sidebar-accent: lab(15.204% 0 0);
+  --sidebar-accent-foreground: lab(98.26% 0 0);
+  --sidebar-border: lab(100% 0 0 / 0.1);
+  --sidebar-ring: lab(48.496% 0 0);
+  --success: lab(69.8839% -57.6973 38.4293);
+  --warning: lab(72.9753% 26.0268 71.9428);
 }
 
 @layer base {
@@ -91,5 +114,10 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+  /* Commit Mono reads loose at text sizes; openstatus tightens it by 0.025em. In the base layer,
+     so a `tracking-*` utility still wins. */
+  .font-mono {
+    letter-spacing: -0.025em;
   }
 }

@@ -13,6 +13,8 @@ catalog:
   "@effect/sql-d1": 4.2.1
   "@effect/vitest": 4.2.1
   "@fontsource-variable/figtree": ^5.3.1
+  "@fontsource-variable/geist": ^5.3.1
+  "@fontsource/commit-mono": ^5.3.1
   "@hugeicons/core-free-icons": ^4.4.0
   "@hugeicons/react": ^1.1.10
   "@inlang/paraglide-js": ^3.5.0
@@ -21,6 +23,7 @@ catalog:
   "@tanstack/router-plugin": ^1.170.1
   alchemy: 2.0.0-beta.88
   class-variance-authority: ^0.7.1
+  cmdk: ^1.1.1
   cn: ^0.5.2
   # The versions @alchemy.run/drizzle is built against.
   drizzle-kit: 1.0.0-rc.5

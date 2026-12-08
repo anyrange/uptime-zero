@@ -1,4 +1,6 @@
 // A row of bars, one per check or per day, coloured by how it went. Hover shows the details.
+// A day with some failures stays green with a red band at the bottom, as tall as its share of
+// failures (DESIGN.md, "Uptime bars").
 import { cn } from "cn";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
@@ -7,16 +9,26 @@ import type { StatusDay } from "#/contracts/status.ts";
 import { formatDate, formatDateTime, formatLatency, formatPercent } from "#/lib/format.ts";
 import { m } from "#/paraglide/messages.js";
 
-function Bars(props: { readonly children: React.ReactNode; readonly label: string }) {
+function Bars(props: {
+  readonly children: React.ReactNode;
+  readonly label: string;
+  readonly className?: string | undefined;
+}) {
   return (
-    <div role="img" aria-label={props.label} className="flex h-8 items-stretch gap-0.5">
+    <div
+      role="img"
+      aria-label={props.label}
+      className={cn("flex h-6 items-stretch gap-0.5", props.className)}
+    >
       {props.children}
     </div>
   );
 }
 
 function Bar(props: {
-  readonly tone: "up" | "down" | "partial" | "empty";
+  readonly tone: "up" | "down" | "empty";
+  /** Share of failures (0–1) shown as a band at the bottom of an up bar. */
+  readonly failures?: number;
   readonly title: string;
 }) {
   return (
@@ -25,24 +37,42 @@ function Bar(props: {
         render={
           <span
             className={cn(
-              "min-w-1 flex-1 rounded-sm",
+              "relative min-w-0.5 flex-1 overflow-hidden rounded-[2px] transition-opacity hover:opacity-80",
               props.tone === "up" && "bg-success",
               props.tone === "down" && "bg-destructive",
-              props.tone === "partial" && "bg-warning",
               props.tone === "empty" && "bg-muted",
             )}
-          />
+          >
+            {props.failures !== undefined && props.failures > 0 && (
+              <span
+                className="absolute inset-x-0 bottom-0 bg-destructive"
+                // At least a sliver, so one failed check in a day still shows.
+                style={{ height: `${Math.max(props.failures * 100, 8)}%` }}
+              />
+            )}
+          </span>
         }
       />
-      <TooltipContent>{props.title}</TooltipContent>
+      <TooltipContent className="font-mono">{props.title}</TooltipContent>
     </Tooltip>
   );
 }
 
-/** Checks, oldest first. */
-export function CheckBars(props: { readonly checks: ReadonlyArray<Check> }) {
+/**
+ * Checks, oldest first. With `slots`, the row always has that many bars: empty ones on the left
+ * until there are enough checks, so a new monitor's first check is one thin bar, not a wide one.
+ */
+export function CheckBars(props: {
+  readonly checks: ReadonlyArray<Check>;
+  readonly slots?: number;
+  readonly className?: string;
+}) {
+  const empty = Math.max(0, (props.slots ?? 0) - props.checks.length);
   return (
-    <Bars label={m.checks_recent_label({ count: props.checks.length })}>
+    <Bars label={m.checks_recent_label({ count: props.checks.length })} className={props.className}>
+      {Array.from({ length: empty }, (_, index) => (
+        <span key={`empty-${index}`} className="min-w-0.5 flex-1 rounded-[2px] bg-muted" />
+      ))}
       {props.checks.map((check) => (
         <Bar
           key={check.checkedAt}
@@ -66,6 +96,7 @@ export function DayBars(props: {
   readonly days: ReadonlyArray<StatusDay>;
   readonly count: number;
   readonly now: number;
+  readonly className?: string;
 }) {
   const today = Math.floor(props.now / DAY) * DAY;
   const byDay = new Map(props.days.map((day) => [day.day, day]));
@@ -74,18 +105,20 @@ export function DayBars(props: {
     (_, index) => today - (props.count - 1 - index) * DAY,
   );
   return (
-    <Bars label={m.status_days_label({ count: props.count })}>
+    <Bars label={m.status_days_label({ count: props.count })} className={props.className}>
       {slots.map((slot) => {
         const day = byDay.get(slot);
-        if (day === undefined)
+        if (day === undefined) {
           return (
             <Bar key={slot} tone="empty" title={`${formatDate(slot)} · ${m.status_no_data()}`} />
           );
+        }
         const ratio = day.up / day.total;
         return (
           <Bar
             key={slot}
-            tone={ratio === 1 ? "up" : ratio === 0 ? "down" : "partial"}
+            tone={ratio === 0 ? "down" : "up"}
+            failures={1 - ratio}
             title={`${formatDate(slot)} · ${formatPercent(ratio)}`}
           />
         );

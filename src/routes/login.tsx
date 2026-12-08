@@ -3,13 +3,6 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "#/components/ui/card.tsx";
 import { Field, FieldError, FieldGroup, FieldLabel } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { sessionAtom } from "#/lib/rpc.ts";
@@ -36,13 +29,17 @@ function Login() {
   const [failure, setFailure] = useState<Exclude<SignInResult, "ok">>();
 
   return (
-    <main className="flex min-h-svh items-center justify-center px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>{m.login_title()}</CardTitle>
-          <CardDescription>{m.login_description()}</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <main className="grid min-h-svh lg:grid-cols-2">
+      <div className="flex flex-col p-4">
+        <div className="flex items-center gap-2.5">
+          <img src="/logo.svg" alt="" className="size-7 rounded-md" />
+          <span className="text-sm font-medium">{m.app_name()}</span>
+        </div>
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8">
+          <div className="flex flex-col gap-1 text-center">
+            <h1 className="text-2xl font-semibold tracking-tight">{m.login_title()}</h1>
+            <p className="font-mono text-sm text-muted-foreground">{m.login_description()}</p>
+          </div>
           <form
             onSubmit={async (event) => {
               event.preventDefault();
@@ -74,8 +71,14 @@ function Login() {
               </Button>
             </FieldGroup>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
+      <div className="hidden flex-col justify-center gap-4 border-l bg-card p-16 lg:flex">
+        <p className="max-w-md text-3xl font-semibold tracking-tight">{m.login_pitch_title()}</p>
+        <p className="max-w-md font-mono text-sm text-muted-foreground">
+          {m.login_pitch_description()}
+        </p>
+      </div>
     </main>
   );
 }

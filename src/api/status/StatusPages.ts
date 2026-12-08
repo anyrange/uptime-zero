@@ -40,7 +40,8 @@ const make = Effect.gen(function* () {
         : yield* db
             .select({
               monitorId: checks.monitorId,
-              day: sql<number>`(${checks.checkedAt} / ${DAY}) * ${DAY}`.as("day"),
+              // D1 binds JS numbers as REAL, so `checkedAt / DAY` would not floor: cast it.
+              day: sql<number>`cast(${checks.checkedAt} / ${DAY} as integer) * ${DAY}`.as("day"),
               total: sql<number>`count(*)`,
               up: sql<number>`sum(${checks.ok})`,
             })

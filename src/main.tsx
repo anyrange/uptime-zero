@@ -16,6 +16,10 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
+  interface StaticDataRouteOption {
+    /** The route's label in the app shell's breadcrumb (src/routes/_app/route.tsx). */
+    crumb?: React.ComponentType;
+  }
 }
 
 // Dark mode follows the system, live.

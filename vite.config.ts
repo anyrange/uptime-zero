@@ -4,13 +4,17 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
-// CHANGELOG.md is written by release-please.
+// Not app code: generated files, CHANGELOG.md (release-please), installed agent skills and the
+// taste canvases (taste/, see DESIGN.md).
 const generated = [
   "src/routeTree.gen.ts",
   "src/paraglide/**",
   "migrations/**",
   ".repos/**",
   "CHANGELOG.md",
+  ".agents/**",
+  ".claude/**",
+  "taste/**",
 ];
 
 // One config for the toolchain (`vp check`, `vp test`) and the app's build. Alchemy builds the app

@@ -2,10 +2,10 @@
 
 An uptime monitor that runs on the Cloudflare free plan. One package holds both halves:
 
-- `src/api/` – the `Api` worker (Effect): Effect RPC at `/rpc`, sign-in routes at `/auth/*`, and
+- `src/api/` – the `Api` worker (Effect): Effect RPC at `/rpc/`, sign-in routes at `/auth/*`, and
   the cron that runs checks. It has no public URL.
 - `src/routes/`, `src/components/`, `src/lib/` – the React SPA (TanStack Router), served by the
-  `Web` worker, whose `src/proxy.ts` forwards `/rpc` and `/auth/*` to `Api`.
+  `Web` worker, whose `src/proxy.ts` forwards `/rpc/` and `/auth/*` to `Api`.
 - `src/contracts/` – schemas and the RPC group shared by both. The only code both sides import.
 - `alchemy.run.ts` – the stack. `docs/architecture.md` explains how it fits together.
 
@@ -43,6 +43,8 @@ An uptime monitor that runs on the Cloudflare free plan. One package holds both 
 ## Coding preferences (Frontend focused)
 
 - Read data through the atoms in `src/lib/rpc.ts` (`AtomRpc`). Mutations pass `reactivityKeys: monitorKeys` so the queries they affect refetch. Render results through `ResultView`, which also sends an `Unauthorized` session to `/login`.
+- Follow `DESIGN.md` (tokens, type, layout, signature elements). `taste/openstatus/index.html` is the
+  reference canvas it was built from.
 - Follow shadcn principles. Prefer adapting the local UI kit over one-off bespoke styling.
 - Keep `src/components/ui/*` for shadcn primitives and direct extensions. Use `shadcn add` before creating a primitive manually, import primitives directly, and do not re-export them through app helpers.
 - Prefer compound components, compose visible content as children instead of passing JSX, labels, icons, or content through props.

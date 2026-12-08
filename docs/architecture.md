@@ -5,10 +5,10 @@
 `alchemy.run.ts` declares the `UptimeZero` stack:
 
 - **`Api`** (`src/api/Api.ts`), an Effect Worker with no public URL. It serves Effect RPC at
-  `/rpc` and the sign-in routes at `/auth/login` and `/auth/logout`, and runs two crons: checks
+  `/rpc/` and the sign-in routes at `/auth/login` and `/auth/logout`, and runs two crons: checks
   every minute and retention daily at 03:17 UTC.
 - **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
-  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc` and `/auth/*`, which it
+  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/` and `/auth/*`, which it
   forwards to `Api` through a service binding. Everything is same-origin, so the session cookie
   needs no CORS.
 - **`Database`**, a D1 database. Its migrations are generated from

@@ -16,7 +16,7 @@ export class Web extends Cloudflare.Website.Vite<Web>()("Web", {
   // app's index.html, served without running it. Static requests are free and unmetered.
   main: "./src/proxy.ts",
   assets: {
-    runWorkerFirst: ["/rpc", "/auth/*"],
+    runWorkerFirst: ["/rpc/", "/auth/*"],
     notFoundHandling: "single-page-application",
   },
   compatibility: { date: "2026-11-01" },
