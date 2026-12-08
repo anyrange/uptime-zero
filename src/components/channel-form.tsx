@@ -32,7 +32,8 @@ import {
   ChannelText,
   ChannelUrl,
 } from "#/contracts/notifications.ts";
-import { type ChannelDraft, providerLabel, toChannelInput } from "#/lib/channels.ts";
+import { providerLabel, toChannelInput } from "#/lib/channels.ts";
+import type { ChannelDraft } from "#/lib/channels.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 

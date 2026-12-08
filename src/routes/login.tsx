@@ -6,7 +6,8 @@ import { Button } from "#/components/ui/button.tsx";
 import { Field, FieldError, FieldGroup, FieldLabel } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { sessionAtom } from "#/lib/rpc.ts";
-import { type SignInResult, signIn } from "#/lib/session.ts";
+import { signIn } from "#/lib/session.ts";
+import type { SignInResult } from "#/lib/session.ts";
 import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/login")({

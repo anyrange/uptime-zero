@@ -5,15 +5,15 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import {
-  type Check,
-  type Incident,
-  type Monitor,
-  type MonitorDetail,
-  type MonitorExport,
-  type MonitorInput,
-  MonitorNotFound,
-  type MonitorSummary,
+import { MonitorNotFound } from "#/contracts/monitors.ts";
+import type {
+  Check,
+  Incident,
+  Monitor,
+  MonitorDetail,
+  MonitorExport,
+  MonitorInput,
+  MonitorSummary,
 } from "#/contracts/monitors.ts";
 
 import { batch, Db } from "../persistence/Database.ts";

@@ -12,17 +12,14 @@ import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
-import {
-  type Channel,
-  type ChannelConfig,
-  type ChannelInput,
-  ChannelNotFound,
-  DeliveryFailed,
-} from "#/contracts/notifications.ts";
+import { ChannelNotFound, DeliveryFailed } from "#/contracts/notifications.ts";
+import type { Channel, ChannelConfig, ChannelInput } from "#/contracts/notifications.ts";
 
-import { batch, type BatchQuery, Db } from "../persistence/Database.ts";
+import { batch, Db } from "../persistence/Database.ts";
+import type { BatchQuery } from "../persistence/Database.ts";
 import { channels, deliveries, monitorChannels, monitors } from "../persistence/schema.ts";
-import { type AlertEvent, buildRequest } from "./message.ts";
+import { buildRequest } from "./message.ts";
+import type { AlertEvent } from "./message.ts";
 
 /**
  * Sends per cron run. The run also probes up to `MAX_CHECKS_PER_RUN` (40) monitors, and the free

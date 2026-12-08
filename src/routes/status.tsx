@@ -9,11 +9,13 @@ import { DayBars } from "#/components/check-bars.tsx";
 import { statusLabel } from "#/components/monitor-status.tsx";
 import { ResultView } from "#/components/result-view.tsx";
 import { EmptyRow, EmptyRowHint } from "#/components/section.tsx";
-import { STATUS_PAGE_DAYS, type StatusMonitor } from "#/contracts/status.ts";
+import { STATUS_PAGE_DAYS } from "#/contracts/status.ts";
+import type { StatusMonitor } from "#/contracts/status.ts";
 import { formatDateTime, formatPercent } from "#/lib/format.ts";
 import { useRefreshEvery } from "#/lib/refresh.ts";
 import { statusPageAtom } from "#/lib/rpc.ts";
-import { displayStatus, type DisplayStatus } from "#/lib/stats.ts";
+import { displayStatus } from "#/lib/stats.ts";
+import type { DisplayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/status")({

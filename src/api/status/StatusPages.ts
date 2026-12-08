@@ -6,7 +6,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { STATUS_PAGE_DAYS, type StatusPage } from "#/contracts/status.ts";
+import { STATUS_PAGE_DAYS } from "#/contracts/status.ts";
+import type { StatusPage } from "#/contracts/status.ts";
 
 import { Db } from "../persistence/Database.ts";
 import { checks, monitors } from "../persistence/schema.ts";
