@@ -38,8 +38,11 @@ export default defineConfig({
       "unicorn/consistent-function-scoping": "off",
       "react/set-state-in-effect": "off",
       "quality/no-array-filter-map": "off",
-      "no-console": "off",
     },
+    overrides: [
+      // Maintainer scripts report progress on the console.
+      { files: ["scripts/**"], rules: { "no-console": "off" } },
+    ],
     options: { typeAware: true, typeCheck: true },
   },
   test: {
