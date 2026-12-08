@@ -6,9 +6,6 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers, with not
 running. It checks your HTTP endpoints on a schedule, tracks incidents when they go down and
 recover, and publishes a public status page.
 
-> [!WARNING]
-> Uptime Zero is early-stage software. Expect breaking changes while it takes shape.
-
 [Status page demo](https://uptime.gagrstan.xyz/status) · [Self-hosting](docs/self-hosting.md) ·
 [Architecture](docs/architecture.md) · [Issues](https://github.com/anyrange/uptime-zero/issues)
 

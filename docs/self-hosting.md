@@ -10,7 +10,8 @@ You need Node.js 24+, [Vite+](https://viteplus.dev) and a Cloudflare account.
 ```sh
 git clone https://github.com/anyrange/uptime-zero.git && cd uptime-zero
 vp install
-pnpm exec alchemy profile edit --add cloudflare  # sign in to the Cloudflare account to deploy to
+pnpm exec alchemy profile create default
+pnpm exec alchemy profile edit --add Cloudflare  # sign in to the Cloudflare account to deploy to
 cp .env.example .env                      # set ADMIN_PASSWORD, and DOMAIN if you have one
 vp run deploy -- --stage prod
 ```

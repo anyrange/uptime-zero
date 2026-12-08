@@ -11,7 +11,8 @@ Alchemy (Alchemy keeps its state in your account, also during development).
 
 ```sh
 vp install
-pnpm exec alchemy profile edit --add cloudflare  # once, to sign in to Cloudflare
+pnpm exec alchemy profile create default
+pnpm exec alchemy profile edit --add Cloudflare  # once, to sign in to Cloudflare
 cp .env.example .env                      # then set ADMIN_PASSWORD
 vp run dev                                # alchemy dev: local workerd and D1, live reload
 ```
