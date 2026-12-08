@@ -59,7 +59,7 @@ function SetupRoute() {
     },
     // Failures render from `mutation.error` below the fields.
     onSubmit: ({ value }) =>
-      mutation.mutate(value, { onSuccess: () => navigate({ to: "/" }) }),
+      mutation.mutate(value, { onSuccess: () => void navigate({ to: "/" }) }),
   });
 
   return (

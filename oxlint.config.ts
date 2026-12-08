@@ -24,7 +24,6 @@ export default defineConfig({
     "react/incompatible-library": "off",
     "react/purity": "off",
     "react/set-state-in-effect": "off",
-    "typescript/no-misused-promises": "off",
     "typescript/no-unsafe-argument": "off",
     "typescript/no-unsafe-assignment": "off",
     "typescript/no-unsafe-call": "off",
@@ -34,6 +33,16 @@ export default defineConfig({
     "unicorn/prefer-top-level-await": "off",
   },
   overrides: [
+    {
+      // React event handlers may be async; the preset README recommends this.
+      files: ["**/*.tsx"],
+      rules: {
+        "typescript/no-misused-promises": [
+          "error",
+          { checksVoidReturn: { attributes: false } },
+        ],
+      },
+    },
     {
       // Test helpers stay next to the describe blocks that use them.
       files: ["test/**", "e2e/**"],
