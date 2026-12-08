@@ -29,7 +29,6 @@ export default defineConfig({
     "react/purity": "off",
     "react/set-state-in-effect": "off",
     "react/exhaustive-deps": "off",
-    "typescript/no-import-type-side-effects": "off",
     "typescript/no-misused-promises": "off",
     "typescript/no-non-null-assertion": "off",
     "typescript/no-unnecessary-type-assertion": "off",
