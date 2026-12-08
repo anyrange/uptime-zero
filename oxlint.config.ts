@@ -21,7 +21,6 @@ export default defineConfig({
     // Temporarily off while migrating to @cloudflare/oxlint-config.
     "@nkzw/no-instanceof": "off",
     "import/no-namespace": "off",
-    "react/button-has-type": "off",
     "react/display-name": "off",
     "react/incompatible-library": "off",
     "react/no-children-prop": "off",
