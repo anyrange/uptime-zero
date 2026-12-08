@@ -162,8 +162,8 @@ export async function deliverDue() {
   await Promise.all(
     due.map((intent) =>
       // Any failure, including a bug, only reschedules this intent.
-      deliverIntent(intent).catch((cause: unknown) =>
-        retryLater(intent, cause),
+      deliverIntent(intent).catch((error: unknown) =>
+        retryLater(intent, error),
       ),
     ),
   );
