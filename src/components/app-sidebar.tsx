@@ -1,10 +1,9 @@
-// The admin app's navigation: the brand, the main pages, every monitor with its status, and
-// settings. Counts come from the same atoms the pages read, so they stay in step.
+// The admin app's navigation: the brand, the main pages, every monitor with its status, every
+// status page, and settings. Counts come from the same atoms the pages read, so they stay in step.
 import { useAtomValue } from "@effect/atom-react";
 import {
   ArrowSquareOutIcon,
   BellIcon,
-  BrowserIcon,
   GearIcon,
   PlusIcon,
   PulseIcon,
@@ -26,12 +25,14 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "#/components/ui/sidebar.tsx";
-import { incidentsAtom, monitorsAtom } from "#/lib/rpc.ts";
+import { incidentsAtom, monitorsAtom, statusPagesAtom } from "#/lib/rpc.ts";
+import { statusPagePath } from "#/lib/status-pages.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
@@ -39,6 +40,7 @@ export function AppSidebar() {
   const matchRoute = useMatchRoute();
   const monitors = AsyncResult.getOrElse(useAtomValue(monitorsAtom), () => []);
   const incidents = AsyncResult.getOrElse(useAtomValue(incidentsAtom), () => []);
+  const statusPages = AsyncResult.getOrElse(useAtomValue(statusPagesAtom), () => []);
   const open = incidents.filter((incident) => incident.resolvedAt === null).length;
 
   // On phones the sidebar is a sheet over the page: close it once a link has navigated.
@@ -96,14 +98,6 @@ export function AppSidebar() {
                 )}
               </SidebarMenuItem>
               <SidebarMenuItem>
-                {/* The public page opens on its own: it is what visitors see, outside the app. */}
-                <SidebarMenuButton render={<a href="/status" target="_blank" rel="noreferrer" />}>
-                  <BrowserIcon />
-                  <span>{m.nav_status_page()}</span>
-                  <ArrowSquareOutIcon className="ml-auto text-muted-foreground" />
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
                 <SidebarMenuButton
                   isActive={matchRoute({ to: "/notifications" }) !== false}
                   render={<Link to="/notifications" />}
@@ -141,6 +135,49 @@ export function AppSidebar() {
                   <SidebarMenuBadge>
                     <StatusDot status={displayStatus(monitor)} />
                   </SidebarMenuBadge>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel
+            render={<Link to="/status-pages" />}
+            className="hover:text-sidebar-foreground"
+          >
+            {m.nav_status_pages_count({ count: statusPages.length })}
+          </SidebarGroupLabel>
+          <SidebarGroupAction title={m.status_page_new()} render={<Link to="/status-pages/new" />}>
+            <PlusIcon />
+            <span className="sr-only">{m.status_page_new()}</span>
+          </SidebarGroupAction>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {statusPages.map((page) => (
+                <SidebarMenuItem key={page.id}>
+                  <SidebarMenuButton
+                    isActive={
+                      matchRoute({ to: "/status-pages/$id", params: { id: page.id } }) !== false
+                    }
+                    render={<Link to="/status-pages/$id" params={{ id: page.id }} />}
+                  >
+                    <span className={page.enabled ? "truncate" : "truncate text-muted-foreground"}>
+                      {page.name}
+                    </span>
+                  </SidebarMenuButton>
+                  {page.enabled && (
+                    // The public page opens on its own: it is what visitors see, outside the app.
+                    <SidebarMenuAction
+                      showOnHover
+                      title={m.status_page_open()}
+                      render={
+                        <a href={statusPagePath(page.slug)} target="_blank" rel="noreferrer" />
+                      }
+                    >
+                      <ArrowSquareOutIcon />
+                      <span className="sr-only">{m.status_page_open()}</span>
+                    </SidebarMenuAction>
+                  )}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>

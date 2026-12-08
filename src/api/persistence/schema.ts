@@ -23,7 +23,6 @@ export const monitors = sqliteTable(
     method: text({ enum: ["GET", "HEAD"] }).notNull(),
     intervalMinutes: integer().notNull(),
     timeoutMs: integer().notNull(),
-    public: integer({ mode: "boolean" }).notNull(),
     paused: integer({ mode: "boolean" }).notNull().default(false),
     status: text({ enum: ["pending", "up", "down"] })
       .notNull()
@@ -75,6 +74,40 @@ export const incidents = sqliteTable(
       .on(table.monitorId)
       .where(sql`${table.resolvedAt} IS NULL`),
     index("incidents_started_idx").on(table.startedAt),
+  ],
+);
+
+/** Public pages at `/status/<slug>`. */
+export const statusPages = sqliteTable(
+  "status_pages",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    enabled: integer({ mode: "boolean" }).notNull(),
+    /** A data URL (`StatusPageLogo`), or null for the app's own mark. */
+    logo: text(),
+    showPoweredBy: integer({ mode: "boolean" }).notNull(),
+    createdAt: integer().notNull(),
+    updatedAt: integer().notNull(),
+  },
+  (table) => [uniqueIndex("status_pages_slug_idx").on(table.slug)],
+);
+
+/** Which monitors each status page lists. */
+export const statusPageMonitors = sqliteTable(
+  "status_page_monitors",
+  {
+    pageId: text()
+      .notNull()
+      .references(() => statusPages.id, { onDelete: "cascade" }),
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.pageId, table.monitorId] }),
+    index("status_page_monitors_monitor_idx").on(table.monitorId),
   ],
 );
 

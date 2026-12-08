@@ -1,16 +1,26 @@
 import "./styles.css";
 
-import { RegistryProvider } from "@effect/atom-react";
+import { RegistryContext } from "@effect/atom-react";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { PagePending } from "#/components/pending-screen.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
+import { registry } from "#/lib/rpc.ts";
 
 import { routeTree } from "./routeTree.gen.ts";
 
-const router = createRouter({ routeTree, defaultPreload: "intent", scrollRestoration: true });
+const router = createRouter({
+  routeTree,
+  // Hovering a link loads the next screen's data (route loaders `preload` their atoms), and a
+  // loader that ran in the last 30 s is not run again: the atoms refetch on their own pace.
+  defaultPreload: "intent",
+  defaultStaleTime: 30_000,
+  defaultPendingComponent: PagePending,
+  scrollRestoration: true,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -35,12 +45,12 @@ if (root === null) {
 
 createRoot(root).render(
   <StrictMode>
-    {/* One atom registry for the app: every RPC query and mutation resolves against it. */}
-    <RegistryProvider>
+    {/* One atom registry for the app, shared with the route loaders that preload into it. */}
+    <RegistryContext.Provider value={registry}>
       <TooltipProvider>
         <RouterProvider router={router} />
         <Toaster />
       </TooltipProvider>
-    </RegistryProvider>
+    </RegistryContext.Provider>
   </StrictMode>,
 );

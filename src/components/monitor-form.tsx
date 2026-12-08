@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/components/ui/select.tsx";
-import { Switch } from "#/components/ui/switch.tsx";
 import {
   MAX_INTERVAL_MINUTES,
   MAX_TIMEOUT_MS,
@@ -37,7 +36,6 @@ export const newMonitor: MonitorInput = {
   method: "GET",
   intervalMinutes: 5,
   timeoutMs: 10_000,
-  public: false,
 };
 
 const fieldSchema = <K extends keyof MonitorInput>(key: K) =>
@@ -191,19 +189,6 @@ export function MonitorForm(props: {
                   })}
                 </FieldError>
               )}
-            </Field>
-          )}
-        </form.Field>
-
-        <form.Field name="public">
-          {(field) => (
-            <Field orientation="horizontal">
-              <Switch
-                id={field.name}
-                checked={field.state.value}
-                onCheckedChange={(checked) => field.handleChange(checked)}
-              />
-              <FieldLabel htmlFor={field.name}>{m.monitor_public()}</FieldLabel>
             </Field>
           )}
         </form.Field>
