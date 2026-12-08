@@ -23,7 +23,7 @@ export function MonitorLogsTable({
 }) {
   const table = useReactTable({
     // SAFETY: TanStack Table never mutates `data`; its option type just is not readonly.
-    data: pageData.heartbeats as Array<Heartbeat>,
+    data: pageData.heartbeats,
     columns: monitorLogColumns,
     getCoreRowModel: getCoreRowModel(),
   });
