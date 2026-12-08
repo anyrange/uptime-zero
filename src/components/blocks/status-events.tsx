@@ -218,7 +218,7 @@ export function StatusEventTimelineReport({
   renderMessage,
   ...props
 }: React.ComponentProps<"div"> & {
-  updates: StatusReportUpdate[];
+  updates: Array<StatusReportUpdate>;
   withDot?: boolean;
   maxUpdates?: number;
   renderMessage?: (message: string) => React.ReactNode;

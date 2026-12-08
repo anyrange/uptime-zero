@@ -17,7 +17,7 @@ export function MonitorIncidentsTable({
 }) {
   const table = useReactTable({
     // SAFETY: TanStack Table never mutates `data`; its option type just is not readonly.
-    data: incidents as Incident[],
+    data: incidents as Array<Incident>,
     columns: monitorIncidentColumns,
     getCoreRowModel: getCoreRowModel(),
   });
@@ -31,7 +31,7 @@ export function MonitorIncidentsTable({
   );
 }
 
-const monitorIncidentColumns: ColumnDef<Incident>[] = [
+const monitorIncidentColumns: Array<ColumnDef<Incident>> = [
   {
     accessorKey: "title",
     header: () => <span className="pl-5">{m.monitor_incident()}</span>,

@@ -194,7 +194,7 @@ interface LatestCheckRow {
   monitorName: string | undefined;
 }
 
-const latestCheckColumns: ColumnDef<LatestCheckRow>[] = [
+const latestCheckColumns: Array<ColumnDef<LatestCheckRow>> = [
   {
     id: "monitor",
     header: () => <span className="pl-5">{m.incident_monitor()}</span>,
@@ -319,7 +319,7 @@ interface RecentIncidentRow {
   monitorName: string | undefined;
 }
 
-const recentIncidentColumns: ColumnDef<RecentIncidentRow>[] = [
+const recentIncidentColumns: Array<ColumnDef<RecentIncidentRow>> = [
   {
     id: "monitor",
     header: m.incident_monitor(),

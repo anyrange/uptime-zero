@@ -153,7 +153,7 @@ export function notificationSummary(destination: NotificationDestination) {
 }
 
 export function groupHeartbeats(heartbeats: ReadonlyArray<Heartbeat>) {
-  const map = new Map<string, Heartbeat[]>();
+  const map = new Map<string, Array<Heartbeat>>();
 
   for (const heartbeat of heartbeats) {
     const monitorHeartbeats = map.get(heartbeat.monitorId);

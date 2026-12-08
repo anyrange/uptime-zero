@@ -23,7 +23,7 @@ export function MonitorLogsTable({
 }) {
   const table = useReactTable({
     // SAFETY: TanStack Table never mutates `data`; its option type just is not readonly.
-    data: pageData.heartbeats as Heartbeat[],
+    data: pageData.heartbeats as Array<Heartbeat>,
     columns: monitorLogColumns,
     getCoreRowModel: getCoreRowModel(),
   });
@@ -40,7 +40,7 @@ export function MonitorLogsTable({
   );
 }
 
-const monitorLogColumns: ColumnDef<Heartbeat>[] = [
+const monitorLogColumns: Array<ColumnDef<Heartbeat>> = [
   {
     accessorKey: "createdAt",
     header: () => <span className="pl-5">{m.monitor_timestamp()}</span>,

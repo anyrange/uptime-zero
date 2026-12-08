@@ -11,7 +11,7 @@ type IncidentSpan = {
 export function slowestP95ResponseMs(
   durations: ReadonlyArray<{ monitorId: string; durationMs: number | null }>,
 ) {
-  const byMonitor = new Map<string, number[]>();
+  const byMonitor = new Map<string, Array<number>>();
 
   for (const row of durations) {
     if (row.durationMs == null) {
@@ -95,7 +95,7 @@ function latestCheckedAt(heartbeats: ReadonlyArray<Heartbeat>): string | null {
   return heartbeats.length > 0 ? heartbeats[0].createdAt : null;
 }
 
-function percentile(values: number[], ratio: number) {
+function percentile(values: Array<number>, ratio: number) {
   if (values.length === 0) {
     return null;
   }

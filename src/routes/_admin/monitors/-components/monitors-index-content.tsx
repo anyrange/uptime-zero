@@ -141,7 +141,7 @@ function MonitorDataTable({ monitors }: { monitors: ReadonlyArray<Monitor> }) {
 
   const table = useReactTable({
     // SAFETY: TanStack Table never mutates `data`; its option type just is not readonly.
-    data: monitors as Monitor[],
+    data: monitors as Array<Monitor>,
     columns: monitorColumns,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -380,7 +380,7 @@ function MonitorDataTable({ monitors }: { monitors: ReadonlyArray<Monitor> }) {
   );
 }
 
-const monitorColumns: ColumnDef<Monitor>[] = [
+const monitorColumns: Array<ColumnDef<Monitor>> = [
   {
     id: "select",
     size: 44,

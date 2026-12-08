@@ -148,7 +148,7 @@ describe("formatting helpers", () => {
   });
 
   it("groups heartbeat records by monitor id", () => {
-    const heartbeats: Heartbeat[] = [
+    const heartbeats: Array<Heartbeat> = [
       {
         id: "1",
         monitorId: "m1",

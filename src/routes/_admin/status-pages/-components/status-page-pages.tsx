@@ -111,7 +111,7 @@ interface StatusPageTableRow {
   monitorCount: number;
 }
 
-function StatusPagesTable({ pages }: { pages: StatusPageTableRow[] }) {
+function StatusPagesTable({ pages }: { pages: Array<StatusPageTableRow> }) {
   const table = useReactTable({
     data: pages,
     columns: statusPageColumns,
@@ -127,7 +127,7 @@ function StatusPagesTable({ pages }: { pages: StatusPageTableRow[] }) {
   );
 }
 
-const statusPageColumns: ColumnDef<StatusPageTableRow>[] = [
+const statusPageColumns: Array<ColumnDef<StatusPageTableRow>> = [
   {
     id: "page",
     header: () => <span className="pl-5">{m.status_page_page()}</span>,

@@ -151,7 +151,7 @@ export const MonitorExport = z.object({
           notificationDestinationIds: z
             .array(z.string())
             .default([])
-            .transform((): string[] => []),
+            .transform((): Array<string> => []),
         })
         .superRefine(checkMonitorConfigRules),
     )

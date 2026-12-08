@@ -189,7 +189,7 @@ function IncidentsTable({
 }) {
   const table = useReactTable({
     // SAFETY: TanStack Table never mutates `data`; its option type just is not readonly.
-    data: incidents as IncidentSummary[],
+    data: incidents as Array<IncidentSummary>,
     columns: incidentColumns,
     getCoreRowModel: getCoreRowModel(),
   });
@@ -203,7 +203,7 @@ function IncidentsTable({
   );
 }
 
-const incidentColumns: ColumnDef<IncidentSummary>[] = [
+const incidentColumns: Array<ColumnDef<IncidentSummary>> = [
   {
     accessorKey: "status",
     header: m.common_status(),

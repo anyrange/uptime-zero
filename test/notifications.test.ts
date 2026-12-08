@@ -91,7 +91,7 @@ type RecordedRequest = {
 
 /** Records outbound requests and answers each with `status(url)`. */
 const recordRequests = (status: (url: string) => number = () => 200) => {
-  const requests: RecordedRequest[] = [];
+  const requests: Array<RecordedRequest> = [];
 
   const handler: typeof fetch = async (request, init) => {
     const url = String(request);

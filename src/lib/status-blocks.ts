@@ -40,7 +40,7 @@ export function buildStatusBarData(
   heartbeats: ReadonlyArray<Heartbeat>,
   incidents: ReadonlyArray<Incident> = [],
   count = 24,
-): StatusBarData[] {
+): Array<StatusBarData> {
   return heartbeats
     .slice(0, count)
     .reverse()
@@ -88,7 +88,7 @@ export function buildHourlyStatusBarData(
   heartbeats: ReadonlyArray<Heartbeat>,
   incidents: ReadonlyArray<Incident> = [],
   count = 48,
-): StatusBarData[] {
+): Array<StatusBarData> {
   return buildBucketedStatusBarData({
     heartbeats,
     incidents,
@@ -103,7 +103,7 @@ export function buildDailyStatusBarData(
   heartbeats: ReadonlyArray<Heartbeat>,
   incidents: ReadonlyArray<Incident> = [],
   count = 45,
-): StatusBarData[] {
+): Array<StatusBarData> {
   return buildBucketedStatusBarData({
     heartbeats,
     incidents,
@@ -128,7 +128,7 @@ function buildBucketedStatusBarData({
   intervalMs: number;
   startOfBucket: (date: Date) => Date;
   emptyBuckets: boolean;
-}): StatusBarData[] {
+}): Array<StatusBarData> {
   const latestBucketStart = startOfBucket(new Date());
 
   const firstBucketStart = new Date(
@@ -137,7 +137,7 @@ function buildBucketedStatusBarData({
 
   const buckets = Array.from({ length: count }, (_, index) => {
     const start = new Date(firstBucketStart.getTime() + index * intervalMs);
-    const bucketHeartbeats: Heartbeat[] = [];
+    const bucketHeartbeats: Array<Heartbeat> = [];
 
     return {
       start,

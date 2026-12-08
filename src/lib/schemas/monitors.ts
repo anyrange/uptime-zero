@@ -103,6 +103,6 @@ export type MonitorAssertion = z.infer<typeof MonitorAssertion>;
 export type Monitor = Omit<
   typeof schema.monitors.$inferSelect,
   "assertionsJson"
-> & { assertions: MonitorAssertion[] };
+> & { assertions: Array<MonitorAssertion> };
 
 export type Heartbeat = typeof schema.heartbeats.$inferSelect;

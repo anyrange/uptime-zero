@@ -215,7 +215,7 @@ export async function exportConfig() {
 
 /** Imports monitors as new rows with fresh ids and push tokens. */
 export async function importConfig(file: MonitorExport) {
-  const saved: Monitor[] = [];
+  const saved: Array<Monitor> = [];
 
   for (const config of file.monitors) {
     const monitor = await repo.insert(normalizeMonitorConfig(config));

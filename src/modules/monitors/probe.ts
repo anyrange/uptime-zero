@@ -232,7 +232,7 @@ async function readBoundedText(response: Response) {
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  const chunks: string[] = [];
+  const chunks: Array<string> = [];
   let bytesRead = 0;
 
   try {
