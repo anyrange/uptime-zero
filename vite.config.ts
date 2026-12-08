@@ -29,9 +29,12 @@ export default defineConfig({
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
-      // Off while adopting @cloudflare/oxlint-config; each is evaluated in its own commit.
+      // Effect is imported by module namespace (`import * as Effect from "effect/Effect"`).
       "import/no-namespace": "off",
+      // Relative times read the clock while rendering; the pages refetch, and so re-render, every
+      // minute (`useRefreshEvery`).
       "react/purity": "off",
+      // Its fix needs iterator helpers, which the ES2024 lib does not type.
       "quality/no-array-filter-map": "off",
     },
     overrides: [
