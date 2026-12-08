@@ -510,7 +510,8 @@ export async function countHeartbeats(monitorId: string) {
     .where(eq(schema.heartbeatDaily.monitorId, monitorId))
     .get();
 
-  if (rollup?.count != null) {
+  // SQL SUM yields NULL without rows; mapWith(Number) skips NULLs at runtime.
+  if (typeof rollup?.count === "number") {
     return rollup.count;
   }
 
@@ -592,7 +593,8 @@ export async function availabilityCounts(
     )
     .get();
 
-  if (rollup?.requestCount != null) {
+  // SQL SUM yields NULL without rows; mapWith(Number) skips NULLs at runtime.
+  if (typeof rollup?.requestCount === "number") {
     return toAvailabilityCounts(rollup);
   }
 

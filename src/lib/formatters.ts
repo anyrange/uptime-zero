@@ -67,7 +67,9 @@ export function formatRelativeDateTime(
 }
 
 export function formatDurationMs(value: number | null | undefined) {
-  return value == null ? m.common_not_available() : m.common_ms({ value });
+  return value === null || value === undefined
+    ? m.common_not_available()
+    : m.common_ms({ value });
 }
 
 export function formatUptimePercent(value: number) {
@@ -80,7 +82,11 @@ export function formatIncidentDuration(incident: {
   closedAt: string | null;
   durationMs?: number | null;
 }) {
-  if (incident.status === "closed" && incident.durationMs != null) {
+  if (
+    incident.status === "closed" &&
+    incident.durationMs !== null &&
+    incident.durationMs !== undefined
+  ) {
     return formatDurationSpan(incident.durationMs);
   }
 

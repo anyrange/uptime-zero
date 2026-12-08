@@ -56,9 +56,9 @@ export function buildStatusBarData(
           {
             status: monitorStatusToBlockStatus(heartbeat.status),
             value:
-              heartbeat.durationMs != null
+              heartbeat.durationMs !== null
                 ? m.monitor_response_ms({ value: heartbeat.durationMs })
-                : heartbeat.statusCode != null
+                : heartbeat.statusCode !== null
                   ? m.monitor_http_status({ code: heartbeat.statusCode })
                   : heartbeat.error || m.common_no_details(),
           },

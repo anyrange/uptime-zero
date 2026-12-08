@@ -445,7 +445,7 @@ function buildIncidentMarkers(
   const first = latencyPoints[0]?.timestamp;
   const last = latencyPoints.at(-1)?.timestamp;
 
-  if (first == null || last == null) {
+  if (first === undefined || last === undefined) {
     return [];
   }
 
@@ -470,7 +470,7 @@ function buildStatusCodeSummary(heartbeats: ReadonlyArray<Heartbeat>) {
   const grouped = new Map<string, number>();
 
   for (const heartbeat of heartbeats) {
-    if (heartbeat.statusCode == null) {
+    if (heartbeat.statusCode === null) {
       continue;
     }
 

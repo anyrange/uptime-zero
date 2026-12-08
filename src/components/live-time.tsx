@@ -35,7 +35,7 @@ function useNow(intervalMs: number | null) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (intervalMs == null) {
+    if (intervalMs === null) {
       return;
     }
 

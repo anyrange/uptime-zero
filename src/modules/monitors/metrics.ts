@@ -14,7 +14,7 @@ export function slowestP95ResponseMs(
   const byMonitor = new Map<string, Array<number>>();
 
   for (const row of durations) {
-    if (row.durationMs == null) {
+    if (row.durationMs === null) {
       continue;
     }
 
@@ -35,7 +35,7 @@ export function slowestP95ResponseMs(
       0.95,
     );
 
-    if (p95 != null && (slowest == null || p95 > slowest)) {
+    if (p95 !== null && (slowest === null || p95 > slowest)) {
       slowest = p95;
     }
   }
@@ -132,13 +132,13 @@ function computeMttrMinutes(incidents: ReadonlyArray<IncidentSpan>) {
 function hasClosedAt(
   incident: IncidentSpan,
 ): incident is IncidentSpan & { closedAt: string } {
-  return incident.closedAt != null;
+  return incident.closedAt !== null;
 }
 
 function isSuccessfulHeartbeat(
   heartbeat: Heartbeat,
 ): heartbeat is Heartbeat & { durationMs: number } {
-  return heartbeat.status === "up" && heartbeat.durationMs != null;
+  return heartbeat.status === "up" && heartbeat.durationMs !== null;
 }
 
 function roundTo(value: number, digits = 2) {

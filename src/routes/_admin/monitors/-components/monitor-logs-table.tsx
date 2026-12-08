@@ -119,7 +119,7 @@ function MonitorLogsPagination({
   return (
     <div className="flex flex-col gap-3 border-t border-border/70 px-5 py-4 text-sm md:flex-row md:items-center md:justify-between">
       <p className="text-muted-foreground">
-        {range == null
+        {range === null
           ? m.monitor_showing_zero_checks()
           : m.monitor_showing_check_range({
               start: range.start,
