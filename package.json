@@ -11,7 +11,7 @@
     "e2e:ui": "playwright test --ui",
     "e2e:debug": "playwright test --headed --debug",
     "e2e:prepare": "node ./e2e/support/reset-state.mjs",
-    "lint": "pnpm run paraglide:compile && oxlint .",
+    "lint": "pnpm run paraglide:compile && void prepare && oxlint .",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "type-check": "pnpm run paraglide:compile && void prepare && tsc --noEmit",
