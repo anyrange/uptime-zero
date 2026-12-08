@@ -40,7 +40,6 @@ export default defineConfig({
       "react/button-has-type": "off",
       "quality/no-array-filter-map": "off",
       "no-console": "off",
-      eqeqeq: "off",
     },
     options: { typeAware: true, typeCheck: true },
   },
