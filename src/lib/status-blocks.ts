@@ -69,7 +69,7 @@ export function buildStatusBarData(
                 {
                   id:
                     Number.parseInt(
-                      incident.id.replace(/\D/g, "").slice(0, 9),
+                      incident.id.replaceAll(/\D/g, "").slice(0, 9),
                       10,
                     ) || index + 1,
                   name: incident.title,
@@ -315,7 +315,7 @@ function incidentOverlapsWindow(
 function incidentToStatusBarEvent(incident: Incident, index: number) {
   return {
     id:
-      Number.parseInt(incident.id.replace(/\D/g, "").slice(0, 9), 10) ||
+      Number.parseInt(incident.id.replaceAll(/\D/g, "").slice(0, 9), 10) ||
       index + 1,
     name: incident.title,
     type: "incident" as const,

@@ -329,7 +329,7 @@ async function queryDns(
     answer.data
       ? [
           {
-            data: answer.data.trim().replace(/^"|"$/g, ""),
+            data: answer.data.trim().replaceAll(/^"|"$/g, ""),
             type: recordTypeFromCode(answer.type) ?? recordType,
           },
         ]
@@ -454,7 +454,7 @@ export function readJsonPath(input: Json, path: string): Json | undefined {
   }
 
   return path
-    .replace(/\[(\d+)\]/g, ".$1")
+    .replaceAll(/\[(\d+)\]/g, ".$1")
     .split(".")
     .filter(Boolean)
     .reduce<Json | undefined>((current, segment) => {
