@@ -215,7 +215,6 @@ export function ChannelForm(props: {
                         <FieldLegend variant="label">{m.channel_headers()}</FieldLegend>
                         {field.state.value.map((_, index) => (
                           // Headers have no id of their own; their position is their identity.
-                          // oxlint-disable-next-line react/no-array-index-key
                           <div key={index} className="flex items-center gap-2">
                             <form.Field name={`headers[${index}].name`}>
                               {(sub) => (

@@ -2,6 +2,7 @@ import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import viteReact from "@vitejs/plugin-react";
+import cloudflare from "@cloudflare/oxlint-config/vite-plus";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
 // Not app code: generated files, CHANGELOG.md (written by `changeset version`) and installed agent
@@ -22,9 +23,28 @@ const generated = [
 export default defineConfig({
   fmt: { ignorePatterns: generated },
   lint: {
-    ignorePatterns: generated,
+    extends: [cloudflare],
+    env: cloudflare.env,
+    ignorePatterns: [...cloudflare.ignorePatterns, ...generated],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
-    rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+    rules: {
+      "vite-plus/prefer-vite-plus-imports": "error",
+      // Off while adopting @cloudflare/oxlint-config; each is evaluated in its own commit.
+      "import/no-namespace": "off",
+      curly: "off",
+      "import/consistent-type-specifier-style": "off",
+      "typescript/no-misused-promises": "off",
+      "typescript/no-unsafe-type-assertion": "off",
+      "unicorn/numeric-separators-style": "off",
+      "react/purity": "off",
+      "quality/no-known-value-widening": "off",
+      "unicorn/consistent-function-scoping": "off",
+      "react/set-state-in-effect": "off",
+      "react/button-has-type": "off",
+      "quality/no-array-filter-map": "off",
+      "no-console": "off",
+      eqeqeq: "off",
+    },
     options: { typeAware: true, typeCheck: true },
   },
   test: {
