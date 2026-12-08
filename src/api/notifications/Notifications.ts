@@ -62,8 +62,9 @@ const make = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
 
   /**
-   * One POST to the provider. The failure names what went wrong without the request: a Telegram
-   * URL carries the bot token, and the reason reaches logs and the admin's screen.
+   * One JSON POST to the provider. The failure names what went wrong without the request: webhook
+   * URLs (Slack, Teams, Google Chat, Telegram's bot path) and headers carry credentials, and the
+   * reason reaches logs and the admin's screen.
    */
   const send = Effect.fn("Notifications.send")(function* (
     config: ChannelConfig,

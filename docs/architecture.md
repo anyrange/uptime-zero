@@ -51,12 +51,24 @@ timeout.
 
 ## Notifications
 
-A channel is a Discord webhook, a Telegram bot and chat, or a generic webhook with custom
-headers (`src/api/notifications/`), assigned to any number of monitors. After the checks, the
-same cron sends up to 8 due deliveries, oldest first. A sent one is deleted; a failed one is
-retried after 30 seconds, doubling up to an hour, and dropped with a log line after 8 attempts.
-Errors never include the target URL, since a Telegram URL carries the bot token. "Send test"
-calls the same sender directly.
+A channel is one provider's target (`src/api/notifications/`), assigned to any number of
+monitors:
+
+- chat: a Slack incoming webhook, a Microsoft Teams Workflows webhook (an Adaptive Card; the
+  retired Office 365 connectors are not supported), a Google Chat space webhook, a Discord
+  webhook, or a Telegram bot and chat;
+- push: an ntfy topic (ntfy.sh or self-hosted, optional access token), a Pushover app and user,
+  or a Gotify server and app;
+- email through Resend's API;
+- a generic webhook with custom headers.
+
+The channel's settings are one JSON column checked by the `ChannelConfig` union, so a provider
+needs no migration. `buildRequest` (`message.ts`) turns a channel and an alert into one JSON POST,
+with the colour, icon or priority of the status; it is pure and tested per provider. After the
+checks, the same cron sends up to 8 due deliveries, oldest first, one request each. A sent one is
+deleted; a failed one is retried after 30 seconds, doubling up to an hour, and dropped with a log
+line after 8 attempts. Errors never include the target URL or headers, since webhook URLs and
+headers carry credentials. "Send test" calls the same sender directly.
 
 ## Auth
 

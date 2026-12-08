@@ -23,8 +23,9 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
   (`p50`/`p90`/`p95`/`p99`), and recent checks for each monitor.
 - **Public status pages:** publish one or more status pages at `/status/<slug>` with custom titles,
   logos, chosen monitors, and 30-day uptime bars.
-- **Alerts:** notify Discord, Telegram, or any webhook on down and recovery events, queued with the
-  incident change and retried with backoff until delivered.
+- **Alerts:** notify Slack, Microsoft Teams, Google Chat, Discord, Telegram, ntfy, Pushover,
+  Gotify, email (via Resend), or any webhook on down and recovery events, queued with the incident
+  change and retried with backoff until delivered.
 - **Export, import, and retention:** move monitors between installs as JSON, and configure check
   and incident retention in Settings (default 30 days and 1 year).
 - **Keyboard-friendly dashboard:** single-admin sign-in backed by a secret password, dark and light

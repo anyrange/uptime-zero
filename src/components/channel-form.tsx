@@ -26,6 +26,7 @@ import {
 } from "#/components/ui/select.tsx";
 import type { Monitor } from "#/contracts/monitors.ts";
 import {
+  ChannelEmail,
   ChannelInput,
   ChannelProvider,
   ChannelText,
@@ -38,6 +39,20 @@ import { m } from "#/paraglide/messages.js";
 const nameSchema = Schema.toStandardSchemaV1(ChannelInput.fields.name);
 const urlSchema = Schema.toStandardSchemaV1(ChannelUrl);
 const textSchema = Schema.toStandardSchemaV1(ChannelText);
+const emailSchema = Schema.toStandardSchemaV1(ChannelEmail);
+/** Fields that may stay blank. */
+const optionalUrlSchema = Schema.toStandardSchemaV1(Schema.Union([Schema.Literal(""), ChannelUrl]));
+const optionalTextSchema = Schema.toStandardSchemaV1(
+  Schema.Union([Schema.Literal(""), ChannelText]),
+);
+
+/** What each webhook URL looks like, so the admin can tell they copied the right one. */
+const WEBHOOK_PLACEHOLDER = {
+  discord: "https://discord.com/api/webhooks/…",
+  slack: "https://hooks.slack.com/services/…",
+  teams: "https://…/workflows/…",
+  "google-chat": "https://chat.googleapis.com/v1/spaces/…",
+} as const;
 
 export function ChannelForm(props: {
   readonly id: string;
@@ -114,7 +129,10 @@ export function ChannelForm(props: {
         <form.Subscribe selector={(state) => state.values.provider}>
           {(provider) => (
             <>
-              {provider === "discord" && (
+              {(provider === "discord" ||
+                provider === "slack" ||
+                provider === "teams" ||
+                provider === "google-chat") && (
                 <form.Field name="webhookUrl" validators={{ onChange: urlSchema }}>
                   {(field) => (
                     <Field data-invalid={field.state.meta.errors.length > 0}>
@@ -123,7 +141,7 @@ export function ChannelForm(props: {
                         id={field.name}
                         type="url"
                         className="font-mono"
-                        placeholder="https://discord.com/api/webhooks/…"
+                        placeholder={WEBHOOK_PLACEHOLDER[provider]}
                         value={field.state.value}
                         onBlur={field.handleBlur}
                         onChange={(event) => field.handleChange(event.target.value)}
@@ -132,7 +150,15 @@ export function ChannelForm(props: {
                       {field.state.meta.errors.length > 0 ? (
                         <FieldError>{m.channel_url_invalid()}</FieldError>
                       ) : (
-                        <FieldDescription>{m.channel_discord_hint()}</FieldDescription>
+                        <FieldDescription>
+                          {provider === "discord"
+                            ? m.channel_discord_hint()
+                            : provider === "slack"
+                              ? m.channel_slack_hint()
+                              : provider === "teams"
+                                ? m.channel_teams_hint()
+                                : m.channel_google_chat_hint()}
+                        </FieldDescription>
                       )}
                     </Field>
                   )}
@@ -179,6 +205,241 @@ export function ChannelForm(props: {
                           <FieldError>{m.channel_required()}</FieldError>
                         ) : (
                           <FieldDescription>{m.channel_chat_id_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                </>
+              )}
+
+              {provider === "ntfy" && (
+                <>
+                  <form.Field name="serverUrl" validators={{ onChange: optionalUrlSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_server_url()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          type="url"
+                          placeholder="https://ntfy.sh"
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_url_invalid()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_ntfy_server_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="topic" validators={{ onChange: textSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_topic()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          className="w-64 font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_required()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_topic_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="token" validators={{ onChange: optionalTextSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_access_token()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          type="password"
+                          autoComplete="off"
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_required()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_ntfy_token_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                </>
+              )}
+
+              {provider === "pushover" && (
+                <>
+                  <form.Field name="appToken" validators={{ onChange: textSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_app_token()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          type="password"
+                          autoComplete="off"
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_required()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_pushover_app_token_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="userKey" validators={{ onChange: textSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_user_key()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          type="password"
+                          autoComplete="off"
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_required()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_user_key_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                </>
+              )}
+
+              {provider === "gotify" && (
+                <>
+                  <form.Field name="serverUrl" validators={{ onChange: urlSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_server_url()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          type="url"
+                          placeholder="https://"
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_url_invalid()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_gotify_server_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="appToken" validators={{ onChange: textSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_app_token()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          type="password"
+                          autoComplete="off"
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_required()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_gotify_app_token_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                </>
+              )}
+
+              {provider === "resend" && (
+                <>
+                  <form.Field name="apiKey" validators={{ onChange: textSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_api_key()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          type="password"
+                          autoComplete="off"
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_required()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_resend_api_key_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="from" validators={{ onChange: textSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_from()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_required()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_from_hint()}</FieldDescription>
+                        )}
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="to" validators={{ onChange: emailSchema }}>
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor={field.name}>{m.channel_to()}</FieldLabel>
+                        <Input
+                          id={field.name}
+                          type="email"
+                          className="font-mono"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          aria-invalid={field.state.meta.errors.length > 0}
+                        />
+                        {field.state.meta.errors.length > 0 ? (
+                          <FieldError>{m.channel_email_invalid()}</FieldError>
+                        ) : (
+                          <FieldDescription>{m.channel_to_hint()}</FieldDescription>
                         )}
                       </Field>
                     )}

@@ -19,9 +19,32 @@ export interface OutgoingRequest {
   readonly body: unknown;
 }
 
-const RED = 0xef_44_44;
-const GREEN = 0x22_c5_5e;
-const GREY = 0x73_73_73;
+/** Where an alert stands: picks each provider's colour, icon and priority. */
+type Tone = "down" | "up" | "test";
+
+const tone = (event: AlertEvent): Tone => (event.kind === "test" ? "test" : event.status);
+
+/** The status colours of DESIGN.md (red-500, green-500, neutral-500). */
+const COLOR = { down: 0xef_44_44, up: 0x22_c5_5e, test: 0x73_73_73 } as const;
+const ICON = { down: "🔴", up: "✅", test: "🔔" } as const;
+
+const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
+
+const DEFAULT_NTFY_SERVER = "https://ntfy.sh";
+/** ntfy priorities run 1–5; 4 is "high" (a long vibration and a pop-over), 5 is for pagers. */
+const NTFY_PRIORITY = { down: 4, up: 3, test: 3 } as const;
+const NTFY_TAGS = { down: ["rotating_light"], up: ["white_check_mark"], test: ["bell"] } as const;
+/** Pushover priorities run −2–2; 1 bypasses quiet hours. 2 needs acknowledgement, so is not used. */
+const PUSHOVER_PRIORITY = { down: 1, up: 0, test: 0 } as const;
+/** Gotify priorities run 0–10; clients notify with sound from 4 and loudly from 8. */
+const GOTIFY_PRIORITY = { down: 8, up: 5, test: 5 } as const;
+
+/** A server URL with its path kept but without a trailing slash, so a path can be appended. */
+const trimSlash = (url: string) => url.replace(/\/+$/, "");
+
+/** Slack's mrkdwn treats these three as control characters. */
+const slackEscape = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 const title = (event: AlertEvent) => {
   if (event.kind === "test") {
@@ -32,14 +55,16 @@ const title = (event: AlertEvent) => {
     : `${event.monitor.name} is back up`;
 };
 
-const details = (event: AlertEvent) => {
+const detailLines = (event: AlertEvent): ReadonlyArray<string> => {
   if (event.kind === "test") {
-    return "Uptime Zero can reach this channel.";
+    return ["Uptime Zero can reach this channel."];
   }
   return event.status === "down"
-    ? `${event.cause ?? "Check failed"}\n${event.monitor.url}`
-    : event.monitor.url;
+    ? [event.cause ?? "Check failed", event.monitor.url]
+    : [event.monitor.url];
 };
+
+const details = (event: AlertEvent) => detailLines(event).join("\n");
 
 /** The JSON a plain webhook receives: stable field names for whoever parses it. */
 const webhookBody = (event: AlertEvent) =>
@@ -54,9 +79,9 @@ const webhookBody = (event: AlertEvent) =>
       };
 
 export function buildRequest(config: ChannelConfig, event: AlertEvent): OutgoingRequest {
+  const at = new Date(event.at).toISOString();
   switch (config.provider) {
-    case "discord": {
-      const color = event.kind === "test" ? GREY : event.status === "down" ? RED : GREEN;
+    case "discord":
       return {
         url: config.webhookUrl,
         headers: {},
@@ -65,25 +90,145 @@ export function buildRequest(config: ChannelConfig, event: AlertEvent): Outgoing
             {
               title: title(event),
               description: details(event),
-              color,
-              timestamp: new Date(event.at).toISOString(),
+              color: COLOR[tone(event)],
+              timestamp: at,
             },
           ],
         },
       };
-    }
-    case "telegram": {
-      const icon = event.kind === "test" ? "🔔" : event.status === "down" ? "🔴" : "✅";
+    case "slack":
+      // `text` is what the notification shows; the attachment carries the status colour bar.
+      return {
+        url: config.webhookUrl,
+        headers: {},
+        body: {
+          text: slackEscape(`${ICON[tone(event)]} ${title(event)}`),
+          attachments: [
+            {
+              color: hex(COLOR[tone(event)]),
+              blocks: [
+                {
+                  type: "section",
+                  text: { type: "mrkdwn", text: slackEscape(details(event)) },
+                },
+                {
+                  type: "context",
+                  elements: [
+                    {
+                      type: "mrkdwn",
+                      text: `<!date^${Math.floor(event.at / 1000)}^{date_short_pretty} {time}|${at}>`,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      };
+    case "teams":
+      // A Workflows webhook ("Send webhook alerts to a channel") takes a message whose attachment
+      // is an Adaptive Card; it answers 202. No webhook maximum is documented, so stay on 1.4.
+      return {
+        url: config.webhookUrl,
+        headers: {},
+        body: {
+          type: "message",
+          attachments: [
+            {
+              contentType: "application/vnd.microsoft.card.adaptive",
+              contentUrl: null,
+              content: {
+                $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+                type: "AdaptiveCard",
+                version: "1.4",
+                body: [
+                  {
+                    type: "TextBlock",
+                    text: title(event),
+                    weight: "Bolder",
+                    size: "Medium",
+                    color: { down: "Attention", up: "Good", test: "Default" }[tone(event)],
+                    wrap: true,
+                  },
+                  ...detailLines(event).map((line) => ({
+                    type: "TextBlock",
+                    text: line,
+                    isSubtle: true,
+                    spacing: "Small",
+                    wrap: true,
+                  })),
+                ],
+              },
+            },
+          ],
+        },
+      };
+    case "google-chat":
+      return {
+        url: config.webhookUrl,
+        headers: {},
+        body: { text: `${ICON[tone(event)]} *${title(event)}*\n${details(event)}` },
+      };
+    case "telegram":
       return {
         url: `https://api.telegram.org/bot${config.botToken}/sendMessage`,
         headers: {},
         body: {
           chat_id: config.chatId,
-          text: `${icon} ${title(event)}\n${details(event)}`,
+          text: `${ICON[tone(event)]} ${title(event)}\n${details(event)}`,
           link_preview_options: { is_disabled: true },
         },
       };
-    }
+    case "ntfy":
+      // JSON publishing goes to the server root and names the topic in the body.
+      return {
+        url: `${trimSlash(config.serverUrl ?? DEFAULT_NTFY_SERVER)}/`,
+        headers: config.token === undefined ? {} : { authorization: `Bearer ${config.token}` },
+        body: {
+          topic: config.topic,
+          title: title(event),
+          message: details(event),
+          priority: NTFY_PRIORITY[tone(event)],
+          tags: NTFY_TAGS[tone(event)],
+          // Tapping the notification opens the monitored URL; JSON drops it for a test.
+          click: event.kind === "status" ? event.monitor.url : undefined,
+        },
+      };
+    case "pushover":
+      return {
+        url: "https://api.pushover.net/1/messages.json",
+        headers: {},
+        body: {
+          token: config.appToken,
+          user: config.userKey,
+          title: title(event),
+          message: details(event),
+          priority: PUSHOVER_PRIORITY[tone(event)],
+          timestamp: Math.floor(event.at / 1000),
+          url: event.kind === "status" ? event.monitor.url : undefined,
+        },
+      };
+    case "gotify":
+      return {
+        url: `${trimSlash(config.serverUrl)}/message`,
+        headers: { "x-gotify-key": config.appToken },
+        body: {
+          title: title(event),
+          message: details(event),
+          priority: GOTIFY_PRIORITY[tone(event)],
+        },
+      };
+    case "resend":
+      return {
+        url: "https://api.resend.com/emails",
+        headers: { authorization: `Bearer ${config.apiKey}` },
+        body: {
+          from: config.from,
+          to: [config.to],
+          subject: title(event),
+          text: `${details(event)}\n\n${at}`,
+        },
+      };
     case "webhook":
       return {
         url: config.url,
