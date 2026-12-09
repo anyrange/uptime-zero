@@ -19,7 +19,9 @@ vp run deploy --stage prod
 The output prints the site URL. Sign in at `/login` with `ADMIN_PASSWORD`; the public status page
 is at `/status`.
 
-- **`ADMIN_PASSWORD`** is the only sign-in. It is bound to the API worker as a secret.
+- **`ADMIN_PASSWORD`** is the admin's password. It is bound to the API worker as a secret. Once
+  deployed, Settings can also let a Cloudflare Access application sign you in
+  ([architecture](architecture.md#cloudflare-access)); the password keeps working.
 - **`DOMAIN`** (optional) serves the site on your own hostname, such as `status.example.com`. Its
   zone must be in the same Cloudflare account. Without it the site is on `workers.dev`.
 - **`WORKER_NAME`** (optional) names the site's Worker, which sets its `workers.dev` hostname:

@@ -45,8 +45,10 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
 - **Export, import, and retention:** move monitors between installs as JSON, and configure check
   and outage retention in Settings (default 7 days and 1 year); daily uptime totals are kept for
   90 days.
-- **Keyboard-friendly dashboard:** single-admin sign-in backed by a secret password, dark and light
-  themes, and a `⌘K` command menu.
+- **Keyboard-friendly dashboard:** single-admin sign-in backed by a secret password, optionally
+  through Cloudflare Access instead, dark and light themes, and a `⌘K` command menu.
+- **API and MCP:** create read-only API tokens to read status, monitors, outages and incidents
+  from a JSON API, or connect an AI assistant to the built-in MCP endpoint at `/mcp`.
 
 ## Self-hosting
 

@@ -55,6 +55,15 @@ export const channelsAtom = Api.query("listChannels", undefined, {
 });
 export const settingsKeys = ["settings"];
 export const settingsAtom = Api.query("getSettings", undefined, { reactivityKeys: settingsKeys });
+/** Sign-in and API access: the Access application and the API tokens. */
+export const accessKeys = ["access"];
+export const signInOptionsAtom = Api.query("signInOptions", undefined, {
+  reactivityKeys: accessKeys,
+});
+export const cloudflareAccessAtom = Api.query("getCloudflareAccess", undefined, {
+  reactivityKeys: accessKeys,
+});
+export const apiTokensAtom = Api.query("listApiTokens", undefined, { reactivityKeys: accessKeys });
 export const monitorAtom = (id: string) =>
   Api.query("getMonitor", { id }, { reactivityKeys: monitorKeys });
 
