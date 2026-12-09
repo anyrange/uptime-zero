@@ -16,5 +16,8 @@ export const Settings = Schema.Struct({
 });
 export type Settings = typeof Settings.Type;
 
-/** What a fresh installation uses: a month of checks feeds the status page and 30-day uptime. */
-export const DEFAULT_SETTINGS: Settings = { checkRetentionDays: 30, incidentRetentionDays: 365 };
+/**
+ * What a fresh installation uses. Raw checks feed the checks list, latency chart and 24-hour
+ * uptime; longer views read daily totals, kept apart for 90 days, so a week of checks is enough.
+ */
+export const DEFAULT_SETTINGS: Settings = { checkRetentionDays: 7, incidentRetentionDays: 365 };

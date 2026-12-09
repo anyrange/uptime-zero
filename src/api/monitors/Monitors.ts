@@ -16,6 +16,8 @@ import type {
   MonitorSummary,
 } from "#/contracts/monitors.ts";
 
+import { dayOf, uptime } from "../checks/rollup.ts";
+import { Rollups } from "../checks/Rollups.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import { checks, incidents, monitors } from "../persistence/schema.ts";
 
@@ -76,10 +78,11 @@ export class Monitors extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db;
+  const rollups = yield* Rollups;
 
-  /** Share of successful checks per monitor since `since`. */
-  const uptimeSince = Effect.fn("Monitors.uptimeSince")(function* (
-    since: number,
+  /** Share of successful checks per monitor over the last 24 hours, from raw checks. */
+  const lastDayUptime = Effect.fn("Monitors.lastDayUptime")(function* (
+    now: number,
     monitorId?: string,
   ) {
     const rows = yield* db
@@ -91,7 +94,7 @@ const make = Effect.gen(function* () {
       .from(checks)
       .where(
         and(
-          gte(checks.checkedAt, since),
+          gte(checks.checkedAt, now - DAY),
           monitorId === undefined ? undefined : eq(checks.monitorId, monitorId),
         ),
       )
@@ -102,7 +105,7 @@ const make = Effect.gen(function* () {
   const list = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const rows = yield* db.select().from(monitors).orderBy(monitors.name);
-    const uptime = yield* uptimeSince(now - DAY);
+    const lastDay = yield* lastDayUptime(now);
     // The latest checks of every monitor in one query: rank each monitor's checks, keep the top.
     const ranked = db
       .select({
@@ -127,7 +130,7 @@ const make = Effect.gen(function* () {
       .orderBy(ranked.checkedAt);
     return rows.map((row) => ({
       monitor: toMonitor(row),
-      uptime24h: uptime.get(row.id) ?? null,
+      uptime24h: lastDay.get(row.id) ?? null,
       recentChecks: recent.filter((check) => check.monitorId === row.id).map(toCheck),
     }));
   }).pipe(Effect.orDie, Effect.withSpan("Monitors.list"));
@@ -143,11 +146,11 @@ const make = Effect.gen(function* () {
   const get = Effect.fn("Monitors.get")(function* (id: string) {
     const row = yield* find(id);
     const now = yield* Clock.currentTimeMillis;
-    const [day, week, month, recentChecks, recentIncidents] = yield* Effect.all(
+    // 7 and 30 days are UTC calendar days, today included: rolled-up totals plus today's checks.
+    const [day, history, recentChecks, recentIncidents] = yield* Effect.all(
       [
-        uptimeSince(now - DAY, id),
-        uptimeSince(now - 7 * DAY, id),
-        uptimeSince(now - 30 * DAY, id),
+        lastDayUptime(now, id),
+        rollups.days([id], now - 29 * DAY),
         db
           .select()
           .from(checks)
@@ -166,8 +169,8 @@ const make = Effect.gen(function* () {
     return {
       monitor: toMonitor(row),
       uptime24h: day.get(id) ?? null,
-      uptime7d: week.get(id) ?? null,
-      uptime30d: month.get(id) ?? null,
+      uptime7d: uptime(history, dayOf(now) - 6 * DAY),
+      uptime30d: uptime(history),
       checks: recentChecks.map(toCheck),
       incidents: recentIncidents.map((incident) => ({ ...incident, monitorName: row.name })),
     };

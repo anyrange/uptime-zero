@@ -25,12 +25,14 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
 - **Uptime and latency:** inspect 24-hour, 7-day, and 30-day uptime, latency percentiles
   (`p50`/`p90`/`p95`/`p99`), and recent checks for each monitor.
 - **Public status pages:** publish one or more status pages at `/status/<slug>` with custom titles,
-  logos, chosen monitors, and 30-day uptime bars.
+  logos, chosen monitors, and 30-day uptime bars read from daily totals, so a page view stays
+  cheap however often monitors are checked.
 - **Alerts:** notify Slack, Microsoft Teams, Google Chat, Discord, Telegram, ntfy, Pushover,
   Gotify, email (via Resend), or any webhook on down and recovery events, queued with the incident
   change and retried with backoff until delivered.
 - **Export, import, and retention:** move monitors between installs as JSON, and configure check
-  and incident retention in Settings (default 30 days and 1 year).
+  and incident retention in Settings (default 7 days and 1 year); daily uptime totals are kept for
+  90 days.
 - **Keyboard-friendly dashboard:** single-admin sign-in backed by a secret password, dark and light
   themes, and a `⌘K` command menu.
 

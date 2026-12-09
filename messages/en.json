@@ -320,7 +320,7 @@
   "settings_description": "History, data and your session.",
   "settings_retention": "Retention",
   "settings_check_retention": "Checks",
-  "settings_check_retention_description": "Every check result. The status page shows the last 30 days, so keep at least that many.",
+  "settings_check_retention_description": "Every check result, for the checks list and latency chart. Status pages and uptime use daily totals, kept for 90 days either way.",
   "settings_incident_retention": "Resolved incidents",
   "settings_incident_retention_description": "Counted from when an incident resolved. Open incidents are always kept.",
   "settings_days": "days",

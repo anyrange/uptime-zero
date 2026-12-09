@@ -22,6 +22,7 @@ import * as AuthHttp from "./auth/http.ts";
 import * as Session from "./auth/Session.ts";
 import * as Probe from "./checks/Probe.ts";
 import * as Retention from "./checks/Retention.ts";
+import * as Rollups from "./checks/Rollups.ts";
 import * as Scheduler from "./checks/Scheduler.ts";
 import * as Notifications from "./notifications/Notifications.ts";
 import { Database, Db } from "./persistence/Database.ts";
@@ -79,10 +80,19 @@ export default class Api extends Cloudflare.Worker<Api>()(
       ),
     );
 
+    // Roll up the days that ended first: pruning deletes only checks already rolled up.
     yield* Cloudflare.Workers.cron("17 3 * * *", (controller) =>
-      Retention.Retention.pipe(
-        Effect.flatMap((retention) => retention.prune(controller.scheduledTime)),
-        Effect.provide(Retention.layer.pipe(Layer.provide(Settings.layer), Layer.provide(layerDb))),
+      Effect.gen(function* () {
+        const rollups = yield* Rollups.Rollups;
+        const retention = yield* Retention.Retention;
+        const rolledUntil = yield* rollups.rollUp(controller.scheduledTime);
+        yield* retention.prune(controller.scheduledTime, rolledUntil);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(Rollups.layer, Retention.layer.pipe(Layer.provide(Settings.layer))).pipe(
+            Layer.provide(layerDb),
+          ),
+        ),
       ),
     );
 

@@ -66,6 +66,29 @@ export const checks = sqliteTable(
   ],
 );
 
+/**
+ * One row per monitor per UTC day that ended, written by the daily cron (`checks/Rollups.ts`) so
+ * readers spanning days do not count raw checks. Today is always read from `checks`.
+ */
+export const checkDays = sqliteTable(
+  "check_days",
+  {
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    /** UTC midnight of the day. */
+    day: integer().notNull(),
+    total: integer().notNull(),
+    /** Checks that passed, degraded ones included. */
+    up: integer().notNull(),
+    degraded: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.monitorId, table.day] }),
+    index("check_days_day_idx").on(table.day),
+  ],
+);
+
 export const incidents = sqliteTable(
   "incidents",
   {

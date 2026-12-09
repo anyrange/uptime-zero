@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { MonitorStatus, Uptime } from "./monitors.ts";
 
-/** Days of history on a status page. Checks older than the retention setting are gone. */
+/** Days of history on a status page, from daily totals kept for 90 days. */
 export const STATUS_PAGE_DAYS = 30;
 
 /** The largest logo, as a data URL: about 96 KB of image. It travels with every page view. */
