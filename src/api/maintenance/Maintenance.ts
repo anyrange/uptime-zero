@@ -11,6 +11,7 @@ import { MaintenanceNotFound } from "#/contracts/maintenance.ts";
 import type { MaintenanceInput, MaintenanceWindow, Occurrence } from "#/contracts/maintenance.ts";
 
 import { existingMonitorIds } from "../monitors/existing.ts";
+import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { maintenanceMonitors, maintenanceWindows } from "../persistence/schema.ts";
@@ -93,13 +94,10 @@ const make = Effect.gen(function* () {
   /** Replaces a window's monitors in the batch that writes the window. */
   const assign = (windowId: string, monitorIds: ReadonlyArray<string>): Array<BatchQuery> => [
     db.delete(maintenanceMonitors).where(eq(maintenanceMonitors.windowId, windowId)),
-    ...(monitorIds.length === 0
-      ? []
-      : [
-          db
-            .insert(maintenanceMonitors)
-            .values(monitorIds.map((monitorId) => ({ windowId, monitorId }))),
-        ]),
+    // Two parameters a row.
+    ...chunksForQuery(monitorIds, 2).map((chunk) =>
+      db.insert(maintenanceMonitors).values(chunk.map((monitorId) => ({ windowId, monitorId }))),
+    ),
   ];
 
   const create = Effect.fn("Maintenance.create")(function* (input: MaintenanceInput) {
