@@ -1,18 +1,32 @@
 // Daily totals per monitor, so views spanning days read one row per day instead of every check.
-// The daily cron rolls up the days that ended; readers join them with today's raw checks. The
-// rules (which days, which checks) are pure and tested in `rollup.ts`.
+// The daily cron rolls up the days that ended; readers join them with today's counts from the
+// monitor row. The rules (which days, which checks) are pure and tested in `rollup.ts`.
 import { and, gte, inArray, lt, max, min, sql } from "drizzle-orm";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { Db } from "../persistence/Database.ts";
 import { checkDays, checks } from "../persistence/schema.ts";
-import { DAY, dayOf, rawFrom, rollupHorizon, rollupWindow, unrolledFrom } from "./rollup.ts";
-import type { DayTotals } from "./rollup.ts";
+import {
+  countedToday,
+  DAY,
+  dayOf,
+  rawFrom,
+  rollupHorizon,
+  rollupWindow,
+  unrolledFrom,
+} from "./rollup.ts";
+import type { DayCount, DayTotals } from "./rollup.ts";
 
 export interface MonitorDay extends DayTotals {
   readonly monitorId: string;
+}
+
+/** A monitor as `days` needs it: its id and today's counts, from a row the caller read anyway. */
+export interface CountedMonitor extends DayCount {
+  readonly id: string;
 }
 
 export class Rollups extends Context.Service<
@@ -23,9 +37,12 @@ export class Rollups extends Context.Service<
      * drops totals past their keep. Returns the time before which every check is rolled up.
      */
     readonly rollUp: (now: number) => Effect.Effect<number>;
-    /** Each monitor's totals per day from the day of `since`, oldest first; today included. */
+    /**
+     * Each monitor's totals per day from the day of `since`, oldest first; today included. Reads
+     * one row per monitor per rolled-up day, and raw checks only for days a late rollup missed.
+     */
     readonly days: (
-      monitorIds: ReadonlyArray<string>,
+      monitors: ReadonlyArray<CountedMonitor>,
       since: number,
     ) => Effect.Effect<ReadonlyArray<MonitorDay>>;
   }
@@ -44,7 +61,7 @@ const make = Effect.gen(function* () {
     .pipe(Effect.map(([row]) => row?.day ?? null));
 
   /** Raw checks counted per monitor and day: the same totals the rollup stores. */
-  const countChecks = (from: number, to?: number, monitorIds?: ReadonlyArray<string>) =>
+  const countChecks = (from: number, to: number, monitorIds?: ReadonlyArray<string>) =>
     db
       .select({
         monitorId: checks.monitorId,
@@ -57,7 +74,7 @@ const make = Effect.gen(function* () {
       .where(
         and(
           gte(checks.checkedAt, from),
-          to === undefined ? undefined : lt(checks.checkedAt, to),
+          lt(checks.checkedAt, to),
           monitorIds === undefined ? undefined : inArray(checks.monitorId, monitorIds),
         ),
       )
@@ -90,15 +107,18 @@ const make = Effect.gen(function* () {
   }, Effect.orDie);
 
   const days = Effect.fn("Rollups.days")(function* (
-    monitorIds: ReadonlyArray<string>,
+    monitors: ReadonlyArray<CountedMonitor>,
     since: number,
   ) {
-    if (monitorIds.length === 0) {
+    if (monitors.length === 0) {
       return [];
     }
+    const now = yield* Clock.currentTimeMillis;
     const start = dayOf(since);
+    const today = dayOf(now);
     const split = rawFrom(start, yield* rolledThrough);
-    const [rolled, recent] = yield* Effect.all(
+    const monitorIds = monitors.map((monitor) => monitor.id);
+    const [rolled, missed] = yield* Effect.all(
       [
         db
           .select({
@@ -116,12 +136,18 @@ const make = Effect.gen(function* () {
               inArray(checkDays.monitorId, monitorIds),
             ),
           ),
-        countChecks(split, undefined, monitorIds),
+        split < today ? countChecks(split, today, monitorIds) : Effect.succeed([]),
       ],
       { concurrency: "unbounded" },
     );
-    // Rolled-up days all come before `split` and raw ones after it, so they never overlap.
-    return [...rolled, ...recent].sort((a, b) => a.day - b.day);
+    const counted = monitors.flatMap((monitor) => {
+      const totals = countedToday(monitor, now);
+      return totals === undefined || totals.day < start
+        ? []
+        : [{ monitorId: monitor.id, ...totals }];
+    });
+    // Rolled-up days come before `split`, raw ones from it until today, then today's counts.
+    return [...rolled, ...missed, ...counted].sort((a, b) => a.day - b.day);
   }, Effect.orDie);
 
   return Rollups.of({ rollUp, days });

@@ -171,16 +171,17 @@ const make = Effect.gen(function* () {
         name: monitors.name,
         status: monitors.status,
         paused: monitors.paused,
+        countedDay: monitors.countedDay,
+        dayTotal: monitors.dayTotal,
+        dayUp: monitors.dayUp,
+        dayDegraded: monitors.dayDegraded,
       })
       .from(statusPageMonitors)
       .innerJoin(monitors, eq(monitors.id, statusPageMonitors.monitorId))
       .where(eq(statusPageMonitors.pageId, page.id))
       .orderBy(asc(monitors.name))
       .pipe(Effect.orDie);
-    const days = yield* rollups.days(
-      rows.map((row) => row.id),
-      now - (STATUS_PAGE_DAYS - 1) * DAY,
-    );
+    const days = yield* rollups.days(rows, now - (STATUS_PAGE_DAYS - 1) * DAY);
     return {
       name: page.name,
       logo: page.logo,
@@ -190,7 +191,14 @@ const make = Effect.gen(function* () {
         const history = days
           .filter((day) => day.monitorId === row.id)
           .map(({ day, total, up, degraded }) => ({ day, total, up, degraded }));
-        return { ...row, uptime: uptime(history), days: history };
+        return {
+          id: row.id,
+          name: row.name,
+          status: row.status,
+          paused: row.paused,
+          uptime: uptime(history),
+          days: history,
+        };
       }),
     };
   });

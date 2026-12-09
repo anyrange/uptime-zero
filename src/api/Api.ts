@@ -80,8 +80,10 @@ export default class Api extends Cloudflare.Worker<Api>()(
       ),
     );
 
-    // Roll up the days that ended first: pruning deletes only checks already rolled up.
-    yield* Cloudflare.Workers.cron("17 3 * * *", (controller) =>
+    // Just after midnight UTC, so readers count raw checks of the day that ended for minutes, not
+    // hours (`Rollups.days`). Ten minutes leave the last run of the day, retries included, time
+    // to write its checks. Roll up first: pruning deletes only checks already rolled up.
+    yield* Cloudflare.Workers.cron("10 0 * * *", (controller) =>
       Effect.gen(function* () {
         const rollups = yield* Rollups.Rollups;
         const retention = yield* Retention.Retention;

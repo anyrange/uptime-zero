@@ -1,9 +1,10 @@
 // The rules behind daily rollups (`Rollups.ts`): which days the daily cron rolls up, which raw
-// checks it may then delete, and how readers join rolled-up days with the raw checks after them.
+// checks it may then delete, and how readers join rolled-up days, raw checks and today's counts.
 //
 // Days are UTC, as epoch milliseconds of their midnight. The cron rolls up whole days that ended,
 // in one contiguous run from the oldest unrolled check, so the latest rolled-up day ("rolled
-// through") splits history: rollups up to it, raw checks after it.
+// through") splits history: rollups up to it, raw checks after it until today (normally none),
+// and today from the counts each check batch keeps on its monitor's row (`Scheduler.record`).
 
 export const DAY = 86_400_000;
 
@@ -70,3 +71,17 @@ export const uptime = (days: ReadonlyArray<DayTotals>, since = -Infinity) => {
   }
   return total === 0 ? null : up / total;
 };
+
+/** A monitor's checks so far on `countedDay`, stored on its row. */
+export interface DayCount {
+  readonly countedDay: number;
+  readonly dayTotal: number;
+  readonly dayUp: number;
+  readonly dayDegraded: number;
+}
+
+/** Today's totals from a monitor's counts; `undefined` when it has no check today. */
+export const countedToday = (count: DayCount, now: number): DayTotals | undefined =>
+  count.countedDay === dayOf(now) && count.dayTotal > 0
+    ? { day: count.countedDay, total: count.dayTotal, up: count.dayUp, degraded: count.dayDegraded }
+    : undefined;
