@@ -6,6 +6,7 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
 import {
+  bodyFitsMethod,
   Incident,
   Monitor,
   MonitorDetail,
@@ -46,7 +47,7 @@ export class AdminRpcs extends RpcGroup.make(
   Rpc.make("getMonitor", { payload: MonitorRef, success: MonitorDetail, error: MonitorNotFound }),
   Rpc.make("createMonitor", { payload: MonitorInput, success: Monitor }),
   Rpc.make("updateMonitor", {
-    payload: { ...MonitorRef, ...MonitorInput.fields },
+    payload: Schema.Struct({ ...MonitorRef, ...MonitorInput.fields }).check(bodyFitsMethod),
     success: Monitor,
     error: MonitorNotFound,
   }),

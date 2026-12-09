@@ -2,6 +2,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createFileRoute } from "@tanstack/react-router";
 
+import { StatusDot, statusLabel } from "#/components/monitor-status.tsx";
 import { ResultView } from "#/components/result-view.tsx";
 import { EmptyRow, EmptyRowHint } from "#/components/section.tsx";
 import {
@@ -14,6 +15,7 @@ import {
 } from "#/components/ui/table.tsx";
 import { formatDateTime, formatLatency } from "#/lib/format.ts";
 import { monitorAtom } from "#/lib/rpc.ts";
+import { checkStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app/monitors/$id/checks")({
@@ -52,14 +54,8 @@ function MonitorChecks() {
                     </TableCell>
                     <TableCell>
                       <span className="flex items-center gap-2">
-                        <span
-                          className={
-                            check.ok
-                              ? "size-2 rounded-full bg-success"
-                              : "size-2 rounded-full bg-destructive"
-                          }
-                        />
-                        {check.ok ? m.status_up() : m.status_down()}
+                        <StatusDot status={checkStatus(check)} className="size-2" />
+                        {statusLabel(checkStatus(check))}
                       </span>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">

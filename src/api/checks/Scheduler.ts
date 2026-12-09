@@ -1,8 +1,8 @@
 // Runs the checks that are due. A cron fires it once a minute (Api.ts): Cloudflare's free plan
 // gives every invocation 50 subrequests, shared with the alerts sent after the checks
-// (`MAX_DELIVERIES_PER_RUN`), so one run probes at most `MAX_CHECKS_PER_RUN` monitors and leaves
-// the rest for the next minute, oldest due first.
-import { and, asc, eq, isNull, lte } from "drizzle-orm";
+// (`MAX_DELIVERIES_PER_RUN`), so one run sends at most `MAX_PROBES_PER_RUN` probe requests,
+// retries included, and leaves the rest for the next minute, oldest due first.
+import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,9 +11,15 @@ import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { checks, deliveries, incidents, monitorChannels, monitors } from "../persistence/schema.ts";
 import * as Probe from "./Probe.ts";
+import { takeWithinBudget } from "./budget.ts";
 import { transition } from "./transition.ts";
 
-export const MAX_CHECKS_PER_RUN = 40;
+/**
+ * Probe requests per run. A monitor reserves one per attempt it may need (`takeWithinBudget`).
+ * With `MAX_DELIVERIES_PER_RUN` it leaves 10 of the 50 subrequests for redirects: a probe follows
+ * them, and each one is a subrequest of its own.
+ */
+export const MAX_PROBES_PER_RUN = 32;
 const CONCURRENCY = 10;
 
 export class Scheduler extends Context.Service<
@@ -40,9 +46,17 @@ const make = Effect.gen(function* () {
     result: Probe.ProbeResult,
     now: number,
   ) {
-    const next = transition(monitor.status, result.ok);
+    const next = transition(monitor.status, result.outcome);
     const writes: Array<BatchQuery> = [
-      db.insert(checks).values({ monitorId: monitor.id, checkedAt: now, ...result }),
+      db.insert(checks).values({
+        monitorId: monitor.id,
+        checkedAt: now,
+        ok: result.outcome !== "down",
+        degraded: result.outcome === "degraded",
+        statusCode: result.statusCode,
+        latencyMs: result.latencyMs,
+        error: result.error,
+      }),
       db
         .update(monitors)
         .set({
@@ -107,12 +121,33 @@ const make = Effect.gen(function* () {
   });
 
   const runDue = Effect.fn("Scheduler.runDue")(function* (now: number) {
-    const due = yield* db
+    const candidates = yield* db
       .select()
       .from(monitors)
       .where(and(eq(monitors.paused, false), lte(monitors.nextCheckAt, now)))
       .orderBy(asc(monitors.nextCheckAt))
-      .limit(MAX_CHECKS_PER_RUN);
+      .limit(MAX_PROBES_PER_RUN);
+    const picked = takeWithinBudget(candidates, MAX_PROBES_PER_RUN);
+    if (picked.length === 0) {
+      return { checked: 0 };
+    }
+    // Claim them before probing: with retries a run can outlast the minute, and the next run must
+    // not probe them again. Only the rows still due are claimed, so two runs never share one.
+    const claimed = yield* db
+      .update(monitors)
+      .set({ nextCheckAt: sql`${now} + ${monitors.intervalMinutes} * 60000` })
+      .where(
+        and(
+          inArray(
+            monitors.id,
+            picked.map((monitor) => monitor.id),
+          ),
+          lte(monitors.nextCheckAt, now),
+        ),
+      )
+      .returning({ id: monitors.id });
+    const claimedIds = new Set(claimed.map((row) => row.id));
+    const due = picked.filter((monitor) => claimedIds.has(monitor.id));
 
     yield* Effect.forEach(
       due,

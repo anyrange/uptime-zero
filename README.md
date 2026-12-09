@@ -16,9 +16,12 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
 
 - **Runs on Cloudflare's free plan:** deploys to your own account using two Workers, one D1
   database, and two cron triggers, with the UI served as free static assets.
-- **HTTP monitors:** check endpoints with `GET` or `HEAD` every 1 to 1440 minutes, with a
-  configurable timeout.
-- **Automatic incidents:** open an incident on the first failed check and resolve it on recovery.
+- **HTTP monitors:** check endpoints with any common method, custom headers and a request body,
+  every 1 to 1440 minutes, with a configurable timeout.
+- **Assertions:** decide what "up" means with rules on the status code, body keywords, a JSON value
+  and response time; mark slow but passing checks as degraded.
+- **Automatic incidents:** retry a failing check up to 3 times, open an incident when it still
+  fails and resolve it on recovery.
 - **Uptime and latency:** inspect 24-hour, 7-day, and 30-day uptime, latency percentiles
   (`p50`/`p90`/`p95`/`p99`), and recent checks for each monitor.
 - **Public status pages:** publish one or more status pages at `/status/<slug>` with custom titles,
@@ -50,13 +53,13 @@ See [docs/self-hosting.md](docs/self-hosting.md) for custom domains, updates, an
 
 ## Known limitations
 
-| Area           | Limit                                                                                                                            |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Check interval | At most once per minute (1-minute cron trigger)                                                                                  |
-| Throughput     | Up to 40 due monitors + 8 alert deliveries per minute (fits Cloudflare's 50-subrequest free-plan cap; overflow runs next minute) |
-| Probe regions  | Runs from Cloudflare's network rather than user-chosen regions                                                                   |
-| Monitor types  | HTTP (`GET`/`HEAD`) only — no DNS, TCP, or push/heartbeat monitors yet                                                           |
-| Accounts       | Single admin password; no teams                                                                                                  |
+| Area           | Limit                                                                                                                                                 |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Check interval | At most once per minute (1-minute cron trigger)                                                                                                       |
+| Throughput     | Up to 32 probe requests (retries included) + 8 alert deliveries per minute (fits Cloudflare's 50-subrequest free-plan cap; overflow runs next minute) |
+| Probe regions  | Runs from Cloudflare's network rather than user-chosen regions                                                                                        |
+| Monitor types  | HTTP only — no DNS, TCP, or push/heartbeat monitors yet                                                                                               |
+| Accounts       | Single admin password; no teams                                                                                                                       |
 
 ## Contributing
 

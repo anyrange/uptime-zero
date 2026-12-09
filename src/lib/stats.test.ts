@@ -7,6 +7,7 @@ import { latencyPercentile } from "./stats.ts";
 const check = (latencyMs: number | null): Check => ({
   checkedAt: 0,
   ok: latencyMs !== null,
+  degraded: false,
   statusCode: latencyMs === null ? null : 200,
   latencyMs,
   error: latencyMs === null ? "Timed out" : null,

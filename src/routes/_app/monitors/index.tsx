@@ -102,6 +102,13 @@ function MonitorsContent(props: { readonly summaries: ReadonlyArray<MonitorSumma
         </Stat>
         <Stat>
           <StatLabel>
+            <span className="size-2 rounded-full bg-warning" />
+            {m.status_degraded()}
+          </StatLabel>
+          <StatValue>{counts.degraded}</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>
             <span className="size-2 rounded-full bg-destructive" />
             {m.status_down()}
           </StatLabel>

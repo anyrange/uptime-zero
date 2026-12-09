@@ -82,7 +82,14 @@ function Overview({ detail }: { readonly detail: MonitorDetail }) {
       <Section>
         <SectionHeader>
           <SectionTitle>{m.monitor_latency()}</SectionTitle>
-          <SectionHint>{m.monitor_latency_hint({ count: checks.length })}</SectionHint>
+          <SectionHint>
+            {monitor.degradedAboveMs === null
+              ? m.monitor_latency_hint({ count: checks.length })
+              : m.monitor_latency_hint_degraded({
+                  count: checks.length,
+                  latency: formatLatency(monitor.degradedAboveMs),
+                })}
+          </SectionHint>
         </SectionHeader>
         <StatStrip>
           <Stat>
@@ -102,7 +109,13 @@ function Overview({ detail }: { readonly detail: MonitorDetail }) {
             <StatValue>{latency(latencyPercentile(checks, 99))}</StatValue>
           </Stat>
         </StatStrip>
-        {checks.length > 0 && <LatencyChart checks={checks} slots={CHART_CHECKS} />}
+        {checks.length > 0 && (
+          <LatencyChart
+            checks={checks}
+            slots={CHART_CHECKS}
+            degradedAboveMs={monitor.degradedAboveMs}
+          />
+        )}
       </Section>
 
       <Section>
