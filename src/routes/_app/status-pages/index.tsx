@@ -28,7 +28,7 @@ import {
 } from "#/components/ui/table.tsx";
 import type { StatusPage } from "#/contracts/status.ts";
 import { Api, statusPageKeys, statusPagesAtom } from "#/lib/rpc.ts";
-import { statusPagePath } from "#/lib/status-pages.ts";
+import { statusPagePath } from "#/contracts/status.ts";
 import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app/status-pages/")({

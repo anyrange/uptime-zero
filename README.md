@@ -36,6 +36,9 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
 - **Public status pages:** publish one or more status pages at `/status/<slug>` with custom titles,
   logos, chosen monitors, 30-day uptime bars read from daily totals (so a page view stays cheap
   however often monitors are checked), open incidents, upcoming maintenance and past incidents.
+- **Feeds, badges and JSON:** each status page has an RSS feed of incident updates and
+  maintenance, a shields-style SVG status badge (with Markdown and HTML embed snippets), and a
+  public JSON summary, all cached for a minute so bots and feed readers stay cheap.
 - **Alerts:** notify Slack, Microsoft Teams, Google Chat, Discord, Telegram, ntfy, Pushover,
   Gotify, email (via Resend), or any webhook on down and recovery events, queued with the outage
   change and retried with backoff until delivered.

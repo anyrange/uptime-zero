@@ -17,6 +17,7 @@ import {
 } from "#/components/ui/alert-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
+import { copyText } from "#/lib/clipboard.ts";
 import { pingSnippets, pingUrl } from "#/lib/heartbeat.ts";
 import type { SnippetKind } from "#/lib/heartbeat.ts";
 import { Api, monitorKeys } from "#/lib/rpc.ts";
@@ -28,15 +29,6 @@ const snippetLabel = (kind: SnippetKind) =>
     : kind === "curl"
       ? m.heartbeat_snippet_curl()
       : m.heartbeat_snippet_github();
-
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success(m.heartbeat_copied());
-  } catch {
-    toast.error(m.action_failed());
-  }
-}
 
 export function HeartbeatPing(props: {
   readonly monitorId: string;
@@ -52,9 +44,9 @@ export function HeartbeatPing(props: {
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <code className="min-w-0 flex-1 font-mono text-sm break-all">{url}</code>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => void copy(url)}>
+          <Button variant="outline" size="sm" onClick={() => void copyText(url)}>
             <CopyIcon />
-            {m.heartbeat_copy()}
+            {m.copy()}
           </Button>
           <AlertDialog>
             <AlertDialogTrigger render={<Button variant="outline" size="sm" />}>
@@ -102,8 +94,8 @@ export function HeartbeatPing(props: {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={m.heartbeat_copy()}
-              onClick={() => void copy(code)}
+              aria-label={m.copy()}
+              onClick={() => void copyText(code)}
             >
               <CopyIcon />
             </Button>

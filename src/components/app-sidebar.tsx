@@ -34,7 +34,7 @@ import {
   useSidebar,
 } from "#/components/ui/sidebar.tsx";
 import { incidentsAtom, monitorsAtom, outagesAtom, statusPagesAtom } from "#/lib/rpc.ts";
-import { statusPagePath } from "#/lib/status-pages.ts";
+import { statusPagePath } from "#/contracts/status.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 

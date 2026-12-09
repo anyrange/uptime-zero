@@ -21,8 +21,8 @@ import { Input } from "#/components/ui/input.tsx";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import type { Monitor } from "#/contracts/monitors.ts";
-import { StatusPageInput } from "#/contracts/status.ts";
-import { readLogo, slugFromName, statusPagePath } from "#/lib/status-pages.ts";
+import { StatusPageInput, statusPagePath } from "#/contracts/status.ts";
+import { readLogo, slugFromName } from "#/lib/status-pages.ts";
 import type { StatusPageSaveResult } from "#/lib/status-pages.ts";
 import { m } from "#/paraglide/messages.js";
 

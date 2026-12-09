@@ -1,5 +1,6 @@
-// The Api Worker: the RPC server, sign-in, heartbeat pings, and the crons that probe monitors,
-// mark late heartbeats, send alerts and prune history.
+// The Api Worker: the RPC server, sign-in, heartbeat pings, status pages' public files (feed, badge
+// and summary), and the crons that probe monitors, mark late heartbeats, send alerts and prune
+// history.
 // It has no public URL; the Web worker reaches it over a service binding (alchemy.run.ts).
 //
 // What runs once, at Construction (deploy and Worker start), is the outer generator: it declares
@@ -33,6 +34,9 @@ import { Database, Db } from "./persistence/Database.ts";
 import { relations } from "./persistence/schema.ts";
 import { layerHandlers } from "./rpc.ts";
 import * as Settings from "./settings/Settings.ts";
+import * as StatusHttp from "./status/http.ts";
+import * as StatusPages from "./status/StatusPages.ts";
+import * as Incidents from "./incidents/Incidents.ts";
 
 /** Signs session cookies. Minted once per stage and kept in Alchemy's state. */
 const SessionSecret = Alchemy.makeRandom("SessionSecret", { bytes: 32 });
@@ -156,6 +160,10 @@ export default class Api extends Cloudflare.Worker<Api>()(
       PingHttp.layerRoutes(allowPing).pipe(
         Layer.provide(Heartbeats.layer),
         Layer.provide(Layer.mergeAll(Recorder.layer, Maintenance.layer)),
+      ),
+      StatusHttp.layerRoutes.pipe(
+        Layer.provide(StatusPages.layer),
+        Layer.provide(Layer.mergeAll(Rollups.layer, Incidents.layer, Maintenance.layer)),
       ),
     ).pipe(Layer.provide(layerSession), Layer.provide(layerDb), HttpRouter.toHttpEffect);
 

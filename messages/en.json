@@ -222,8 +222,8 @@
     }
   ],
   "monitor_never_checked_description": "The first check runs within a minute.",
-  "heartbeat_copy": "Copy",
-  "heartbeat_copied": "Copied",
+  "copy": "Copy",
+  "copied": "Copied",
   "heartbeat_rotate": "Rotate",
   "heartbeat_rotate_title": "Rotate the ping URL?",
   "heartbeat_rotate_description": "The current URL stops working at once. Update every job that calls it.",
@@ -534,5 +534,15 @@
   ],
   "status_page_past_incidents": "Past incidents",
   "status_page_no_past_incidents": "No incidents in this time.",
-  "status_page_resolved_after": "Resolved after {duration}"
+  "status_page_resolved_after": "Resolved after {duration}",
+  "status_page_named": "{name} status",
+  "status_page_share": "Share",
+  "status_page_share_hint": "Anyone can read these while the page is live",
+  "status_page_share_feed": "RSS feed",
+  "status_page_share_badge": "Badge",
+  "status_page_share_embed": "Embed",
+  "status_page_share_json": "JSON",
+  "status_page_get_updates": "Get updates",
+  "status_page_feed_open": "Open RSS feed",
+  "status_page_feed_copy": "Copy feed URL"
 }

@@ -1,8 +1,68 @@
-// Status pages: public pages at `/status/<slug>`, each listing the monitors the admin picked.
+// Status pages: public pages at `/status/<slug>`, each listing the monitors the admin picked, and
+// their public feed, badge and JSON summary under `/api/status/<slug>/`.
 import * as Schema from "effect/Schema";
 
 import { IncidentImpact, IncidentState, IncidentUpdateInput } from "./incidents.ts";
 import { MonitorStatus, Uptime } from "./monitors.ts";
+
+/** Where a page answers, relative to the site. */
+export const statusPagePath = (slug: string) => `/status/${slug}`;
+
+/**
+ * A page's public files, read by feed readers, READMEs and other sites rather than the app. The
+ * Web worker forwards `/api/status/*` to the Api worker and caches the answers (src/proxy.ts).
+ */
+export const STATUS_PAGE_FILES = {
+  feed: "feed.xml",
+  badge: "badge.svg",
+  summary: "summary.json",
+} as const;
+export type StatusPageFile = keyof typeof STATUS_PAGE_FILES;
+
+export const statusPageFilePath = (slug: string, file: StatusPageFile) =>
+  `/api/status/${slug}/${STATUS_PAGE_FILES[file]}`;
+
+/**
+ * How a page's services are doing overall, from its listed monitors: the worst state among the
+ * unpaused ones. An outage is major when every unpaused monitor is down. `none` when the page lists
+ * no monitors.
+ */
+export type PageStatus =
+  | "none"
+  | "up"
+  | "degraded"
+  | "partial_outage"
+  | "major_outage"
+  | "maintenance";
+
+/** The page's status, and how many monitors are in that state (0 for `up` and `none`). */
+export interface PageState {
+  readonly status: PageStatus;
+  readonly affected: number;
+}
+
+export function pageStatus(
+  monitors: ReadonlyArray<{ readonly status: MonitorStatus; readonly paused: boolean }>,
+): PageState {
+  if (monitors.length === 0) {
+    return { status: "none", affected: 0 };
+  }
+  const live = monitors.filter((monitor) => !monitor.paused);
+  const count = (status: MonitorStatus) =>
+    live.filter((monitor) => monitor.status === status).length;
+  const down = count("down");
+  if (down > 0) {
+    return { status: down === live.length ? "major_outage" : "partial_outage", affected: down };
+  }
+  const degraded = count("degraded");
+  if (degraded > 0) {
+    return { status: "degraded", affected: degraded };
+  }
+  const maintenance = count("maintenance");
+  return maintenance > 0
+    ? { status: "maintenance", affected: maintenance }
+    : { status: "up", affected: 0 };
+}
 
 /** Days of history on a status page, from daily totals kept for 90 days. */
 export const STATUS_PAGE_DAYS = 30;
