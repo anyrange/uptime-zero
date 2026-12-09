@@ -1,7 +1,7 @@
 // Notification channels and the alerts they send. A status change queues one delivery per
 // channel in the same batch as the change (Recorder.ts), as does an expiry alert (Expiry.ts); `deliverDue` sends them after the checks
 // in the same cron run, and a failed send is retried with backoff.
-import { asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -31,6 +31,11 @@ export const MAX_DELIVERIES_PER_RUN = 8;
 /** After this many failed sends the alert is dropped: by then it is hours old. */
 const MAX_ATTEMPTS = 8;
 const SEND_TIMEOUT_MS = 10_000;
+/**
+ * How long a run holds the alerts it claimed. Well past `SEND_TIMEOUT_MS`, so the claim outlives
+ * the send; an alert whose run died is sent again once it lapses.
+ */
+const CLAIM_MS = 120_000;
 const HOUR = 3_600_000;
 
 /** 30 s after the first failure, doubling, at most an hour. */
@@ -217,9 +222,30 @@ const make = Effect.gen(function* () {
       .where(lte(deliveries.nextAttemptAt, now))
       .orderBy(asc(deliveries.nextAttemptAt))
       .limit(MAX_DELIVERIES_PER_RUN);
+    if (due.length === 0) {
+      return { sent: 0 };
+    }
+    // Claim them before sending: a run with retried probes can outlast the minute, and the next
+    // run must not send them again. Only the rows still due are claimed, so two runs never share
+    // one. The claim counts from the clock, not `now`, since this run may start minutes late.
+    const claimedUntil = (yield* Clock.currentTimeMillis) + CLAIM_MS;
+    const claimed = yield* db
+      .update(deliveries)
+      .set({ nextAttemptAt: claimedUntil })
+      .where(
+        and(
+          inArray(
+            deliveries.id,
+            due.map(({ delivery }) => delivery.id),
+          ),
+          lte(deliveries.nextAttemptAt, now),
+        ),
+      )
+      .returning({ id: deliveries.id });
+    const claimedIds = new Set(claimed.map((row) => row.id));
 
     const outcomes = yield* Effect.forEach(
-      due,
+      due.filter(({ delivery }) => claimedIds.has(delivery.id)),
       ({ delivery, config, monitor }) => {
         const done = db.delete(deliveries).where(eq(deliveries.id, delivery.id));
         const event = alertEvent(delivery, monitor);
@@ -253,7 +279,8 @@ const make = Effect.gen(function* () {
               Effect.as(false),
             );
           }),
-          // A database failure for one alert must not stop the others; it is retried next run.
+          // A database failure for one alert must not stop the others; it is sent again once
+          // its claim lapses.
           Effect.catchCause((cause) =>
             Effect.logError("Failed to deliver an alert", {
               deliveryId: delivery.id,

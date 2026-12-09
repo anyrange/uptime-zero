@@ -287,8 +287,9 @@ monitors:
 The channel's settings are one JSON column checked by the `ChannelConfig` union, so a provider
 needs no migration. `buildRequest` (`message.ts`) turns a channel and an alert (down, up, expiring, or a
 test) into one JSON POST, with the colour, icon or priority of the status; it is pure and tested per provider. After the
-checks, the same cron sends up to 8 due deliveries, oldest first, one request each. A sent one is
-deleted; a failed one is retried after 30 seconds, doubling up to an hour, and dropped with a log
+checks, the same cron sends up to 8 due deliveries, oldest first, one request each. It claims them
+first, moving their `nextAttemptAt` two minutes ahead with a guarded update as the scheduler claims
+monitors, so an overlapping run cannot send one twice. A sent one is deleted; a failed one is retried after 30 seconds, doubling up to an hour, and dropped with a log
 line after 8 attempts. Errors never include the target URL or headers, since webhook URLs and
 headers carry credentials. "Send test" calls the same sender directly.
 
