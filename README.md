@@ -77,7 +77,7 @@ See [docs/self-hosting.md](docs/self-hosting.md) for custom domains, updates, an
 | Area           | Limit                                                                                                                                                 |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Check interval | At most once per minute (1-minute cron trigger)                                                                                                       |
-| Throughput     | Up to 40 probe requests (retries included) + 8 alert deliveries per minute (fits Cloudflare's 50-subrequest free-plan cap; overflow runs next minute) |
+| Throughput     | Up to 32 probe requests (retries included) + 8 alert deliveries per minute (fits Cloudflare's 50-subrequest free-plan cap; overflow runs next minute) |
 | Probe regions  | Runs from Cloudflare's network rather than user-chosen regions                                                                                        |
 | Monitor types  | HTTP, TCP and heartbeat — no DNS monitors yet; TCP cannot reach port 25 or, usually, hosts proxied by Cloudflare                                      |
 | Expiry         | Up to 30 domains and certificates read a day; certificates need TLS 1.2 and a host not proxied by Cloudflare; some TLDs (.io, .de…) publish no RDAP   |
