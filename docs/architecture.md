@@ -91,9 +91,10 @@ downloaded. Scanning and parsing the body is the costly part of a check under th
 of CPU per invocation, so body rules on large responses are the first thing to trim if runs hit the
 limit. The timeout covers the body read too.
 
-Request headers may hold credentials. They are stored on the monitor, sent with the request and
-nowhere else: failure reasons come from the rules or from the transport's message (method and URL),
-and Effect's client tracing records no header values. The monitor export includes them.
+Request headers, and a URL's query, may hold credentials. They are stored on the monitor, sent
+with the request and nowhere else: failure reasons come from the rules or name the kind of failure
+("Could not connect to the server"), never the URL, since the read-only API returns them, and
+Effect's client tracing records no header values. The monitor export includes them.
 
 A passing check slower than the monitor's "degraded above" threshold is **degraded**. Degraded
 counts as up: it is part of uptime, opens no outage and sends no alert, and a degraded check
