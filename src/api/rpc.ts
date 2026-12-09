@@ -1,10 +1,12 @@
-// Each procedure calls one service method; the rules live in the services.
+// Each procedure calls one service method; the rules live in the services. Cloudflare Access and
+// API tokens are provided by the composition root (Api.ts), which the sign-in routes share.
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { Rpcs } from "#/contracts/rpc.ts";
 
+import { CloudflareAccess } from "./auth/CloudflareAccess.ts";
 import * as Rollups from "./checks/Rollups.ts";
 import * as Incidents from "./incidents/Incidents.ts";
 import * as Maintenance from "./maintenance/Maintenance.ts";
@@ -12,6 +14,7 @@ import * as Monitors from "./monitors/Monitors.ts";
 import * as Notifications from "./notifications/Notifications.ts";
 import * as Settings from "./settings/Settings.ts";
 import * as StatusPages from "./status/StatusPages.ts";
+import { ApiTokens } from "./tokens/ApiTokens.ts";
 
 export const layerHandlers = Rpcs.toLayer(
   Effect.gen(function* () {
@@ -21,8 +24,12 @@ export const layerHandlers = Rpcs.toLayer(
     const settings = yield* Settings.Settings;
     const incidents = yield* Incidents.Incidents;
     const maintenance = yield* Maintenance.Maintenance;
+    const access = yield* CloudflareAccess;
+    const tokens = yield* ApiTokens;
     return Rpcs.of({
       getStatusPage: ({ slug }) => statusPages.view(slug),
+      signInOptions: () =>
+        access.get.pipe(Effect.map((settings) => ({ cloudflareAccess: settings !== null }))),
       session: () => Effect.void,
       listMonitors: () => monitors.list,
       getMonitor: ({ id }) => monitors.get(id),
@@ -54,6 +61,11 @@ export const layerHandlers = Rpcs.toLayer(
       deleteMaintenance: ({ id }) => maintenance.remove(id),
       getSettings: () => settings.get,
       updateSettings: (value) => settings.update(value),
+      getCloudflareAccess: () => access.get,
+      setCloudflareAccess: ({ access: value }) => access.set(value),
+      listApiTokens: () => tokens.list,
+      createApiToken: ({ name }) => tokens.create(name),
+      revokeApiToken: ({ id }) => tokens.revoke(id),
     });
   }),
 ).pipe(

@@ -1,4 +1,5 @@
-// Installation settings: how long history is kept, moving monitors in and out, and the session.
+// Installation settings: how long history is kept, moving monitors in and out, sign-in (the
+// password, Cloudflare Access and the session), and API tokens for tools and MCP clients.
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import { DownloadSimpleIcon, SignOutIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
@@ -9,9 +10,21 @@ import * as Schema from "effect/Schema";
 import { useRef } from "react";
 import { toast } from "sonner";
 
+import { ApiEndpoints } from "#/components/api-endpoints.tsx";
+import { ApiTokenList, CreateApiToken } from "#/components/api-tokens.tsx";
+import { CloudflareAccessForm } from "#/components/cloudflare-access-form.tsx";
 import { Page, PageDescription, PageHeader, PageHeading, PageTitle } from "#/components/page.tsx";
 import { ResultView } from "#/components/result-view.tsx";
-import { Section, SectionHeader, SectionTitle } from "#/components/section.tsx";
+import { Section, SectionHeader, SectionHint, SectionTitle } from "#/components/section.tsx";
+import {
+  SettingsPanel,
+  SettingsPanelFooter,
+  SettingsRow,
+  SettingsRowControl,
+  SettingsRowDescription,
+  SettingsRowText,
+  SettingsRowTitle,
+} from "#/components/settings-panel.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Field, FieldError, FieldLabel } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -23,6 +36,8 @@ import {
 import { downloadMonitorExport, readMonitorExport, toMonitorExport } from "#/lib/monitor-export.ts";
 import {
   Api,
+  apiTokensAtom,
+  cloudflareAccessAtom,
   monitorKeys,
   monitorsAtom,
   preload,
@@ -36,7 +51,8 @@ import { m } from "#/paraglide/messages.js";
 export const Route = createFileRoute("/_app/settings")({
   head: () => ({ meta: [{ title: m.nav_settings() }] }),
   staticData: { crumb: () => m.nav_settings() },
-  loader: () => preload(settingsAtom),
+  loader: () =>
+    Promise.all([preload(settingsAtom), preload(cloudflareAccessAtom), preload(apiTokensAtom)]),
   component: Settings,
 });
 
@@ -52,29 +68,9 @@ function Settings() {
       </PageHeader>
       <ResultView result={result}>{(settings) => <Retention initial={settings} />}</ResultView>
       <Data />
-      <Account />
+      <SignIn />
+      <ApiAccess />
     </Page>
-  );
-}
-
-/** A settings panel: bordered rows, each a label and description beside its control. */
-function Panel(props: { readonly children: React.ReactNode }) {
-  return <div className="divide-y overflow-hidden rounded-lg border">{props.children}</div>;
-}
-
-function Row(props: {
-  readonly title: string;
-  readonly description: string;
-  readonly children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-col gap-1">
-        <h3 className="text-sm font-medium">{props.title}</h3>
-        <p className="max-w-md text-sm text-muted-foreground">{props.description}</p>
-      </div>
-      <div className="shrink-0">{props.children}</div>
-    </div>
   );
 }
 
@@ -139,20 +135,26 @@ function Retention(props: { readonly initial: SettingsValue }) {
           void form.handleSubmit();
         }}
       >
-        <Panel>
-          <Row
-            title={m.settings_check_retention()}
-            description={m.settings_check_retention_description()}
-          >
-            {days("checkRetentionDays")}
-          </Row>
-          <Row
-            title={m.settings_outage_retention()}
-            description={m.settings_outage_retention_description()}
-          >
-            {days("outageRetentionDays")}
-          </Row>
-          <div className="flex justify-end bg-card px-4 py-3">
+        <SettingsPanel>
+          <SettingsRow>
+            <SettingsRowText>
+              <SettingsRowTitle>{m.settings_check_retention()}</SettingsRowTitle>
+              <SettingsRowDescription>
+                {m.settings_check_retention_description()}
+              </SettingsRowDescription>
+            </SettingsRowText>
+            <SettingsRowControl>{days("checkRetentionDays")}</SettingsRowControl>
+          </SettingsRow>
+          <SettingsRow>
+            <SettingsRowText>
+              <SettingsRowTitle>{m.settings_outage_retention()}</SettingsRowTitle>
+              <SettingsRowDescription>
+                {m.settings_outage_retention_description()}
+              </SettingsRowDescription>
+            </SettingsRowText>
+            <SettingsRowControl>{days("outageRetentionDays")}</SettingsRowControl>
+          </SettingsRow>
+          <SettingsPanelFooter>
             <form.Subscribe
               selector={(state) => [state.canSubmit, state.isSubmitting, state.isDirty] as const}
             >
@@ -162,8 +164,8 @@ function Retention(props: { readonly initial: SettingsValue }) {
                 </Button>
               )}
             </form.Subscribe>
-          </div>
-        </Panel>
+          </SettingsPanelFooter>
+        </SettingsPanel>
       </form>
     </Section>
   );
@@ -179,88 +181,135 @@ function Data() {
       <SectionHeader>
         <SectionTitle>{m.settings_data()}</SectionTitle>
       </SectionHeader>
-      <Panel>
-        <Row
-          title={m.settings_export()}
-          description={m.settings_export_description({ count: monitors.length })}
-        >
-          <Button
-            variant="outline"
-            disabled={monitors.length === 0}
-            onClick={() =>
-              downloadMonitorExport(
-                toMonitorExport(monitors.map((summary) => summary.monitor)),
-                new Date(),
-              )
-            }
-          >
-            <DownloadSimpleIcon />
-            {m.settings_export_action()}
-          </Button>
-        </Row>
-        <Row title={m.settings_import()} description={m.settings_import_description()}>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden
-            onChange={async (event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file === undefined) {
-                return;
+      <SettingsPanel>
+        <SettingsRow>
+          <SettingsRowText>
+            <SettingsRowTitle>{m.settings_export()}</SettingsRowTitle>
+            <SettingsRowDescription>
+              {m.settings_export_description({ count: monitors.length })}
+            </SettingsRowDescription>
+          </SettingsRowText>
+          <SettingsRowControl>
+            <Button
+              variant="outline"
+              disabled={monitors.length === 0}
+              onClick={() =>
+                downloadMonitorExport(
+                  toMonitorExport(monitors.map((summary) => summary.monitor)),
+                  new Date(),
+                )
               }
-              const parsed = await readMonitorExport(file);
-              if (parsed === undefined) {
-                toast.error(m.settings_import_invalid());
-                return;
-              }
-              const exit = await importMonitors({ payload: parsed, reactivityKeys: monitorKeys });
-              if (Exit.isFailure(exit)) {
-                toast.error(m.action_failed());
-                return;
-              }
-              toast.success(m.settings_imported({ count: exit.value }));
-            }}
-          />
-          <Button variant="outline" onClick={() => fileInput.current?.click()}>
-            <UploadSimpleIcon />
-            {m.settings_import_action()}
-          </Button>
-        </Row>
-      </Panel>
+            >
+              <DownloadSimpleIcon />
+              {m.settings_export_action()}
+            </Button>
+          </SettingsRowControl>
+        </SettingsRow>
+        <SettingsRow>
+          <SettingsRowText>
+            <SettingsRowTitle>{m.settings_import()}</SettingsRowTitle>
+            <SettingsRowDescription>{m.settings_import_description()}</SettingsRowDescription>
+          </SettingsRowText>
+          <SettingsRowControl>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden
+              onChange={async (event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file === undefined) {
+                  return;
+                }
+                const parsed = await readMonitorExport(file);
+                if (parsed === undefined) {
+                  toast.error(m.settings_import_invalid());
+                  return;
+                }
+                const exit = await importMonitors({ payload: parsed, reactivityKeys: monitorKeys });
+                if (Exit.isFailure(exit)) {
+                  toast.error(m.action_failed());
+                  return;
+                }
+                toast.success(m.settings_imported({ count: exit.value }));
+              }}
+            />
+            <Button variant="outline" onClick={() => fileInput.current?.click()}>
+              <UploadSimpleIcon />
+              {m.settings_import_action()}
+            </Button>
+          </SettingsRowControl>
+        </SettingsRow>
+      </SettingsPanel>
     </Section>
   );
 }
 
-function Account() {
+function SignIn() {
   const navigate = useNavigate();
   const refreshSession = useAtomRefresh(sessionAtom);
+  const access = useAtomValue(cloudflareAccessAtom);
   return (
     <Section>
       <SectionHeader>
-        <SectionTitle>{m.settings_account()}</SectionTitle>
+        <SectionTitle>{m.settings_sign_in()}</SectionTitle>
       </SectionHeader>
-      <Panel>
-        <Row title={m.settings_password()} description={m.settings_password_description()}>
-          <code className="rounded-md bg-muted px-2 py-1 font-mono text-xs">ADMIN_PASSWORD</code>
-        </Row>
-        <Row title={m.sign_out()} description={m.settings_sign_out_description()}>
-          <Button
-            variant="outline"
-            onClick={async () => {
-              await signOut();
-              refreshSession();
-              await navigate({ to: "/login" });
-            }}
-          >
-            <SignOutIcon />
-            {m.sign_out()}
-          </Button>
-        </Row>
-      </Panel>
+      <SettingsPanel>
+        <SettingsRow>
+          <SettingsRowText>
+            <SettingsRowTitle>{m.settings_password()}</SettingsRowTitle>
+            <SettingsRowDescription>{m.settings_password_description()}</SettingsRowDescription>
+          </SettingsRowText>
+          <SettingsRowControl>
+            <code className="rounded-md bg-muted px-2 py-1 font-mono text-xs">ADMIN_PASSWORD</code>
+          </SettingsRowControl>
+        </SettingsRow>
+        <SettingsRow>
+          <SettingsRowText>
+            <SettingsRowTitle>{m.sign_out()}</SettingsRowTitle>
+            <SettingsRowDescription>{m.settings_sign_out_description()}</SettingsRowDescription>
+          </SettingsRowText>
+          <SettingsRowControl>
+            <Button
+              variant="outline"
+              onClick={async () => {
+                await signOut();
+                refreshSession();
+                await navigate({ to: "/login" });
+              }}
+            >
+              <SignOutIcon />
+              {m.sign_out()}
+            </Button>
+          </SettingsRowControl>
+        </SettingsRow>
+      </SettingsPanel>
+      <ResultView result={access}>{(value) => <CloudflareAccessForm initial={value} />}</ResultView>
     </Section>
+  );
+}
+
+function ApiAccess() {
+  const tokens = useAtomValue(apiTokensAtom);
+  return (
+    <>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>{m.api_tokens()}</SectionTitle>
+          <SectionHint>{m.api_tokens_hint()}</SectionHint>
+          <CreateApiToken />
+        </SectionHeader>
+        <ResultView result={tokens}>{(list) => <ApiTokenList tokens={list} />}</ResultView>
+      </Section>
+      <Section>
+        <SectionHeader>
+          <SectionTitle>{m.api_endpoints()}</SectionTitle>
+        </SectionHeader>
+        <ApiEndpoints />
+      </Section>
+    </>
   );
 }

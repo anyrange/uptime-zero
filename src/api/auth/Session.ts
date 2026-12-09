@@ -6,6 +6,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
 
+import { fromBase64Url, toBase64Url } from "./base64url.ts";
+
 export const COOKIE = "uz_session";
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const VERSION = "v1";
@@ -26,21 +28,6 @@ export class Session extends Context.Service<
 >()("uptime-zero/auth/Session") {}
 
 const encoder = new TextEncoder();
-
-const toBase64Url = (bytes: ArrayBuffer) =>
-  btoa(String.fromCharCode(...new Uint8Array(bytes)))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-
-const fromBase64Url = (text: string): Uint8Array<ArrayBuffer> | undefined => {
-  try {
-    const binary = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  } catch {
-    return undefined;
-  }
-};
 
 export const make = (secrets: SessionSecrets) =>
   Effect.gen(function* () {

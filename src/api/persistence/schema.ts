@@ -286,6 +286,33 @@ export const settings = sqliteTable("settings", {
   updatedAt: integer().notNull(),
 });
 
+/**
+ * The Cloudflare Access application that may sign the admin in (`auth/CloudflareAccess.ts`). One
+ * row, `id` 1, written from the settings page; no row means Access sign-in is off.
+ */
+export const cloudflareAccess = sqliteTable("cloudflare_access", {
+  id: integer().primaryKey(),
+  teamDomain: text().notNull(),
+  aud: text().notNull(),
+  updatedAt: integer().notNull(),
+});
+
+/** Read-only API tokens (`tokens/ApiTokens.ts`). The token itself is never stored, only its hash. */
+export const apiTokens = sqliteTable(
+  "api_tokens",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    prefix: text().notNull(),
+    /** SHA-256 of the whole token, hex. */
+    hash: text().notNull(),
+    createdAt: integer().notNull(),
+    /** Updated at most every few minutes, so a busy token does not write on every request. */
+    lastUsedAt: integer(),
+  },
+  (table) => [uniqueIndex("api_tokens_hash_idx").on(table.hash)],
+);
+
 export const channels = sqliteTable("channels", {
   id: text().primaryKey(),
   name: text().notNull(),
