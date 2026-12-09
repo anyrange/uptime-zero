@@ -1,14 +1,14 @@
-// Runs the HTTP checks that are due; heartbeats send no request (`heartbeats/Heartbeats.ts`). A
+// Runs the HTTP and TCP checks that are due; heartbeats send no request (`heartbeats/Heartbeats.ts`). A
 // cron fires it once a minute (Api.ts): Cloudflare's free plan gives every invocation 50
 // subrequests, shared with the alerts sent after the checks (`MAX_DELIVERIES_PER_RUN`), so one run
-// sends at most `MAX_PROBES_PER_RUN` probe requests, retries included, and leaves the rest for the
+// sends at most `MAX_PROBES_PER_RUN` probe requests (a TCP connection is one), retries included, and leaves the rest for the
 // next minute, oldest due first.
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { httpConfig } from "../monitors/rows.ts";
+import { probeConfig } from "../monitors/rows.ts";
 import { Db } from "../persistence/Database.ts";
 import { monitors } from "../persistence/schema.ts";
 import * as Probe from "./Probe.ts";
@@ -23,7 +23,7 @@ export class Scheduler extends Context.Service<
   Scheduler,
   {
     /**
-     * Probes every HTTP monitor due at `now` (the cron's scheduled time) and records the results;
+     * Probes every HTTP and TCP monitor due at `now` (the cron's scheduled time) and records the results;
      * those in `inMaintenance` as made during maintenance.
      */
     readonly runDue: (
@@ -46,7 +46,11 @@ const make = Effect.gen(function* () {
       .select()
       .from(monitors)
       .where(
-        and(eq(monitors.type, "http"), eq(monitors.paused, false), lte(monitors.nextCheckAt, now)),
+        and(
+          inArray(monitors.type, ["http", "tcp"]),
+          eq(monitors.paused, false),
+          lte(monitors.nextCheckAt, now),
+        ),
       )
       .orderBy(asc(monitors.nextCheckAt))
       .limit(MAX_PROBES_PER_RUN);
@@ -75,7 +79,7 @@ const make = Effect.gen(function* () {
     yield* Effect.forEach(
       due,
       (monitor) =>
-        probe.run(httpConfig(monitor)).pipe(
+        probe.run(probeConfig(monitor)).pipe(
           Effect.flatMap((result) =>
             recorder.record(
               monitor,

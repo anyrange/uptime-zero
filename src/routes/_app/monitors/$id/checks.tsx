@@ -40,12 +40,14 @@ function MonitorChecks() {
   return (
     <ResultView result={result}>
       {({ monitor, checks }) => {
+        // HTTP and TCP checks have a latency; only HTTP ones a status code.
+        const probed = monitor.config.type !== "heartbeat";
         const http = monitor.config.type === "http";
         return checks.length === 0 ? (
           <EmptyRow>
-            {http ? m.monitor_never_checked() : m.heartbeat_never_pinged()}
+            {probed ? m.monitor_never_checked() : m.heartbeat_never_pinged()}
             <EmptyRowHint>
-              {http ? m.monitor_never_checked_description() : m.heartbeat_no_pings_description()}
+              {probed ? m.monitor_never_checked_description() : m.heartbeat_no_pings_description()}
             </EmptyRowHint>
           </EmptyRow>
         ) : (
@@ -55,12 +57,8 @@ function MonitorChecks() {
                 <TableRow>
                   <TableHead className="pl-4">{m.check_time()}</TableHead>
                   <TableHead>{m.check_result()}</TableHead>
-                  {http && (
-                    <>
-                      <TableHead className="text-right">{m.check_status_code()}</TableHead>
-                      <TableHead className="text-right">{m.monitors_latency()}</TableHead>
-                    </>
-                  )}
+                  {http && <TableHead className="text-right">{m.check_status_code()}</TableHead>}
+                  {probed && <TableHead className="text-right">{m.monitors_latency()}</TableHead>}
                   <TableHead className="hidden pr-4 md:table-cell">{m.check_error()}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -77,14 +75,14 @@ function MonitorChecks() {
                       </span>
                     </TableCell>
                     {http && (
-                      <>
-                        <TableCell className="text-right tabular-nums">
-                          {check.statusCode ?? "–"}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {check.latencyMs === null ? "–" : formatLatency(check.latencyMs)}
-                        </TableCell>
-                      </>
+                      <TableCell className="text-right tabular-nums">
+                        {check.statusCode ?? "–"}
+                      </TableCell>
+                    )}
+                    {probed && (
+                      <TableCell className="text-right tabular-nums">
+                        {check.latencyMs === null ? "–" : formatLatency(check.latencyMs)}
+                      </TableCell>
                     )}
                     <TableCell className="hidden max-w-80 truncate pr-4 text-muted-foreground md:table-cell">
                       {check.error ?? ""}

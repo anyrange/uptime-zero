@@ -1,20 +1,35 @@
 // What each provider receives for an alert: pure, so the payloads are tested without the network.
 // The words are English: they leave the app for chat tools that have no locale to match.
+import type { ExpiryKind } from "#/contracts/monitors.ts";
 import type { ChannelConfig } from "#/contracts/notifications.ts";
+
+/** `url` is what an HTTP monitor requests; other types have none. */
+interface AlertMonitor {
+  readonly id: string;
+  readonly name: string;
+  readonly url: string | null;
+}
 
 export type AlertEvent =
   | {
       readonly kind: "status";
-      /** `url` is what an HTTP monitor requests; a heartbeat has none. */
-      readonly monitor: {
-        readonly id: string;
-        readonly name: string;
-        readonly url: string | null;
-      };
+      readonly monitor: AlertMonitor;
       readonly status: "up" | "down";
       readonly at: number;
       /** Why the monitor went down; null for a recovery. */
       readonly cause: string | null;
+    }
+  | {
+      /** A domain or certificate the monitor watches nears its expiry date, or has passed it. */
+      readonly kind: "expiring";
+      readonly monitor: AlertMonitor;
+      readonly expiry: {
+        readonly kind: ExpiryKind;
+        /** The registered domain, or the certificate's `host:port`. */
+        readonly target: string;
+        readonly expiresAt: number;
+      };
+      readonly at: number;
     }
   | { readonly kind: "test"; readonly channelName: string; readonly at: number };
 
@@ -25,24 +40,52 @@ export interface OutgoingRequest {
 }
 
 /** Where an alert stands: picks each provider's colour, icon and priority. */
-type Tone = "down" | "up" | "test";
+type Tone = "down" | "up" | "expiring" | "test";
 
-const tone = (event: AlertEvent): Tone => (event.kind === "test" ? "test" : event.status);
+const tone = (event: AlertEvent): Tone => (event.kind === "status" ? event.status : event.kind);
 
-/** The status colours of DESIGN.md (red-500, green-500, neutral-500). */
-const COLOR = { down: 0xef_44_44, up: 0x22_c5_5e, test: 0x73_73_73 } as const;
-const ICON = { down: "🔴", up: "✅", test: "🔔" } as const;
+/** The status colours of DESIGN.md (red-500, green-500, amber-500, neutral-500). */
+const COLOR = { down: 0xef_44_44, up: 0x22_c5_5e, expiring: 0xf5_9e_0b, test: 0x73_73_73 } as const;
+const ICON = { down: "🔴", up: "✅", expiring: "⚠️", test: "🔔" } as const;
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
 
 const DEFAULT_NTFY_SERVER = "https://ntfy.sh";
 /** ntfy priorities run 1–5; 4 is "high" (a long vibration and a pop-over), 5 is for pagers. */
-const NTFY_PRIORITY = { down: 4, up: 3, test: 3 } as const;
-const NTFY_TAGS = { down: ["rotating_light"], up: ["white_check_mark"], test: ["bell"] } as const;
+const NTFY_PRIORITY = { down: 4, up: 3, expiring: 3, test: 3 } as const;
+const NTFY_TAGS = {
+  down: ["rotating_light"],
+  up: ["white_check_mark"],
+  expiring: ["warning"],
+  test: ["bell"],
+} as const;
 /** Pushover priorities run −2–2; 1 bypasses quiet hours. 2 needs acknowledgement, so is not used. */
-const PUSHOVER_PRIORITY = { down: 1, up: 0, test: 0 } as const;
+const PUSHOVER_PRIORITY = { down: 1, up: 0, expiring: 0, test: 0 } as const;
 /** Gotify priorities run 0–10; clients notify with sound from 4 and loudly from 8. */
-const GOTIFY_PRIORITY = { down: 8, up: 5, test: 5 } as const;
+const GOTIFY_PRIORITY = { down: 8, up: 5, expiring: 5, test: 5 } as const;
+/** Teams' Adaptive Card text colours. */
+const TEAMS_COLOR = {
+  down: "Attention",
+  up: "Good",
+  expiring: "Warning",
+  test: "Default",
+} as const;
+
+const DAY = 86_400_000;
+const EXPIRY_NOUN = { domain: "Domain", certificate: "Certificate for" } as const;
+
+/** "expires in 13 days", from when the alert was raised. */
+const expiresIn = (expiresAt: number, at: number) => {
+  const days = Math.floor((expiresAt - at) / DAY);
+  if (days < 0) {
+    return "has expired";
+  }
+  return days === 0 ? "expires today" : `expires in ${days} day${days === 1 ? "" : "s"}`;
+};
+
+/** The monitor's link: an HTTP monitor's URL, opened from push notifications. */
+const monitorUrl = (event: AlertEvent) =>
+  event.kind === "test" ? undefined : (event.monitor.url ?? undefined);
 
 /** A server URL with its path kept but without a trailing slash, so a path can be appended. */
 const trimSlash = (url: string) => url.replace(/\/+$/, "");
@@ -55,6 +98,10 @@ const title = (event: AlertEvent) => {
   if (event.kind === "test") {
     return `Test alert for ${event.channelName}`;
   }
+  if (event.kind === "expiring") {
+    const { kind, target, expiresAt } = event.expiry;
+    return `${EXPIRY_NOUN[kind]} ${target} ${expiresIn(expiresAt, event.at)}`;
+  }
   return event.status === "down"
     ? `${event.monitor.name} is down`
     : `${event.monitor.name} is back up`;
@@ -64,6 +111,10 @@ const detailLines = (event: AlertEvent): ReadonlyArray<string> => {
   if (event.kind === "test") {
     return ["Uptime Zero can reach this channel."];
   }
+  if (event.kind === "expiring") {
+    const date = new Date(event.expiry.expiresAt).toISOString().slice(0, 10);
+    return [`Expiry date: ${date}`, `Watched by ${event.monitor.name}`];
+  }
   const url = event.monitor.url === null ? [] : [event.monitor.url];
   return event.status === "down" ? [event.cause ?? "Check failed", ...url] : url;
 };
@@ -71,16 +122,32 @@ const detailLines = (event: AlertEvent): ReadonlyArray<string> => {
 const details = (event: AlertEvent) => detailLines(event).join("\n");
 
 /** The JSON a plain webhook receives: stable field names for whoever parses it. */
-const webhookBody = (event: AlertEvent) =>
-  event.kind === "test"
-    ? { event: "test", channel: event.channelName, at: new Date(event.at).toISOString() }
-    : {
+const webhookBody = (event: AlertEvent) => {
+  const at = new Date(event.at).toISOString();
+  switch (event.kind) {
+    case "test":
+      return { event: "test", channel: event.channelName, at };
+    case "expiring":
+      return {
+        event: "monitor.expiring",
+        monitor: event.monitor,
+        expiry: {
+          kind: event.expiry.kind,
+          target: event.expiry.target,
+          expiresAt: new Date(event.expiry.expiresAt).toISOString(),
+        },
+        at,
+      };
+    case "status":
+      return {
         event: event.status === "down" ? "monitor.down" : "monitor.up",
         monitor: event.monitor,
         status: event.status,
         cause: event.cause,
-        at: new Date(event.at).toISOString(),
+        at,
       };
+  }
+};
 
 export function buildRequest(config: ChannelConfig, event: AlertEvent): OutgoingRequest {
   const at = new Date(event.at).toISOString();
@@ -151,7 +218,7 @@ export function buildRequest(config: ChannelConfig, event: AlertEvent): Outgoing
                     text: title(event),
                     weight: "Bolder",
                     size: "Medium",
-                    color: { down: "Attention", up: "Good", test: "Default" }[tone(event)],
+                    color: TEAMS_COLOR[tone(event)],
                     wrap: true,
                   },
                   ...detailLines(event).map((line) => ({
@@ -194,8 +261,8 @@ export function buildRequest(config: ChannelConfig, event: AlertEvent): Outgoing
           message: details(event),
           priority: NTFY_PRIORITY[tone(event)],
           tags: NTFY_TAGS[tone(event)],
-          // Tapping the notification opens the monitored URL; JSON drops it for a test.
-          click: event.kind === "status" ? (event.monitor.url ?? undefined) : undefined,
+          // Tapping the notification opens the monitored URL; JSON drops it when there is none.
+          click: monitorUrl(event),
         },
       };
     case "pushover":
@@ -209,7 +276,7 @@ export function buildRequest(config: ChannelConfig, event: AlertEvent): Outgoing
           message: details(event),
           priority: PUSHOVER_PRIORITY[tone(event)],
           timestamp: Math.floor(event.at / 1000),
-          url: event.kind === "status" ? (event.monitor.url ?? undefined) : undefined,
+          url: monitorUrl(event),
         },
       };
     case "gotify":

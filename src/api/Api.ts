@@ -1,7 +1,7 @@
 // The Api Worker: the RPC server, sign-in (password or Cloudflare Access), heartbeat pings, status
 // pages' public files (feed, badge and summary), the token-authenticated read-only API and MCP
-// endpoint, and the crons that probe monitors, mark late heartbeats, send alerts and prune
-// history.
+// endpoint, and the crons that probe monitors, mark late heartbeats, send alerts, prune history
+// and check domain and certificate expiry.
 // It has no public URL; the Web worker reaches it over a service binding (alchemy.run.ts).
 //
 // What runs once, at Construction (deploy and Worker start), is the outer generator: it declares
@@ -28,6 +28,7 @@ import * as Recorder from "./checks/Recorder.ts";
 import * as Retention from "./checks/Retention.ts";
 import * as Rollups from "./checks/Rollups.ts";
 import * as Scheduler from "./checks/Scheduler.ts";
+import * as Expiry from "./expiry/Expiry.ts";
 import * as Heartbeats from "./heartbeats/Heartbeats.ts";
 import * as Maintenance from "./maintenance/Maintenance.ts";
 import * as Monitors from "./monitors/Monitors.ts";
@@ -37,6 +38,7 @@ import { Database, Db } from "./persistence/Database.ts";
 import { relations } from "./persistence/schema.ts";
 import { layerHandlers } from "./rpc.ts";
 import * as Settings from "./settings/Settings.ts";
+import * as Sockets from "./sockets/Sockets.ts";
 import * as StatusHttp from "./status/http.ts";
 import * as StatusPages from "./status/StatusPages.ts";
 import * as Incidents from "./incidents/Incidents.ts";
@@ -105,7 +107,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
-            Scheduler.layer.pipe(Layer.provide(Probe.layer)),
+            Scheduler.layer.pipe(Layer.provide(Probe.layer.pipe(Layer.provide(Sockets.layer)))),
             Heartbeats.layer,
             Maintenance.layer,
             Notifications.layer,
@@ -121,18 +123,23 @@ export default class Api extends Cloudflare.Worker<Api>()(
 
     // Just after midnight UTC, so readers count raw checks of the day that ended for minutes, not
     // hours (`Rollups.days`). Ten minutes leave the last run of the day, retries included, time
-    // to write its checks. Roll up first: pruning deletes only checks already rolled up.
+    // to write its checks. Roll up first: pruning deletes only checks already rolled up. Then the
+    // expiry check, the run's only subrequests; its alerts go out with the next minute's run.
     yield* Cloudflare.Workers.cron("10 0 * * *", (controller) =>
       Effect.gen(function* () {
         const rollups = yield* Rollups.Rollups;
         const retention = yield* Retention.Retention;
+        const expiry = yield* Expiry.Expiry;
         const rolledUntil = yield* rollups.rollUp(controller.scheduledTime);
         yield* retention.prune(controller.scheduledTime, rolledUntil);
+        yield* expiry.checkDue(controller.scheduledTime);
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(Rollups.layer, Retention.layer.pipe(Layer.provide(Settings.layer))).pipe(
-            Layer.provide(layerDb),
-          ),
+          Layer.mergeAll(
+            Rollups.layer,
+            Retention.layer.pipe(Layer.provide(Settings.layer)),
+            Expiry.layer.pipe(Layer.provide(Layer.mergeAll(FetchHttpClient.layer, Sockets.layer))),
+          ).pipe(Layer.provide(layerDb)),
         ),
       ),
     );

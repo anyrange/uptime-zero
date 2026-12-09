@@ -3,7 +3,13 @@
 // stale settings of a type it no longer has.
 import type { SQL } from "drizzle-orm";
 
-import type { HttpConfig, Monitor, MonitorConfig } from "#/contracts/monitors.ts";
+import type {
+  HttpConfig,
+  Monitor,
+  MonitorConfig,
+  ProbeConfig,
+  TcpConfig,
+} from "#/contracts/monitors.ts";
 
 import type { monitors } from "../persistence/schema.ts";
 
@@ -18,7 +24,10 @@ const NO_HTTP = {
   assertions: [],
   retries: 0,
   degradedAboveMs: null,
+  checkExpiry: false,
 } as const;
+
+const NO_TCP = { host: "", port: 0 } as const;
 
 const NO_HEARTBEAT = { pingToken: null, graceMinutes: 0, lastPingAt: null } as const;
 
@@ -26,10 +35,22 @@ const NO_HEARTBEAT = { pingToken: null, graceMinutes: 0, lastPingAt: null } as c
  * The columns `config` sets. `pingToken` is a heartbeat's token: a new one on insert, and on update
  * an expression that keeps the one it has, so editing a heartbeat does not change its URL.
  */
-export const configColumns = (config: MonitorConfig, pingToken: string | SQL) =>
-  config.type === "http"
-    ? { ...config, ...NO_HEARTBEAT }
-    : { ...NO_HTTP, type: config.type, graceMinutes: config.graceMinutes, pingToken };
+export const configColumns = (config: MonitorConfig, pingToken: string | SQL) => {
+  switch (config.type) {
+    case "http":
+      return { ...config, ...NO_TCP, ...NO_HEARTBEAT };
+    case "tcp":
+      return { ...NO_HTTP, ...config, ...NO_HEARTBEAT };
+    case "heartbeat":
+      return {
+        ...NO_HTTP,
+        ...NO_TCP,
+        type: config.type,
+        graceMinutes: config.graceMinutes,
+        pingToken,
+      };
+  }
+};
 
 export const httpConfig = (row: MonitorRow): HttpConfig => ({
   type: "http",
@@ -41,7 +62,22 @@ export const httpConfig = (row: MonitorRow): HttpConfig => ({
   assertions: row.assertions,
   retries: row.retries,
   degradedAboveMs: row.degradedAboveMs,
+  checkExpiry: row.checkExpiry,
 });
+
+export const tcpConfig = (row: MonitorRow): TcpConfig => ({
+  type: "tcp",
+  host: row.host,
+  port: row.port,
+  timeoutMs: row.timeoutMs,
+  retries: row.retries,
+  degradedAboveMs: row.degradedAboveMs,
+  checkExpiry: row.checkExpiry,
+});
+
+/** What the scheduler probes for an HTTP or TCP monitor's row. */
+export const probeConfig = (row: MonitorRow): ProbeConfig =>
+  row.type === "tcp" ? tcpConfig(row) : httpConfig(row);
 
 export const toMonitor = (row: MonitorRow): Monitor => ({
   id: row.id,
@@ -50,14 +86,16 @@ export const toMonitor = (row: MonitorRow): Monitor => ({
   config:
     row.type === "http"
       ? httpConfig(row)
-      : {
-          type: row.type,
-          graceMinutes: row.graceMinutes,
-          // Every heartbeat is written with a token (`configColumns`).
-          pingToken: row.pingToken ?? "",
-          lastPingAt: row.lastPingAt,
-          dueAt: row.nextCheckAt,
-        },
+      : row.type === "tcp"
+        ? tcpConfig(row)
+        : {
+            type: row.type,
+            graceMinutes: row.graceMinutes,
+            // Every heartbeat is written with a token (`configColumns`).
+            pingToken: row.pingToken ?? "",
+            lastPingAt: row.lastPingAt,
+            dueAt: row.nextCheckAt,
+          },
   paused: row.paused,
   status: row.status,
   lastCheckedAt: row.lastCheckedAt,

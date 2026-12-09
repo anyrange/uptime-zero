@@ -1,8 +1,10 @@
-// A monitor's overview tab: uptime over three windows and the latest checks; for an HTTP monitor
-// latency percentiles and response times, for a heartbeat its ping URL and when pings are due.
+// A monitor's overview tab: uptime over three windows and the latest checks; for an HTTP or TCP
+// monitor latency percentiles and response times, and when it watches expiry its domain's and
+// certificate's; for a heartbeat its ping URL and when pings are due.
 import { useAtomValue } from "@effect/atom-react";
 import { WarningIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
 
 import { CheckBars } from "#/components/check-bars.tsx";
 import { HeartbeatPing } from "#/components/heartbeat-ping.tsx";
@@ -17,14 +19,24 @@ import {
   SectionTitle,
 } from "#/components/section.tsx";
 import { Stat, StatLabel, StatStrip, StatValue } from "#/components/stat-strip.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
 import type {
   Check,
+  ExpiryCheck,
   HeartbeatState,
-  HttpConfig,
   Monitor,
   MonitorDetail,
+  ProbeConfig,
 } from "#/contracts/monitors.ts";
-import { formatDuration, formatLatency, formatPercent, formatRelative } from "#/lib/format.ts";
+import { expiryStanding } from "#/lib/expiry.ts";
+import type { ExpiryStanding } from "#/lib/expiry.ts";
+import {
+  formatDate,
+  formatDuration,
+  formatLatency,
+  formatPercent,
+  formatRelative,
+} from "#/lib/format.ts";
 import { monitorAtom } from "#/lib/rpc.ts";
 import { latencyPercentile } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
@@ -96,9 +108,21 @@ function Overview({ detail }: { readonly detail: MonitorDetail }) {
             </StatValue>
           </Stat>
         )}
+        {detail.expiry.map((check) => (
+          <Stat key={check.kind}>
+            <StatLabel>
+              {check.kind === "certificate" ? m.expiry_stat_certificate() : m.expiry_stat_domain()}
+            </StatLabel>
+            <StatValue>{daysLabel(expiryStanding(check, now))}</StatValue>
+          </Stat>
+        ))}
       </StatStrip>
 
-      {monitor.config.type === "http" && <Latency config={monitor.config} checks={checks} />}
+      {monitor.config.type !== "heartbeat" && <Latency config={monitor.config} checks={checks} />}
+
+      {monitor.config.type !== "heartbeat" && monitor.config.checkExpiry && (
+        <Expiry checks={detail.expiry} now={now} />
+      )}
 
       <Section>
         <SectionHeader>
@@ -149,7 +173,7 @@ function PingTimes(props: {
   );
 }
 
-function Latency(props: { readonly config: HttpConfig; readonly checks: ReadonlyArray<Check> }) {
+function Latency(props: { readonly config: ProbeConfig; readonly checks: ReadonlyArray<Check> }) {
   return (
     <Section>
       <SectionHeader>
@@ -189,6 +213,79 @@ function Latency(props: { readonly config: HttpConfig; readonly checks: Readonly
         />
       )}
     </Section>
+  );
+}
+
+/** Days left, "Expired", or a dash while it is unread. */
+const daysLabel = (standing: ExpiryStanding) => {
+  if (standing.state !== "read") {
+    return "–";
+  }
+  return standing.tone === "expired"
+    ? m.expiry_expired()
+    : m.expiry_days_left({ count: standing.daysLeft });
+};
+
+const TONE_CLASS = {
+  ok: "",
+  soon: "border-warning/20 bg-warning/10 text-warning",
+  expired: "border-destructive/20 bg-destructive/10 text-destructive",
+} as const;
+
+function Expiry(props: { readonly checks: ReadonlyArray<ExpiryCheck>; readonly now: number }) {
+  return (
+    <Section>
+      <SectionHeader>
+        <SectionTitle>{m.expiry_title()}</SectionTitle>
+        <SectionHint>{m.expiry_hint()}</SectionHint>
+      </SectionHeader>
+      {props.checks.length === 0 ? (
+        <EmptyRow>
+          <EmptyRowHint>{m.expiry_none()}</EmptyRowHint>
+        </EmptyRow>
+      ) : (
+        <ul className="divide-y overflow-hidden rounded-lg border">
+          {props.checks.map((check) => (
+            <ExpiryRow key={check.kind} check={check} now={props.now} />
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-muted-foreground">{m.expiry_alerts()}</p>
+    </Section>
+  );
+}
+
+function ExpiryRow({ check, now }: { readonly check: ExpiryCheck; readonly now: number }) {
+  const standing = expiryStanding(check, now);
+  // What was read: the domain and registrar, or the certificate's host and issuer.
+  const source = [
+    check.kind === "domain" ? m.expiry_via_rdap({ domain: check.target }) : check.target,
+    ...(standing.state === "read" && check.detail !== null ? [check.detail] : []),
+  ].join(" · ");
+  return (
+    <li className="flex items-center gap-3 px-3 py-2.5 text-sm">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-medium">
+          {check.kind === "certificate" ? m.expiry_certificate() : m.expiry_domain()}
+        </span>
+        <span className="truncate font-mono text-xs text-muted-foreground">{source}</span>
+        <span className="font-mono text-xs text-muted-foreground">
+          {standing.state === "unchecked"
+            ? m.expiry_not_checked()
+            : standing.state === "failed"
+              ? m.expiry_failed({ reason: standing.reason })
+              : m.expiry_read({
+                  date: formatDate(standing.expiresAt),
+                  time: formatRelative(check.checkedAt ?? now, now),
+                })}
+        </span>
+      </div>
+      {standing.state === "read" && (
+        <Badge variant="outline" className={cn("ml-auto font-mono", TONE_CLASS[standing.tone])}>
+          {daysLabel(standing)}
+        </Badge>
+      )}
+    </li>
   );
 }
 

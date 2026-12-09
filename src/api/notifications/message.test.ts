@@ -161,3 +161,95 @@ describe("buildRequest", () => {
     });
   });
 });
+
+describe("buildRequest for an expiry alert", () => {
+  const DAY = 86_400_000;
+  const at = Date.UTC(2026, 11, 9, 0, 10);
+  const expiring: AlertEvent = {
+    kind: "expiring",
+    monitor,
+    expiry: { kind: "certificate", target: "api.example.com:443", expiresAt: at + 13.5 * DAY },
+    at,
+  };
+  const domain: AlertEvent = {
+    kind: "expiring",
+    monitor: { ...monitor, url: null },
+    expiry: { kind: "domain", target: "example.com", expiresAt: at - DAY },
+    at,
+  };
+
+  it("says what expires and when in every chat provider", () => {
+    expect(
+      buildRequest({ provider: "telegram", botToken: "1:a", chatId: "42" }, expiring).body,
+    ).toMatchObject({
+      text: "⚠️ Certificate for api.example.com:443 expires in 13 days\nExpiry date: 2026-12-22\nWatched by API",
+    });
+    expect(
+      buildRequest({ provider: "google-chat", webhookUrl: "https://chat.googleapis.com/x" }, domain)
+        .body,
+    ).toEqual({
+      text: "⚠️ *Domain example.com has expired*\nExpiry date: 2026-12-08\nWatched by API",
+    });
+    expect(
+      buildRequest(
+        { provider: "discord", webhookUrl: "https://discord.com/api/webhooks/1/x" },
+        expiring,
+      ).body,
+    ).toMatchObject({
+      embeds: [
+        { title: "Certificate for api.example.com:443 expires in 13 days", color: 0xf5_9e_0b },
+      ],
+    });
+    expect(
+      buildRequest(
+        { provider: "slack", webhookUrl: "https://hooks.slack.com/services/T/B/x" },
+        expiring,
+      ).body,
+    ).toMatchObject({ attachments: [{ color: "#f59e0b" }] });
+    const teams = JSON.stringify(
+      buildRequest({ provider: "teams", webhookUrl: "https://example.com/teams" }, expiring).body,
+    );
+    expect(teams).toContain('"color":"Warning"');
+  });
+
+  it("notifies push providers at normal priority, linking the monitor when it has a URL", () => {
+    expect(buildRequest({ provider: "ntfy", topic: "ops" }, expiring).body).toMatchObject({
+      title: "Certificate for api.example.com:443 expires in 13 days",
+      priority: 3,
+      tags: ["warning"],
+      click: "https://api.example.com",
+    });
+    expect(
+      buildRequest({ provider: "pushover", appToken: "a", userKey: "u" }, domain).body,
+    ).toMatchObject({ priority: 0, url: undefined });
+    expect(
+      buildRequest(
+        { provider: "gotify", serverUrl: "https://gotify.example.com", appToken: "t" },
+        expiring,
+      ).body,
+    ).toMatchObject({ priority: 5 });
+  });
+
+  it("emails the expiry as the subject", () => {
+    expect(
+      buildRequest(
+        { provider: "resend", apiKey: "k", from: "a@example.com", to: "b@example.com" },
+        expiring,
+      ).body,
+    ).toMatchObject({ subject: "Certificate for api.example.com:443 expires in 13 days" });
+  });
+
+  it("sends a webhook a monitor.expiring event", () => {
+    expect(
+      buildRequest(
+        { provider: "webhook", url: "https://hooks.example.com/in", headers: [] },
+        domain,
+      ).body,
+    ).toEqual({
+      event: "monitor.expiring",
+      monitor: { ...monitor, url: null },
+      expiry: { kind: "domain", target: "example.com", expiresAt: "2026-12-08T00:10:00.000Z" },
+      at: "2026-12-09T00:10:00.000Z",
+    });
+  });
+});

@@ -2,7 +2,7 @@
 
 A sleek self-hosted uptime monitor for your free Cloudflare plan.
 
-Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VPS, Docker host, or external database to maintain. Manage HTTP and heartbeat monitors, outages, incidents, maintenance windows, alerts, and public status pages from a built-in web dashboard instead of editing config files and redeploying.
+Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VPS, Docker host, or external database to maintain. Manage HTTP, TCP and heartbeat monitors, outages, incidents, maintenance windows, alerts, and public status pages from a built-in web dashboard instead of editing config files and redeploying.
 
 [Demo](https://uptime.anyranges.workers.dev) (password `admin`) · [Self-hosting](#self-hosting) · [Docs](docs/)
 
@@ -18,6 +18,11 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
   database, and two cron triggers, with the UI served as free static assets.
 - **HTTP monitors:** check endpoints with any common method, custom headers and a request body,
   every 1 to 1440 minutes, with a configurable timeout.
+- **TCP monitors:** check that a host's port accepts connections (a database, SSH, a mail
+  submission port), timing how long the connection takes to open.
+- **Domain and certificate expiry:** once a day, read when an HTTP or TCP monitor's domain
+  registration expires (over RDAP) and, for https, when its TLS certificate does, and alert 30, 14
+  and 3 days before.
 - **Heartbeat monitors:** a cron job, backup script or CI workflow calls its monitor's secret ping
   URL (or `/fail` on error); the monitor goes down when no ping arrives within the expected
   interval plus a grace period. Snippets for cron, curl and GitHub Actions are on the monitor page.
@@ -74,7 +79,8 @@ See [docs/self-hosting.md](docs/self-hosting.md) for custom domains, updates, an
 | Check interval | At most once per minute (1-minute cron trigger)                                                                                                       |
 | Throughput     | Up to 40 probe requests (retries included) + 8 alert deliveries per minute (fits Cloudflare's 50-subrequest free-plan cap; overflow runs next minute) |
 | Probe regions  | Runs from Cloudflare's network rather than user-chosen regions                                                                                        |
-| Monitor types  | HTTP and heartbeat — no DNS or TCP monitors yet                                                                                                       |
+| Monitor types  | HTTP, TCP and heartbeat — no DNS monitors yet; TCP cannot reach port 25 or, usually, hosts proxied by Cloudflare                                      |
+| Expiry         | Up to 30 domains and certificates read a day; certificates need TLS 1.2 and a host not proxied by Cloudflare; some TLDs (.io, .de…) publish no RDAP   |
 | Heartbeats     | Expected every 1 to 1440 minutes; pings are rate-limited to 10 a minute per monitor                                                                   |
 | Accounts       | Single admin password; no teams                                                                                                                       |
 
