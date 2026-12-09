@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, jsonBody } from "./fixtures.ts";
+import { down, jsonBody, monitor } from "./fixtures.ts";
 import { buildRequest } from "./telegram.ts";
 
 describe("telegram", () => {
@@ -11,5 +11,13 @@ describe("telegram", () => {
       chat_id: "42",
       text: "🔴 API is down\nHTTP 503\nhttps://api.example.com",
     });
+  });
+
+  it("leaves the URL out for a heartbeat, which has none", () => {
+    const request = buildRequest(
+      { provider: "telegram", botToken: "123:abc", chatId: "42" },
+      { ...down, monitor: { ...monitor, url: null }, cause: "No ping within 65 min" },
+    );
+    expect(jsonBody(request)).toMatchObject({ text: "🔴 API is down\nNo ping within 65 min" });
   });
 });

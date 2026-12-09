@@ -2,7 +2,7 @@
 // channel in the same batch as the change (Scheduler.ts); `deliverDue` sends them after the checks
 // in the same cron run. A send the provider may accept later is retried with backoff; one it
 // refused for good is dropped.
-import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -196,7 +196,12 @@ const make = Effect.gen(function* () {
       .select({
         delivery: deliveries,
         config: channels.config,
-        monitor: { id: monitors.id, name: monitors.name, url: monitors.url },
+        monitor: {
+          id: monitors.id,
+          name: monitors.name,
+          // A heartbeat's row holds no URL (`monitors/rows.ts`).
+          url: sql<string | null>`case when ${monitors.type} = 'http' then ${monitors.url} end`,
+        },
       })
       .from(deliveries)
       .innerJoin(channels, eq(channels.id, deliveries.channelId))

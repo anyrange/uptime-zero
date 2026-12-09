@@ -4,7 +4,12 @@
 export type AlertEvent =
   | {
       readonly kind: "status";
-      readonly monitor: { readonly id: string; readonly name: string; readonly url: string };
+      /** `url` is what an HTTP monitor requests; a heartbeat has none. */
+      readonly monitor: {
+        readonly id: string;
+        readonly name: string;
+        readonly url: string | null;
+      };
       readonly status: "up" | "down";
       readonly at: number;
       /** Why the monitor went down; null for a recovery. */
@@ -37,9 +42,8 @@ export const detailLines = (event: AlertEvent): ReadonlyArray<string> => {
   if (event.kind === "test") {
     return ["Uptime Zero can reach this channel."];
   }
-  return event.status === "down"
-    ? [event.cause ?? "Check failed", event.monitor.url]
-    : [event.monitor.url];
+  const url = event.monitor.url === null ? [] : [event.monitor.url];
+  return event.status === "down" ? [event.cause ?? "Check failed", ...url] : url;
 };
 
 export const details = (event: AlertEvent) => detailLines(event).join("\n");

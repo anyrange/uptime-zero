@@ -26,6 +26,7 @@ export const layerHandlers = Rpcs.toLayer(
       updateMonitor: ({ id, ...input }) => monitors.update(id, input),
       setMonitorPaused: ({ id, paused }) => monitors.setPaused(id, paused),
       deleteMonitor: ({ id }) => monitors.remove(id),
+      rotatePingToken: ({ id }) => monitors.rotatePingToken(id),
       listIncidents: () => monitors.listIncidents,
       importMonitors: (file) => monitors.importAll(file),
       listChannels: () => notifications.list,

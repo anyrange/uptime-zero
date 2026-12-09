@@ -103,17 +103,15 @@ export const bodyFitsMethod = Schema.makeFilter(
     input.body === null || !isBodilessMethod(input.method),
 );
 
-/**
- * What a person sets on a monitor. Checks carry no custom messages: the form names each invalid
- * field in its own words (Paraglide), and the server only needs to reject.
- */
-export const MonitorInput = Schema.Struct({
-  name: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(100)),
+/** What a monitor watches: the app requests a URL, or a job pings the app. */
+export const MonitorType = Schema.Literals(["http", "heartbeat"]);
+export type MonitorType = typeof MonitorType.Type;
+
+/** The app sends a request every interval and judges the answer. */
+export const HttpConfig = Schema.Struct({
+  type: Schema.Literal("http"),
   url: Schema.Trimmed.check(isHttpUrl, Schema.isMaxLength(2048)),
   method: MonitorMethod,
-  intervalMinutes: Schema.Int.check(
-    Schema.isBetween({ minimum: MIN_INTERVAL_MINUTES, maximum: MAX_INTERVAL_MINUTES }),
-  ),
   timeoutMs: Schema.Int.check(
     Schema.isBetween({ minimum: MIN_TIMEOUT_MS, maximum: MAX_TIMEOUT_MS }),
   ),
@@ -129,11 +127,56 @@ export const MonitorInput = Schema.Struct({
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_TIMEOUT_MS })),
   ),
 }).check(bodyFitsMethod);
+export type HttpConfig = typeof HttpConfig.Type;
+
+export const MIN_GRACE_MINUTES = 1;
+export const MAX_GRACE_MINUTES = 1440;
+
+/**
+ * A job calls the monitor's ping URL every interval; it is down once a ping is more than the grace
+ * period late. Checked by the minute cron, so the grace is whole minutes and at least one.
+ */
+export const HeartbeatConfig = Schema.Struct({
+  type: Schema.Literal("heartbeat"),
+  graceMinutes: Schema.Int.check(
+    Schema.isBetween({ minimum: MIN_GRACE_MINUTES, maximum: MAX_GRACE_MINUTES }),
+  ),
+});
+export type HeartbeatConfig = typeof HeartbeatConfig.Type;
+
+/** What a monitor's type needs, tagged by `type`. A new type is one more member. */
+export const MonitorConfig = Schema.Union([HttpConfig, HeartbeatConfig]);
+export type MonitorConfig = typeof MonitorConfig.Type;
+
+/**
+ * What a person sets on a monitor. Checks carry no custom messages: the form names each invalid
+ * field in its own words (Paraglide), and the server only needs to reject.
+ */
+export const MonitorInput = Schema.Struct({
+  name: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(100)),
+  /** How often it is checked, or, for a heartbeat, how often its job pings. */
+  intervalMinutes: Schema.Int.check(
+    Schema.isBetween({ minimum: MIN_INTERVAL_MINUTES, maximum: MAX_INTERVAL_MINUTES }),
+  ),
+  config: MonitorConfig,
+});
 export type MonitorInput = typeof MonitorInput.Type;
+
+/** A heartbeat as the admin reads it: its settings and where its pings stand. */
+export const HeartbeatState = Schema.Struct({
+  ...HeartbeatConfig.fields,
+  /** The secret in its ping URL, `/ping/<token>`. */
+  pingToken: Schema.String,
+  lastPingAt: Schema.NullOr(Schema.Number),
+  /** It is late, and marked down, once this passes without a ping. */
+  dueAt: Schema.Number,
+});
+export type HeartbeatState = typeof HeartbeatState.Type;
 
 // Times travel as epoch milliseconds: the same number in D1, on the wire and in `Date`.
 export const Monitor = Schema.Struct({
   ...MonitorInput.fields,
+  config: Schema.Union([HttpConfig, HeartbeatState]),
   id: Schema.String,
   paused: Schema.Boolean,
   status: MonitorStatus,
@@ -198,9 +241,12 @@ export class MonitorNotFound extends Schema.TaggedError<MonitorNotFound>()("Moni
 /** Monitors one import may create: one D1 batch, kept well inside a request's limits. */
 export const MAX_IMPORTED_MONITORS = 200;
 
-/** The file the settings page exports and imports: monitor definitions without their history. */
+/**
+ * The file the settings page exports and imports: monitor definitions without their history.
+ * Version 2 nests each type's settings under `config`. A heartbeat gets a new ping token on import.
+ */
 export const MonitorExport = Schema.Struct({
-  version: Schema.Literal(1),
+  version: Schema.Literal(2),
   monitors: Schema.Array(MonitorInput).check(Schema.isMaxLength(MAX_IMPORTED_MONITORS)),
 });
 export type MonitorExport = typeof MonitorExport.Type;

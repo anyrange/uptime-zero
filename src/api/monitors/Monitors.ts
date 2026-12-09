@@ -1,6 +1,8 @@
 // Monitors as the admin sees them: create, edit, pause, delete, and their history.
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -15,12 +17,15 @@ import type {
   MonitorExport,
   MonitorInput,
   MonitorSummary,
+  MonitorType,
 } from "#/contracts/monitors.ts";
 
 import { dayOf, uptime } from "../checks/rollup.ts";
 import { Rollups } from "../checks/Rollups.ts";
+import { makePingToken, pingDueAt } from "../heartbeats/heartbeat.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import { checks, incidents, monitors } from "../persistence/schema.ts";
+import { configColumns, toMonitor } from "./rows.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -30,27 +35,48 @@ const DETAIL_CHECKS = 100;
 const DETAIL_INCIDENTS = 20;
 const LISTED_INCIDENTS = 100;
 
-type MonitorRow = typeof monitors.$inferSelect;
 type CheckRow = typeof checks.$inferSelect;
 
-const toMonitor = (row: MonitorRow): Monitor => ({
-  id: row.id,
-  name: row.name,
-  url: row.url,
-  method: row.method,
-  intervalMinutes: row.intervalMinutes,
-  timeoutMs: row.timeoutMs,
-  headers: row.headers,
-  body: row.body,
-  assertions: row.assertions,
-  retries: row.retries,
-  degradedAboveMs: row.degradedAboveMs,
-  paused: row.paused,
-  status: row.status,
-  lastCheckedAt: row.lastCheckedAt,
-  lastLatencyMs: row.lastLatencyMs,
-  lastError: row.lastError,
-  createdAt: row.createdAt,
+/**
+ * When a new, edited or resumed monitor is next due. An HTTP monitor is probed on the next run,
+ * rather than after the old interval; a heartbeat gets a whole interval and its grace to ping.
+ */
+const firstDue = (
+  monitor: {
+    readonly type: MonitorType;
+    readonly intervalMinutes: number;
+    readonly graceMinutes: number;
+  },
+  now: number,
+) => (monitor.type === "heartbeat" ? pingDueAt(now, monitor) : 0);
+
+/**
+ * `firstDue` for a monitor that exists. A run probing an HTTP monitor has claimed it by
+ * moving its `nextCheckAt` an interval past the run (`Scheduler.ts`) and has not yet recorded the
+ * run's time as `lastCheckedAt`; that claim stays, or the next run would probe the monitor alongside
+ * it. The monitor is then next probed an interval after that run, with its new settings.
+ */
+const dueAfterEdit = (monitor: Parameters<typeof firstDue>[0], now: number): number | SQL =>
+  monitor.type === "heartbeat"
+    ? firstDue(monitor, now)
+    : sql`case when ${monitors.type} <> 'heartbeat' and ${monitors.nextCheckAt} > coalesce(${monitors.lastCheckedAt}, 0) + ${monitors.intervalMinutes} * 60000 then ${monitors.nextCheckAt} else 0 end`;
+
+/** The columns a monitor's settings write; `pingToken` as in `configColumns`. */
+const inputColumns = (input: MonitorInput, pingToken: string | SQL, now: number) => {
+  const columns = {
+    ...configColumns(input.config, pingToken),
+    name: input.name,
+    intervalMinutes: input.intervalMinutes,
+  };
+  return { ...columns, nextCheckAt: firstDue(columns, now) };
+};
+
+/** A new monitor's row: a heartbeat gets its token here. */
+const newRow = (input: MonitorInput, now: number) => ({
+  ...inputColumns(input, makePingToken(), now),
+  id: crypto.randomUUID(),
+  createdAt: now,
+  updatedAt: now,
 });
 
 const toCheck = (row: Omit<CheckRow, "id">): Check => ({
@@ -71,6 +97,8 @@ export class Monitors extends Context.Service<
     readonly update: (id: string, input: MonitorInput) => Effect.Effect<Monitor, MonitorNotFound>;
     readonly setPaused: (id: string, paused: boolean) => Effect.Effect<Monitor, MonitorNotFound>;
     readonly remove: (id: string) => Effect.Effect<void, MonitorNotFound>;
+    /** A new ping token for a heartbeat; `MonitorNotFound` when no heartbeat has this id. */
+    readonly rotatePingToken: (id: string) => Effect.Effect<Monitor, MonitorNotFound>;
     readonly listIncidents: Effect.Effect<ReadonlyArray<Incident>>;
     /** Creates every monitor in the file in one batch; returns how many. */
     readonly importAll: (file: MonitorExport) => Effect.Effect<number>;
@@ -168,7 +196,7 @@ const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const [row] = yield* db
       .insert(monitors)
-      .values({ ...input, id: crypto.randomUUID(), createdAt: now, updatedAt: now })
+      .values(newRow(input, now))
       .returning()
       .pipe(Effect.orDie);
     if (row === undefined) {
@@ -177,16 +205,20 @@ const make = Effect.gen(function* () {
     return toMonitor(row);
   });
 
-  /** Applies `changes`, or fails with `MonitorNotFound` when no row matched. */
+  /**
+   * Applies `changes` (given the time), or fails with `MonitorNotFound` when no row matched. Only
+   * a heartbeat matches when `heartbeatOnly` is set.
+   */
   const patch = Effect.fn("Monitors.patch")(function* (
     id: string,
-    changes: Partial<typeof monitors.$inferInsert>,
+    changes: (now: number) => SQLiteUpdateSetSource<typeof monitors>,
+    heartbeatOnly = false,
   ) {
     const now = yield* Clock.currentTimeMillis;
     const [row] = yield* db
       .update(monitors)
-      .set({ ...changes, updatedAt: now })
-      .where(eq(monitors.id, id))
+      .set({ ...changes(now), updatedAt: now })
+      .where(and(eq(monitors.id, id), heartbeatOnly ? eq(monitors.type, "heartbeat") : undefined))
       .returning()
       .pipe(Effect.orDie);
     if (row === undefined) {
@@ -195,11 +227,26 @@ const make = Effect.gen(function* () {
     return toMonitor(row);
   });
 
-  // A changed target is probed on the next run rather than after the old interval.
-  const update = (id: string, input: MonitorInput) => patch(id, { ...input, nextCheckAt: 0 });
+  // An edited heartbeat keeps its ping URL.
+  const update = (id: string, input: MonitorInput) =>
+    patch(id, (now) => {
+      const columns = inputColumns(
+        input,
+        sql`coalesce(${monitors.pingToken}, ${makePingToken()})`,
+        now,
+      );
+      return { ...columns, nextCheckAt: dueAfterEdit(columns, now) };
+    });
 
-  const setPaused = (id: string, paused: boolean) =>
-    patch(id, paused ? { paused } : { paused, nextCheckAt: 0 });
+  const setPaused = Effect.fn("Monitors.setPaused")(function* (id: string, paused: boolean) {
+    if (paused) {
+      return yield* patch(id, () => ({ paused }));
+    }
+    const row = yield* find(id);
+    return yield* patch(id, (now) => ({ paused, nextCheckAt: dueAfterEdit(row, now) }));
+  });
+
+  const rotatePingToken = (id: string) => patch(id, () => ({ pingToken: makePingToken() }), true);
 
   const remove = Effect.fn("Monitors.remove")(function* (id: string) {
     const deleted = yield* db
@@ -234,16 +281,22 @@ const make = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     yield* batch(
       db,
-      file.monitors.map((input) =>
-        db
-          .insert(monitors)
-          .values({ ...input, id: crypto.randomUUID(), createdAt: now, updatedAt: now }),
-      ),
+      file.monitors.map((input) => db.insert(monitors).values(newRow(input, now))),
     ).pipe(Effect.orDie);
     return file.monitors.length;
   });
 
-  return Monitors.of({ list, get, create, update, setPaused, remove, listIncidents, importAll });
+  return Monitors.of({
+    list,
+    get,
+    create,
+    update,
+    setPaused,
+    remove,
+    rotatePingToken,
+    listIncidents,
+    importAll,
+  });
 });
 
 export const layer = Layer.effect(Monitors, make);

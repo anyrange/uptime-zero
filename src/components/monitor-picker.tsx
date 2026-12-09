@@ -3,6 +3,7 @@
 import { StatusDot } from "#/components/monitor-status.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import type { Monitor } from "#/contracts/monitors.ts";
+import { monitorTarget } from "#/lib/monitor-target.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
@@ -32,7 +33,7 @@ export function MonitorPicker(props: {
           <StatusDot status={displayStatus(monitor)} />
           <span className="max-w-[60%] truncate">{monitor.name}</span>
           <span className="min-w-0 flex-1 truncate text-right font-mono text-xs text-muted-foreground">
-            {monitor.url}
+            {monitorTarget(monitor)}
           </span>
         </label>
       ))}

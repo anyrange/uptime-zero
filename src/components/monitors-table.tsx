@@ -13,6 +13,7 @@ import {
 } from "#/components/ui/table.tsx";
 import type { MonitorSummary } from "#/contracts/monitors.ts";
 import { formatLatency, formatPercent, formatRelative } from "#/lib/format.ts";
+import { monitorTarget } from "#/lib/monitor-target.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
@@ -55,7 +56,7 @@ export function MonitorsTable(props: {
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-medium">{monitor.name}</span>
                     <span className="truncate font-mono text-xs text-muted-foreground">
-                      {monitor.url}
+                      {monitorTarget(monitor)}
                     </span>
                   </span>
                 </Link>
