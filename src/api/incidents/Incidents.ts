@@ -19,6 +19,7 @@ import type {
 } from "#/contracts/incidents.ts";
 
 import { existingMonitorIds } from "../monitors/existing.ts";
+import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { incidentMonitors, incidents, incidentUpdates } from "../persistence/schema.ts";
@@ -144,13 +145,10 @@ const make = Effect.gen(function* () {
   /** Replaces an incident's monitors in the batch that writes the incident. */
   const assign = (incidentId: string, monitorIds: ReadonlyArray<string>): Array<BatchQuery> => [
     db.delete(incidentMonitors).where(eq(incidentMonitors.incidentId, incidentId)),
-    ...(monitorIds.length === 0
-      ? []
-      : [
-          db
-            .insert(incidentMonitors)
-            .values(monitorIds.map((monitorId) => ({ incidentId, monitorId }))),
-        ]),
+    // Two parameters a row.
+    ...chunksForQuery(monitorIds, 2).map((chunk) =>
+      db.insert(incidentMonitors).values(chunk.map((monitorId) => ({ incidentId, monitorId }))),
+    ),
   ];
 
   const create = Effect.fn("Incidents.create")(function* (input: NewIncident) {

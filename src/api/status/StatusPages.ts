@@ -27,6 +27,7 @@ import { Rollups } from "../checks/Rollups.ts";
 import { Incidents } from "../incidents/Incidents.ts";
 import { Maintenance } from "../maintenance/Maintenance.ts";
 import { existingMonitorIds } from "../monitors/existing.ts";
+import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { monitors, statusPageMonitors, statusPages } from "../persistence/schema.ts";
@@ -123,13 +124,10 @@ const make = Effect.gen(function* () {
   /** Replaces a page's monitors in the batch that writes the page. */
   const assign = (pageId: string, monitorIds: ReadonlyArray<string>): Array<BatchQuery> => [
     db.delete(statusPageMonitors).where(eq(statusPageMonitors.pageId, pageId)),
-    ...(monitorIds.length === 0
-      ? []
-      : [
-          db
-            .insert(statusPageMonitors)
-            .values(monitorIds.map((monitorId) => ({ pageId, monitorId }))),
-        ]),
+    // Two parameters a row.
+    ...chunksForQuery(monitorIds, 2).map((chunk) =>
+      db.insert(statusPageMonitors).values(chunk.map((monitorId) => ({ pageId, monitorId }))),
+    ),
   ];
 
   const create = Effect.fn("StatusPages.create")(function* (input: StatusPageInput) {

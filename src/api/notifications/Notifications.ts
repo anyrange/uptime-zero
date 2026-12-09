@@ -15,6 +15,8 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import { ChannelNotFound, DeliveryFailed } from "#/contracts/notifications.ts";
 import type { Channel, ChannelConfig, ChannelInput } from "#/contracts/notifications.ts";
 
+import { existingMonitorIds } from "../monitors/existing.ts";
+import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { channels, deliveries, monitorChannels, monitors } from "../persistence/schema.ts";
@@ -140,34 +142,18 @@ const make = Effect.gen(function* () {
     return row;
   });
 
-  /** The monitor ids in `ids` that exist: a monitor deleted while the form was open is skipped. */
-  const existingMonitors = (ids: ReadonlyArray<string>) =>
-    ids.length === 0
-      ? Effect.succeed<ReadonlyArray<string>>([])
-      : db
-          .select({ id: monitors.id })
-          .from(monitors)
-          .where(inArray(monitors.id, ids))
-          .pipe(
-            Effect.map((rows) => rows.map((row) => row.id)),
-            Effect.orDie,
-          );
-
   /** Replaces a channel's monitors in the batch that writes the channel. */
   const assign = (channelId: string, monitorIds: ReadonlyArray<string>): Array<BatchQuery> => [
     db.delete(monitorChannels).where(eq(monitorChannels.channelId, channelId)),
-    ...(monitorIds.length === 0
-      ? []
-      : [
-          db
-            .insert(monitorChannels)
-            .values(monitorIds.map((monitorId) => ({ monitorId, channelId }))),
-        ]),
+    // Two parameters a row.
+    ...chunksForQuery(monitorIds, 2).map((chunk) =>
+      db.insert(monitorChannels).values(chunk.map((monitorId) => ({ monitorId, channelId }))),
+    ),
   ];
 
   const create = Effect.fn("Notifications.create")(function* (input: ChannelInput) {
     const now = yield* Clock.currentTimeMillis;
-    const monitorIds = yield* existingMonitors(input.monitorIds);
+    const monitorIds = yield* existingMonitorIds(db, input.monitorIds);
     const row: ChannelRow = {
       id: crypto.randomUUID(),
       name: input.name,
@@ -184,7 +170,7 @@ const make = Effect.gen(function* () {
   const update = Effect.fn("Notifications.update")(function* (id: string, input: ChannelInput) {
     const existing = yield* find(id);
     const now = yield* Clock.currentTimeMillis;
-    const monitorIds = yield* existingMonitors(input.monitorIds);
+    const monitorIds = yield* existingMonitorIds(db, input.monitorIds);
     const row: ChannelRow = { ...existing, name: input.name, config: input.config, updatedAt: now };
     yield* batch(db, [
       db
