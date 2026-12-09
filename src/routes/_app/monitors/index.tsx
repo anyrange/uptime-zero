@@ -27,6 +27,7 @@ import {
 } from "#/components/ui/empty.tsx";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#/components/ui/input-group.tsx";
 import type { MonitorSummary } from "#/contracts/monitors.ts";
+import { monitorTarget } from "#/lib/monitor-target.ts";
 import { useRefreshEvery } from "#/lib/refresh.ts";
 import { monitorsAtom } from "#/lib/rpc.ts";
 import { countByStatus } from "#/lib/stats.ts";
@@ -87,7 +88,8 @@ function MonitorsContent(props: { readonly summaries: ReadonlyArray<MonitorSumma
   const query = filter.trim().toLowerCase();
   const shown = props.summaries.filter(
     ({ monitor }) =>
-      monitor.name.toLowerCase().includes(query) || monitor.url.toLowerCase().includes(query),
+      monitor.name.toLowerCase().includes(query) ||
+      monitorTarget(monitor).toLowerCase().includes(query),
   );
 
   return (

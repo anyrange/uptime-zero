@@ -12,15 +12,23 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import { MonitorMethod, MonitorStatus } from "#/contracts/monitors.ts";
+import { MonitorMethod, MonitorStatus, MonitorType } from "#/contracts/monitors.ts";
 import type { Assertion, RequestHeader } from "#/contracts/monitors.ts";
 import type { ChannelConfig } from "#/contracts/notifications.ts";
 
+/**
+ * One row per monitor, whatever its type: the shared columns, then each type's own. The columns of
+ * another type hold neutral values (`monitors/rows.ts` writes and reads them). Changing a column
+ * here to nullable, or adding a CHECK, would make the migration rebuild the table, and on D1,
+ * which always enforces foreign keys, dropping the old table cascades to every check and incident.
+ */
 export const monitors = sqliteTable(
   "monitors",
   {
     id: text().primaryKey(),
     name: text().notNull(),
+    type: text({ enum: MonitorType.literals }).notNull().default("http"),
+    // HTTP: what to request and how to judge the answer.
     url: text().notNull(),
     method: text({ enum: MonitorMethod.literals }).notNull(),
     intervalMinutes: integer().notNull(),
@@ -32,12 +40,19 @@ export const monitors = sqliteTable(
     assertions: text({ mode: "json" }).$type<ReadonlyArray<Assertion>>().notNull().default([]),
     retries: integer().notNull().default(0),
     degradedAboveMs: integer(),
+    // Heartbeat: the secret in its ping URL, how late a ping may be, and when the last one came.
+    pingToken: text(),
+    graceMinutes: integer().notNull().default(0),
+    lastPingAt: integer(),
     paused: integer({ mode: "boolean" }).notNull().default(false),
     status: text({ enum: MonitorStatus.literals }).notNull().default("pending"),
     lastCheckedAt: integer(),
     lastLatencyMs: integer(),
     lastError: text(),
-    /** When the scheduler next probes it; 0 for "on the next run". */
+    /**
+     * When the scheduler next probes it; 0 for "on the next run". A heartbeat's deadline: the minute
+     * cron marks it down once this passes without a ping (`heartbeats/heartbeat.ts`).
+     */
     nextCheckAt: integer().notNull().default(0),
     /**
      * Today's checks so far, kept by the check batch so readers never count today's raw checks
@@ -50,7 +65,11 @@ export const monitors = sqliteTable(
     createdAt: integer().notNull(),
     updatedAt: integer().notNull(),
   },
-  (table) => [index("monitors_due_idx").on(table.paused, table.nextCheckAt)],
+  (table) => [
+    index("monitors_due_idx").on(table.paused, table.nextCheckAt),
+    // Several NULLs are allowed: only heartbeats have a token.
+    uniqueIndex("monitors_ping_token_idx").on(table.pingToken),
+  ],
 );
 
 export const checks = sqliteTable(

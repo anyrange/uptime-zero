@@ -1,5 +1,6 @@
 // The monitors file the settings page downloads and reads back: definitions only, no history.
-// Definitions include request headers, so the file can hold credentials.
+// Definitions include request headers, so the file can hold credentials. A heartbeat's ping token
+// is left out: an imported heartbeat gets its own URL.
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
@@ -8,18 +9,12 @@ import type { Monitor } from "#/contracts/monitors.ts";
 
 export function toMonitorExport(monitors: ReadonlyArray<Monitor>): MonitorExport {
   return {
-    version: 1,
-    monitors: monitors.map((monitor) => ({
-      name: monitor.name,
-      url: monitor.url,
-      method: monitor.method,
-      intervalMinutes: monitor.intervalMinutes,
-      timeoutMs: monitor.timeoutMs,
-      headers: monitor.headers,
-      body: monitor.body,
-      assertions: monitor.assertions,
-      retries: monitor.retries,
-      degradedAboveMs: monitor.degradedAboveMs,
+    version: 2,
+    monitors: monitors.map(({ name, intervalMinutes, config }) => ({
+      name,
+      intervalMinutes,
+      config:
+        config.type === "http" ? config : { type: config.type, graceMinutes: config.graceMinutes },
     })),
   };
 }

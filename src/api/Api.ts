@@ -1,5 +1,5 @@
-// The Api Worker: the RPC server, sign-in, and the crons that probe monitors, send alerts and
-// prune history.
+// The Api Worker: the RPC server, sign-in, heartbeat pings, and the crons that probe monitors,
+// mark late heartbeats, send alerts and prune history.
 // It has no public URL; the Web worker reaches it over a service binding (alchemy.run.ts).
 //
 // What runs once, at Construction (deploy and Worker start), is the outer generator: it declares
@@ -21,9 +21,12 @@ import { Rpcs } from "#/contracts/rpc.ts";
 import * as AuthHttp from "./auth/http.ts";
 import * as Session from "./auth/Session.ts";
 import * as Probe from "./checks/Probe.ts";
+import * as Recorder from "./checks/Recorder.ts";
 import * as Retention from "./checks/Retention.ts";
 import * as Rollups from "./checks/Rollups.ts";
 import * as Scheduler from "./checks/Scheduler.ts";
+import * as Heartbeats from "./heartbeats/Heartbeats.ts";
+import * as PingHttp from "./heartbeats/http.ts";
 import * as Notifications from "./notifications/Notifications.ts";
 import { Database, Db } from "./persistence/Database.ts";
 import { relations } from "./persistence/schema.ts";
@@ -53,6 +56,12 @@ export default class Api extends Cloudflare.Worker<Api>()(
       namespaceId: 7201,
       simple: { limit: 10, period: 60 },
     });
+    // Per ping token. A job pings at most once a minute; this leaves room for retries and a
+    // `/fail` while capping a leaked token at about 29,000 rows written a day.
+    const pingLimit = yield* Cloudflare.RateLimit("PING_RATE_LIMIT", {
+      namespaceId: 7202,
+      simple: { limit: 10, period: 60 },
+    });
 
     const layerDb = Layer.succeed(Db, db);
     const runtime: Alchemy.BaseRuntimeContext = yield* Cloudflare.Worker;
@@ -63,19 +72,27 @@ export default class Api extends Cloudflare.Worker<Api>()(
       }),
     );
 
-    // Checks first, then alerts, so a status change found this minute is announced this minute.
+    // Checks and late heartbeats first, then alerts, so a status change found this minute is
+    // announced this minute.
     yield* Cloudflare.Workers.cron("* * * * *", (controller) =>
       Effect.gen(function* () {
         const scheduler = yield* Scheduler.Scheduler;
+        const heartbeats = yield* Heartbeats.Heartbeats;
         const notifications = yield* Notifications.Notifications;
         yield* scheduler.runDue(controller.scheduledTime);
+        yield* heartbeats.markLate(controller.scheduledTime);
         yield* notifications.deliverDue(controller.scheduledTime);
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
             Scheduler.layer.pipe(Layer.provide(Probe.layer)),
+            Heartbeats.layer,
             Notifications.layer,
-          ).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(layerDb)),
+          ).pipe(
+            Layer.provide(Recorder.layer),
+            Layer.provide(FetchHttpClient.layer),
+            Layer.provide(layerDb),
+          ),
         ),
       ),
     );
@@ -110,6 +127,18 @@ export default class Api extends Cloudflare.Worker<Api>()(
         ),
       );
 
+    const allowPing: PingHttp.PingLimiter = (token) =>
+      pingLimit.limit({ key: token }).pipe(
+        Effect.map((result) => result.success),
+        Effect.provideService(Alchemy.RuntimeContext, runtime),
+        // A limiter outage must not turn a working job's pings into missed ones.
+        Effect.catch((error) =>
+          Effect.logWarning("Ping rate limiter unavailable", { error: error.message }).pipe(
+            Effect.as(true),
+          ),
+        ),
+      );
+
     const fetch = Layer.mergeAll(
       // "/rpc/", with the slash: the client joins its base URL with an empty path (src/lib/rpc.ts).
       RpcServer.layerHttp({ group: Rpcs, path: "/rpc/", protocol: "http" }).pipe(
@@ -118,6 +147,10 @@ export default class Api extends Cloudflare.Worker<Api>()(
         Layer.provide(RpcSerialization.layerJson),
       ),
       AuthHttp.layerRoutes(allowLogin),
+      PingHttp.layerRoutes(allowPing).pipe(
+        Layer.provide(Heartbeats.layer),
+        Layer.provide(Recorder.layer),
+      ),
     ).pipe(Layer.provide(layerSession), Layer.provide(layerDb), HttpRouter.toHttpEffect);
 
     return { fetch };

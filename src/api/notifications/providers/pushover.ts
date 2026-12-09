@@ -17,6 +17,6 @@ export const buildRequest = (config: PushoverConfig, event: AlertEvent) =>
       message: details(event),
       priority: PRIORITY[tone(event)],
       timestamp: Math.floor(event.at / 1000),
-      url: event.kind === "status" ? event.monitor.url : undefined,
+      url: event.kind === "status" ? (event.monitor.url ?? undefined) : undefined,
     }),
   );

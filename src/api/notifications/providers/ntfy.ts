@@ -20,7 +20,7 @@ export const buildRequest = (config: NtfyConfig, event: AlertEvent) => {
       priority: PRIORITY[tone(event)],
       tags: TAGS[tone(event)],
       // Tapping the notification opens the monitored URL; JSON drops it for a test.
-      click: event.kind === "status" ? event.monitor.url : undefined,
+      click: event.kind === "status" ? (event.monitor.url ?? undefined) : undefined,
     }),
   );
   // A protected topic takes an access token.
