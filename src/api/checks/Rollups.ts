@@ -2,12 +2,12 @@
 // The daily cron rolls up the days that ended; readers join them with today's counts from the
 // monitor row. The rules (which days, which checks) are pure and tested in `rollup.ts`.
 import { and, gte, inArray, lt, max, min, sql } from "drizzle-orm";
-import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import { chunksForQuery } from "../persistence/chunks.ts";
 import { Db } from "../persistence/Database.ts";
 import { checkDays, checks } from "../persistence/schema.ts";
 import {
@@ -49,8 +49,8 @@ export class Rollups extends Context.Service<
   }
 >()("uptime-zero/checks/Rollups") {}
 
-/** Monitor ids bound per query, under D1's 100 parameters with room for the day range. */
-const IDS_PER_QUERY = 90;
+/** Parameters a rollup read binds besides its monitor ids, with room to spare: the day range. */
+const RANGE_PARAMETERS = 10;
 
 // D1 binds JS numbers as REAL, so `checkedAt / DAY` would not floor: cast it.
 const checkDay = sql<number>`cast(${checks.checkedAt} / ${DAY} as integer) * ${DAY}`;
@@ -121,11 +121,11 @@ const make = Effect.gen(function* () {
     const start = dayOf(since);
     const today = dayOf(now);
     const split = rawFrom(start, yield* rolledThrough);
-    // D1 binds at most 100 parameters per query, so the monitor ids go in chunks.
     const read = yield* Effect.forEach(
-      Arr.chunksOf(
+      chunksForQuery(
         monitors.map((monitor) => monitor.id),
-        IDS_PER_QUERY,
+        1,
+        RANGE_PARAMETERS,
       ),
       (monitorIds) =>
         Effect.all(

@@ -1,6 +1,6 @@
 // Status pages: the admin creates them and picks their monitors; anyone can read an enabled one by
 // its slug. The public view carries names and states only, never a URL or an error.
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -11,6 +11,8 @@ import type { PublicStatusPage, StatusPage, StatusPageInput } from "#/contracts/
 
 import { DAY, uptime } from "../checks/rollup.ts";
 import { Rollups } from "../checks/Rollups.ts";
+import { existingMonitorIds } from "../monitors/existing.ts";
+import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { monitors, statusPageMonitors, statusPages } from "../persistence/schema.ts";
@@ -83,35 +85,19 @@ const make = Effect.gen(function* () {
     }
   });
 
-  /** The monitor ids in `ids` that exist: a monitor deleted while the form was open is skipped. */
-  const existingMonitors = (ids: ReadonlyArray<string>) =>
-    ids.length === 0
-      ? Effect.succeed<ReadonlyArray<string>>([])
-      : db
-          .select({ id: monitors.id })
-          .from(monitors)
-          .where(inArray(monitors.id, ids))
-          .pipe(
-            Effect.map((rows) => rows.map((row) => row.id)),
-            Effect.orDie,
-          );
-
   /** Replaces a page's monitors in the batch that writes the page. */
   const assign = (pageId: string, monitorIds: ReadonlyArray<string>): Array<BatchQuery> => [
     db.delete(statusPageMonitors).where(eq(statusPageMonitors.pageId, pageId)),
-    ...(monitorIds.length === 0
-      ? []
-      : [
-          db
-            .insert(statusPageMonitors)
-            .values(monitorIds.map((monitorId) => ({ pageId, monitorId }))),
-        ]),
+    // Two parameters a row.
+    ...chunksForQuery(monitorIds, 2).map((chunk) =>
+      db.insert(statusPageMonitors).values(chunk.map((monitorId) => ({ pageId, monitorId }))),
+    ),
   ];
 
   const create = Effect.fn("StatusPages.create")(function* (input: StatusPageInput) {
     yield* ensureSlugFree(input.slug);
     const now = yield* Clock.currentTimeMillis;
-    const monitorIds = yield* existingMonitors(input.monitorIds);
+    const monitorIds = yield* existingMonitorIds(db, input.monitorIds);
     const { monitorIds: _, ...fields } = input;
     const row: PageRow = { ...fields, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
     yield* batch(db, [db.insert(statusPages).values(row), ...assign(row.id, monitorIds)]).pipe(
@@ -131,7 +117,7 @@ const make = Effect.gen(function* () {
     }
     yield* ensureSlugFree(input.slug, id);
     const now = yield* Clock.currentTimeMillis;
-    const monitorIds = yield* existingMonitors(input.monitorIds);
+    const monitorIds = yield* existingMonitorIds(db, input.monitorIds);
     const { monitorIds: _, ...fields } = input;
     const row: PageRow = { ...existing, ...fields, updatedAt: now };
     yield* batch(db, [
