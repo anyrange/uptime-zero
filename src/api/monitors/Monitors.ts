@@ -1,5 +1,6 @@
 // Monitors as the admin sees them: create, edit, pause, delete, and their history.
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -16,6 +17,8 @@ import type {
   MonitorSummary,
 } from "#/contracts/monitors.ts";
 
+import { dayOf, uptime } from "../checks/rollup.ts";
+import { Rollups } from "../checks/Rollups.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import { checks, incidents, monitors } from "../persistence/schema.ts";
 
@@ -76,58 +79,47 @@ export class Monitors extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db;
-
-  /** Share of successful checks per monitor since `since`. */
-  const uptimeSince = Effect.fn("Monitors.uptimeSince")(function* (
-    since: number,
-    monitorId?: string,
-  ) {
-    const rows = yield* db
-      .select({
-        monitorId: checks.monitorId,
-        total: sql<number>`count(*)`,
-        up: sql<number>`sum(${checks.ok})`,
-      })
-      .from(checks)
-      .where(
-        and(
-          gte(checks.checkedAt, since),
-          monitorId === undefined ? undefined : eq(checks.monitorId, monitorId),
-        ),
-      )
-      .groupBy(checks.monitorId);
-    return new Map(rows.map((row) => [row.monitorId, row.up / row.total]));
-  });
+  const rollups = yield* Rollups;
 
   const list = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const rows = yield* db.select().from(monitors).orderBy(monitors.name);
-    const uptime = yield* uptimeSince(now - DAY);
-    // The latest checks of every monitor in one query: rank each monitor's checks, keep the top.
-    const ranked = db
-      .select({
-        monitorId: checks.monitorId,
-        checkedAt: checks.checkedAt,
-        ok: checks.ok,
-        degraded: checks.degraded,
-        statusCode: checks.statusCode,
-        latencyMs: checks.latencyMs,
-        error: checks.error,
-        rank: sql<number>`row_number() over (partition by ${checks.monitorId} order by ${checks.checkedAt} desc)`.as(
-          "rank",
-        ),
-      })
-      .from(checks)
-      .where(gte(checks.checkedAt, now - DAY))
-      .as("ranked");
-    const recent = yield* db
-      .select()
-      .from(ranked)
-      .where(sql`${ranked.rank} <= ${RECENT_CHECKS}`)
-      .orderBy(ranked.checkedAt);
+    // Each monitor's latest checks through its (monitorId, checkedAt) index: one short index read
+    // per monitor, however many checks it keeps.
+    const latest = alias(checks, "latest");
+    const [history, recent] = yield* Effect.all(
+      [
+        rollups.days(rows, now - 6 * DAY),
+        db
+          .select({
+            monitorId: checks.monitorId,
+            checkedAt: checks.checkedAt,
+            ok: checks.ok,
+            degraded: checks.degraded,
+            statusCode: checks.statusCode,
+            latencyMs: checks.latencyMs,
+            error: checks.error,
+          })
+          .from(monitors)
+          .innerJoin(
+            checks,
+            inArray(
+              checks.id,
+              db
+                .select({ id: latest.id })
+                .from(latest)
+                .where(eq(latest.monitorId, monitors.id))
+                .orderBy(desc(latest.checkedAt))
+                .limit(RECENT_CHECKS),
+            ),
+          )
+          .orderBy(checks.checkedAt),
+      ],
+      { concurrency: "unbounded" },
+    );
     return rows.map((row) => ({
       monitor: toMonitor(row),
-      uptime24h: uptime.get(row.id) ?? null,
+      uptime7d: uptime(history.filter((day) => day.monitorId === row.id)),
       recentChecks: recent.filter((check) => check.monitorId === row.id).map(toCheck),
     }));
   }).pipe(Effect.orDie, Effect.withSpan("Monitors.list"));
@@ -143,11 +135,10 @@ const make = Effect.gen(function* () {
   const get = Effect.fn("Monitors.get")(function* (id: string) {
     const row = yield* find(id);
     const now = yield* Clock.currentTimeMillis;
-    const [day, week, month, recentChecks, recentIncidents] = yield* Effect.all(
+    // Today, 7 and 30 days are UTC calendar days: rolled-up totals plus today's counts.
+    const [history, recentChecks, recentIncidents] = yield* Effect.all(
       [
-        uptimeSince(now - DAY, id),
-        uptimeSince(now - 7 * DAY, id),
-        uptimeSince(now - 30 * DAY, id),
+        rollups.days([row], now - 29 * DAY),
         db
           .select()
           .from(checks)
@@ -165,9 +156,9 @@ const make = Effect.gen(function* () {
     ).pipe(Effect.orDie);
     return {
       monitor: toMonitor(row),
-      uptime24h: day.get(id) ?? null,
-      uptime7d: week.get(id) ?? null,
-      uptime30d: month.get(id) ?? null,
+      uptimeToday: uptime(history, dayOf(now)),
+      uptime7d: uptime(history, dayOf(now) - 6 * DAY),
+      uptime30d: uptime(history),
       checks: recentChecks.map(toCheck),
       incidents: recentIncidents.map((incident) => ({ ...incident, monitorName: row.name })),
     };

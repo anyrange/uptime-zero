@@ -172,7 +172,8 @@ export const Uptime = Schema.NullOr(Schema.Number);
 
 export const MonitorSummary = Schema.Struct({
   monitor: Monitor,
-  uptime24h: Uptime,
+  /** The last 7 UTC days, today included. */
+  uptime7d: Uptime,
   /** The latest checks, oldest first. */
   recentChecks: Schema.Array(Check),
 });
@@ -180,7 +181,8 @@ export type MonitorSummary = typeof MonitorSummary.Type;
 
 export const MonitorDetail = Schema.Struct({
   monitor: Monitor,
-  uptime24h: Uptime,
+  /** Uptime over UTC calendar days, today included. */
+  uptimeToday: Uptime,
   uptime7d: Uptime,
   uptime30d: Uptime,
   /** The latest checks, newest first. */

@@ -33,7 +33,7 @@ export function MonitorsTable(props: {
             <TableHead className="hidden w-2/5 md:table-cell">
               {m.monitors_recent_checks()}
             </TableHead>
-            <TableHead className="text-right">{m.monitors_uptime_24h()}</TableHead>
+            <TableHead className="text-right">{m.monitors_uptime_7d()}</TableHead>
             <TableHead className="hidden text-right sm:table-cell">
               {m.monitors_latency()}
             </TableHead>
@@ -43,7 +43,7 @@ export function MonitorsTable(props: {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {props.summaries.map(({ monitor, uptime24h, recentChecks }) => (
+          {props.summaries.map(({ monitor, uptime7d, recentChecks }) => (
             <TableRow key={monitor.id}>
               <TableCell className="max-w-64 pl-4">
                 <Link
@@ -64,7 +64,7 @@ export function MonitorsTable(props: {
                 <CheckBars checks={recentChecks} slots={RECENT_CHECKS} />
               </TableCell>
               <TableCell className="text-right font-mono tabular-nums">
-                {uptime24h === null ? "–" : formatPercent(uptime24h)}
+                {uptime7d === null ? "–" : formatPercent(uptime7d)}
               </TableCell>
               <TableCell className="hidden text-right font-mono tabular-nums sm:table-cell">
                 {monitor.lastLatencyMs === null ? "–" : formatLatency(monitor.lastLatencyMs)}

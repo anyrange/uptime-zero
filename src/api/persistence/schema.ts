@@ -39,6 +39,14 @@ export const monitors = sqliteTable(
     lastError: text(),
     /** When the scheduler next probes it; 0 for "on the next run". */
     nextCheckAt: integer().notNull().default(0),
+    /**
+     * Today's checks so far, kept by the check batch so readers never count today's raw checks
+     * (`checks/rollup.ts`, `countCheck`). `countedDay` is the UTC midnight they belong to.
+     */
+    countedDay: integer().notNull().default(0),
+    dayTotal: integer().notNull().default(0),
+    dayUp: integer().notNull().default(0),
+    dayDegraded: integer().notNull().default(0),
     createdAt: integer().notNull(),
     updatedAt: integer().notNull(),
   },
@@ -66,6 +74,29 @@ export const checks = sqliteTable(
   ],
 );
 
+/**
+ * One row per monitor per UTC day that ended, written by the daily cron (`checks/Rollups.ts`) so
+ * readers spanning days do not count raw checks. Today is on the monitor row (`dayTotal`…).
+ */
+export const checkDays = sqliteTable(
+  "check_days",
+  {
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+    /** UTC midnight of the day. */
+    day: integer().notNull(),
+    total: integer().notNull(),
+    /** Checks that passed, degraded ones included. */
+    up: integer().notNull(),
+    degraded: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.monitorId, table.day] }),
+    index("check_days_day_idx").on(table.day),
+  ],
+);
+
 export const incidents = sqliteTable(
   "incidents",
   {
@@ -83,6 +114,7 @@ export const incidents = sqliteTable(
       .on(table.monitorId)
       .where(sql`${table.resolvedAt} IS NULL`),
     index("incidents_started_idx").on(table.startedAt),
+    index("incidents_monitor_started_idx").on(table.monitorId, table.startedAt),
   ],
 );
 

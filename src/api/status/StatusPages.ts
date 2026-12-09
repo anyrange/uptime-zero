@@ -1,6 +1,6 @@
 // Status pages: the admin creates them and picks their monitors; anyone can read an enabled one by
 // its slug. The public view carries names and states only, never a URL or an error.
-import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -9,11 +9,13 @@ import * as Layer from "effect/Layer";
 import { STATUS_PAGE_DAYS, StatusPageNotFound, StatusPageSlugTaken } from "#/contracts/status.ts";
 import type { PublicStatusPage, StatusPage, StatusPageInput } from "#/contracts/status.ts";
 
+import { DAY, uptime } from "../checks/rollup.ts";
+import { Rollups } from "../checks/Rollups.ts";
+import { existingMonitorIds } from "../monitors/existing.ts";
+import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
-import { checks, monitors, statusPageMonitors, statusPages } from "../persistence/schema.ts";
-
-const DAY = 86_400_000;
+import { monitors, statusPageMonitors, statusPages } from "../persistence/schema.ts";
 
 type PageRow = typeof statusPages.$inferSelect;
 
@@ -45,6 +47,7 @@ export class StatusPages extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db;
+  const rollups = yield* Rollups;
 
   const list = Effect.gen(function* () {
     const [rows, links] = yield* Effect.all(
@@ -82,35 +85,19 @@ const make = Effect.gen(function* () {
     }
   });
 
-  /** The monitor ids in `ids` that exist: a monitor deleted while the form was open is skipped. */
-  const existingMonitors = (ids: ReadonlyArray<string>) =>
-    ids.length === 0
-      ? Effect.succeed<ReadonlyArray<string>>([])
-      : db
-          .select({ id: monitors.id })
-          .from(monitors)
-          .where(inArray(monitors.id, ids))
-          .pipe(
-            Effect.map((rows) => rows.map((row) => row.id)),
-            Effect.orDie,
-          );
-
   /** Replaces a page's monitors in the batch that writes the page. */
   const assign = (pageId: string, monitorIds: ReadonlyArray<string>): Array<BatchQuery> => [
     db.delete(statusPageMonitors).where(eq(statusPageMonitors.pageId, pageId)),
-    ...(monitorIds.length === 0
-      ? []
-      : [
-          db
-            .insert(statusPageMonitors)
-            .values(monitorIds.map((monitorId) => ({ pageId, monitorId }))),
-        ]),
+    // Two parameters a row.
+    ...chunksForQuery(monitorIds, 2).map((chunk) =>
+      db.insert(statusPageMonitors).values(chunk.map((monitorId) => ({ pageId, monitorId }))),
+    ),
   ];
 
   const create = Effect.fn("StatusPages.create")(function* (input: StatusPageInput) {
     yield* ensureSlugFree(input.slug);
     const now = yield* Clock.currentTimeMillis;
-    const monitorIds = yield* existingMonitors(input.monitorIds);
+    const monitorIds = yield* existingMonitorIds(db, input.monitorIds);
     const { monitorIds: _, ...fields } = input;
     const row: PageRow = { ...fields, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
     yield* batch(db, [db.insert(statusPages).values(row), ...assign(row.id, monitorIds)]).pipe(
@@ -130,7 +117,7 @@ const make = Effect.gen(function* () {
     }
     yield* ensureSlugFree(input.slug, id);
     const now = yield* Clock.currentTimeMillis;
-    const monitorIds = yield* existingMonitors(input.monitorIds);
+    const monitorIds = yield* existingMonitorIds(db, input.monitorIds);
     const { monitorIds: _, ...fields } = input;
     const row: PageRow = { ...existing, ...fields, updatedAt: now };
     yield* batch(db, [
@@ -164,44 +151,23 @@ const make = Effect.gen(function* () {
       return yield* new StatusPageNotFound();
     }
     const now = yield* Clock.currentTimeMillis;
-    const since = Math.floor(now / DAY) * DAY - (STATUS_PAGE_DAYS - 1) * DAY;
     const rows = yield* db
       .select({
         id: monitors.id,
         name: monitors.name,
         status: monitors.status,
         paused: monitors.paused,
+        countedDay: monitors.countedDay,
+        dayTotal: monitors.dayTotal,
+        dayUp: monitors.dayUp,
+        dayDegraded: monitors.dayDegraded,
       })
       .from(statusPageMonitors)
       .innerJoin(monitors, eq(monitors.id, statusPageMonitors.monitorId))
       .where(eq(statusPageMonitors.pageId, page.id))
       .orderBy(asc(monitors.name))
       .pipe(Effect.orDie);
-    const days =
-      rows.length === 0
-        ? []
-        : yield* db
-            .select({
-              monitorId: checks.monitorId,
-              // D1 binds JS numbers as REAL, so `checkedAt / DAY` would not floor: cast it.
-              day: sql<number>`cast(${checks.checkedAt} / ${DAY} as integer) * ${DAY}`.as("day"),
-              total: sql<number>`count(*)`,
-              up: sql<number>`sum(${checks.ok})`,
-              degraded: sql<number>`sum(${checks.degraded})`,
-            })
-            .from(checks)
-            .where(
-              and(
-                gte(checks.checkedAt, since),
-                inArray(
-                  checks.monitorId,
-                  rows.map((row) => row.id),
-                ),
-              ),
-            )
-            .groupBy(checks.monitorId, sql`day`)
-            .orderBy(sql`day`)
-            .pipe(Effect.orDie);
+    const days = yield* rollups.days(rows, now - (STATUS_PAGE_DAYS - 1) * DAY);
     return {
       name: page.name,
       logo: page.logo,
@@ -211,9 +177,14 @@ const make = Effect.gen(function* () {
         const history = days
           .filter((day) => day.monitorId === row.id)
           .map(({ day, total, up, degraded }) => ({ day, total, up, degraded }));
-        const total = history.reduce((sum, day) => sum + day.total, 0);
-        const up = history.reduce((sum, day) => sum + day.up, 0);
-        return { ...row, uptime: total === 0 ? null : up / total, days: history };
+        return {
+          id: row.id,
+          name: row.name,
+          status: row.status,
+          paused: row.paused,
+          uptime: uptime(history),
+          days: history,
+        };
       }),
     };
   });
