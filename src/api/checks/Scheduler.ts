@@ -14,8 +14,12 @@ import * as Probe from "./Probe.ts";
 import { takeWithinBudget } from "./budget.ts";
 import { transition } from "./transition.ts";
 
-/** Probe requests per run. A monitor reserves one per attempt it may need (`takeWithinBudget`). */
-export const MAX_PROBES_PER_RUN = 40;
+/**
+ * Probe requests per run. A monitor reserves one per attempt it may need (`takeWithinBudget`).
+ * With `MAX_DELIVERIES_PER_RUN` it leaves 10 of the 50 subrequests for redirects: a probe follows
+ * them, and each one is a subrequest of its own.
+ */
+export const MAX_PROBES_PER_RUN = 32;
 const CONCURRENCY = 10;
 
 export class Scheduler extends Context.Service<

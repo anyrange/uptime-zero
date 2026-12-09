@@ -33,12 +33,13 @@ stack signs every browser out.
 ## Checks
 
 Every minute the cron takes the unpaused monitors whose `nextCheckAt` has passed, oldest first,
-while their probe requests fit 40 (`takeWithinBudget`, `src/api/checks/budget.ts`). A monitor
+while their probe requests fit 32 (`takeWithinBudget`, `src/api/checks/budget.ts`). A monitor
 reserves its worst case, one request per attempt: a monitor with 3 retries costs 4. The run stops
 at the first monitor that does not fit rather than skipping ahead, so a costly monitor is not kept
-waiting by cheaper ones behind it. Alert deliveries take up to 8 more requests in the same run, so
-the two caps keep it under the free plan's 50 subrequests per invocation; monitors left over run in
-the next minute.
+waiting by cheaper ones behind it. Alert deliveries take up to 8 more requests in the same run, and
+a probe follows redirects, each one a subrequest of its own, so the two caps leave 10 for redirects
+under the free plan's 50 subrequests per invocation; monitors left over run in the next minute. A
+monitor is best pointed at the final URL rather than one that redirects.
 
 The run claims the monitors it took before probing them, moving their `nextCheckAt` one interval
 ahead with a single guarded update, then probes 10 at a time. A run with retries can last longer
@@ -86,7 +87,7 @@ A failing attempt is tried again up to the monitor's retries (0 to 3), 20 second
 same cron run; only the last attempt is recorded. Waiting costs no CPU, and a cron invocation may
 run for 15 minutes of wall-clock time, so the worst case (4 attempts at the 30-second timeout plus
 3 waits, about 3 minutes) fits. Each attempt is a subrequest, which is why a monitor reserves
-every retry from the run's 40 (see above), and why the run claims its monitors first.
+every retry from the run's 32 (see above), and why the run claims its monitors first.
 
 ## Notifications
 

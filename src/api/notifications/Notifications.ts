@@ -24,7 +24,7 @@ import type { AlertEvent } from "./message.ts";
 import { buildRequest } from "./providers.ts";
 
 /**
- * Sends per cron run. The run also sends up to `MAX_PROBES_PER_RUN` (40) probe requests, and the free
+ * Sends per cron run. The run also sends up to `MAX_PROBES_PER_RUN` (32) probe requests, and the free
  * plan allows 50 subrequests per invocation.
  */
 export const MAX_DELIVERIES_PER_RUN = 8;

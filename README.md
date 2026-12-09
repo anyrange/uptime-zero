@@ -56,7 +56,7 @@ See [docs/self-hosting.md](docs/self-hosting.md) for custom domains, updates, an
 | Area           | Limit                                                                                                                                                 |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Check interval | At most once per minute (1-minute cron trigger)                                                                                                       |
-| Throughput     | Up to 40 probe requests (retries included) + 8 alert deliveries per minute (fits Cloudflare's 50-subrequest free-plan cap; overflow runs next minute) |
+| Throughput     | Up to 32 probe requests (retries included) + 8 alert deliveries per minute (fits Cloudflare's 50-subrequest free-plan cap; overflow runs next minute) |
 | Probe regions  | Runs from Cloudflare's network rather than user-chosen regions                                                                                        |
 | Monitor types  | HTTP only — no DNS, TCP, or push/heartbeat monitors yet                                                                                               |
 | Accounts       | Single admin password; no teams                                                                                                                       |
