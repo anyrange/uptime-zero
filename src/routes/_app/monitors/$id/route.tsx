@@ -1,7 +1,7 @@
 // One monitor: its name, state and what it watches, pause or resume, and tabs for its overview,
-// checks (a heartbeat's pings), incidents and settings. Every tab reads the same `monitorAtom(id)` (one fetch, refreshed here).
+// checks (a heartbeat's pings), outages and settings. Every tab reads the same `monitorAtom(id)` (one fetch, refreshed here).
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { PauseIcon, PlayIcon } from "@phosphor-icons/react";
+import { MegaphoneIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link, Outlet, useParams } from "@tanstack/react-router";
 import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -61,6 +61,17 @@ function MonitorLayout() {
                 <PageDescription>{monitorSummary(monitor)}</PageDescription>
               </PageHeading>
               <PageActions>
+                {monitor.status === "down" && !monitor.paused && (
+                  // Tell status page visitors about the outage, with this monitor picked.
+                  <Button
+                    variant="outline"
+                    nativeButton={false}
+                    render={<Link to="/incidents/new" search={{ monitor: monitor.id }} />}
+                  >
+                    <MegaphoneIcon />
+                    {m.incident_declare()}
+                  </Button>
+                )}
                 <PauseButton monitor={monitor} />
               </PageActions>
             </PageHeader>
@@ -79,8 +90,8 @@ function MonitorLayout() {
                     ? m.monitor_tab_pings()
                     : m.monitor_tab_checks()}
                 </Link>
-                <Link to="/monitors/$id/incidents" params={{ id }} className={tabClass}>
-                  {m.monitor_tab_incidents()}
+                <Link to="/monitors/$id/outages" params={{ id }} className={tabClass}>
+                  {m.monitor_tab_outages()}
                 </Link>
                 <Link to="/monitors/$id/settings" params={{ id }} className={tabClass}>
                   {m.monitor_tab_settings()}

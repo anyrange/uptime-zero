@@ -24,12 +24,24 @@ export class Api extends AtomRpc.Service<Api>()("Api", {
   ),
 }) {}
 
-/** Everything that reads monitors, checks or incidents; every monitor mutation passes it. */
+/** Everything that reads monitors, checks or outages; every monitor mutation passes it. */
 export const monitorKeys = ["monitors"];
 
 export const sessionAtom = Api.query("session", undefined);
 export const monitorsAtom = Api.query("listMonitors", undefined, { reactivityKeys: monitorKeys });
-export const incidentsAtom = Api.query("listIncidents", undefined, { reactivityKeys: monitorKeys });
+export const outagesAtom = Api.query("listOutages", undefined, { reactivityKeys: monitorKeys });
+/** Incidents; they list their monitors, so monitor mutations refresh them too. */
+export const incidentKeys = ["incidents"];
+export const incidentsAtom = Api.query("listIncidents", undefined, {
+  reactivityKeys: [...incidentKeys, ...monitorKeys],
+});
+export const incidentAtom = (id: string) =>
+  Api.query("getIncident", { id }, { reactivityKeys: [...incidentKeys, ...monitorKeys] });
+/** Maintenance windows; they list their monitors, so monitor mutations refresh them too. */
+export const maintenanceKeys = ["maintenance"];
+export const maintenanceAtom = Api.query("listMaintenance", undefined, {
+  reactivityKeys: [...maintenanceKeys, ...monitorKeys],
+});
 /** The admin's status pages; they list monitors, so monitor mutations refresh them too. */
 export const statusPageKeys = ["statusPages"];
 export const statusPagesAtom = Api.query("listStatusPages", undefined, {

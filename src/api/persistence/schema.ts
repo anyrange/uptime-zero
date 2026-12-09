@@ -14,6 +14,8 @@ import {
 
 import { MonitorMethod, MonitorStatus, MonitorType } from "#/contracts/monitors.ts";
 import type { Assertion, RequestHeader } from "#/contracts/monitors.ts";
+import { IncidentImpact, IncidentState } from "#/contracts/incidents.ts";
+import type { MaintenanceSchedule } from "#/contracts/maintenance.ts";
 import type { ChannelConfig } from "#/contracts/notifications.ts";
 
 /**
@@ -62,6 +64,8 @@ export const monitors = sqliteTable(
     dayTotal: integer().notNull().default(0),
     dayUp: integer().notNull().default(0),
     dayDegraded: integer().notNull().default(0),
+    /** Today's checks made during maintenance: not in `dayTotal`, so they never count for uptime. */
+    dayMaintenance: integer().notNull().default(0),
     createdAt: integer().notNull(),
     updatedAt: integer().notNull(),
   },
@@ -83,6 +87,8 @@ export const checks = sqliteTable(
     ok: integer({ mode: "boolean" }).notNull(),
     /** Passed, but slower than the monitor's degraded threshold. */
     degraded: integer({ mode: "boolean" }).notNull().default(false),
+    /** Made during a maintenance window: opens no outage and does not count for uptime. */
+    maintenance: integer({ mode: "boolean" }).notNull().default(false),
     statusCode: integer(),
     latencyMs: integer(),
     error: text(),
@@ -105,10 +111,13 @@ export const checkDays = sqliteTable(
       .references(() => monitors.id, { onDelete: "cascade" }),
     /** UTC midnight of the day. */
     day: integer().notNull(),
+    /** Checks that count for uptime: those made outside maintenance. */
     total: integer().notNull(),
     /** Checks that passed, degraded ones included. */
     up: integer().notNull(),
     degraded: integer().notNull(),
+    /** Checks made during maintenance, apart from `total`. */
+    maintenance: integer().notNull().default(0),
   },
   (table) => [
     primaryKey({ columns: [table.monitorId, table.day] }),
@@ -116,8 +125,12 @@ export const checkDays = sqliteTable(
   ],
 );
 
-export const incidents = sqliteTable(
-  "incidents",
+/**
+ * When a monitor went down and came back, opened and resolved by its checks (`checks/transition.ts`).
+ * Incidents (`incidents`) are what the admin writes about them for status pages.
+ */
+export const outages = sqliteTable(
+  "outages",
   {
     id: text().primaryKey(),
     monitorId: text()
@@ -128,12 +141,106 @@ export const incidents = sqliteTable(
     cause: text().notNull(),
   },
   (table) => [
-    // At most one open incident per monitor, so an overlapping run cannot open a second one.
-    uniqueIndex("incidents_open_idx")
+    // At most one open outage per monitor, so an overlapping run cannot open a second one.
+    uniqueIndex("outages_open_idx")
       .on(table.monitorId)
       .where(sql`${table.resolvedAt} IS NULL`),
+    index("outages_started_idx").on(table.startedAt),
+    index("outages_monitor_started_idx").on(table.monitorId, table.startedAt),
+  ],
+);
+
+/**
+ * What the admin tells status page visitors about a problem. It shows on the pages that list one of
+ * its monitors. `state` and `resolvedAt` follow its latest update (`incidents/incident.ts`).
+ */
+export const incidents = sqliteTable(
+  "incidents",
+  {
+    id: text().primaryKey(),
+    title: text().notNull(),
+    impact: text({ enum: IncidentImpact.literals }).notNull(),
+    state: text({ enum: IncidentState.literals }).notNull(),
+    postmortemUrl: text(),
+    startedAt: integer().notNull(),
+    resolvedAt: integer(),
+    updatedAt: integer().notNull(),
+  },
+  (table) => [
     index("incidents_started_idx").on(table.startedAt),
-    index("incidents_monitor_started_idx").on(table.monitorId, table.startedAt),
+    // Status pages read open and recently resolved incidents only.
+    index("incidents_resolved_idx").on(table.resolvedAt),
+  ],
+);
+
+/** An incident's timeline, oldest first. */
+export const incidentUpdates = sqliteTable(
+  "incident_updates",
+  {
+    id: text().primaryKey(),
+    incidentId: text()
+      .notNull()
+      .references(() => incidents.id, { onDelete: "cascade" }),
+    state: text({ enum: IncidentState.literals }).notNull(),
+    message: text().notNull(),
+    createdAt: integer().notNull(),
+  },
+  (table) => [index("incident_updates_incident_idx").on(table.incidentId, table.createdAt)],
+);
+
+/** Which monitors an incident affects, and so which status pages show it. */
+export const incidentMonitors = sqliteTable(
+  "incident_monitors",
+  {
+    incidentId: text()
+      .notNull()
+      .references(() => incidents.id, { onDelete: "cascade" }),
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.incidentId, table.monitorId] }),
+    index("incident_monitors_monitor_idx").on(table.monitorId),
+  ],
+);
+
+/**
+ * Planned work. While a window is active its monitors are still checked, but a failure opens no
+ * outage and sends no alert, and their checks do not count for uptime (`maintenance/schedule.ts`).
+ */
+export const maintenanceWindows = sqliteTable(
+  "maintenance_windows",
+  {
+    id: text().primaryKey(),
+    title: text().notNull(),
+    description: text().notNull(),
+    /** Decoded with `MaintenanceSchedule` on save. */
+    schedule: text({ mode: "json" }).$type<MaintenanceSchedule>().notNull(),
+    /**
+     * When a one-off window ends; null for a weekly one, which never does. The minute cron reads
+     * only windows that have not ended, through this index.
+     */
+    endsAt: integer(),
+    createdAt: integer().notNull(),
+    updatedAt: integer().notNull(),
+  },
+  (table) => [index("maintenance_windows_ends_idx").on(table.endsAt)],
+);
+
+export const maintenanceMonitors = sqliteTable(
+  "maintenance_monitors",
+  {
+    windowId: text()
+      .notNull()
+      .references(() => maintenanceWindows.id, { onDelete: "cascade" }),
+    monitorId: text()
+      .notNull()
+      .references(() => monitors.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.windowId, table.monitorId] }),
+    index("maintenance_monitors_monitor_idx").on(table.monitorId),
   ],
 );
 
@@ -175,7 +282,7 @@ export const statusPageMonitors = sqliteTable(
 export const settings = sqliteTable("settings", {
   id: integer().primaryKey(),
   checkRetentionDays: integer().notNull(),
-  incidentRetentionDays: integer().notNull(),
+  outageRetentionDays: integer().notNull(),
   updatedAt: integer().notNull(),
 });
 
@@ -229,8 +336,8 @@ export const deliveries = sqliteTable(
   (table) => [index("deliveries_due_idx").on(table.nextAttemptAt)],
 );
 
-export const relations = defineRelations({ monitors, checks, incidents }, (r) => ({
-  incidents: {
-    monitor: r.one.monitors({ from: r.incidents.monitorId, to: r.monitors.id, optional: false }),
+export const relations = defineRelations({ monitors, checks, outages }, (r) => ({
+  outages: {
+    monitor: r.one.monitors({ from: r.outages.monitorId, to: r.monitors.id, optional: false }),
   },
 }));

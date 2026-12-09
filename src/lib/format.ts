@@ -23,6 +23,27 @@ export function formatDateTime(epochMs: number): string {
   );
 }
 
+/** Two times as one range, the shared date written once: "Dec 9, 2026, 22:00 – 23:00". */
+export function formatDateTimeRange(startMs: number, endMs: number): string {
+  return new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).formatRange(startMs, endMs);
+}
+
+/** A day of the week, 0 for Sunday, in the reader's language: "Sun". */
+export function formatWeekday(day: number): string {
+  // 2026-01-04 was a Sunday.
+  return new Intl.DateTimeFormat(getLocale(), { weekday: "short", timeZone: "UTC" }).format(
+    Date.UTC(2026, 0, 4 + day),
+  );
+}
+
+/** Items joined as a list in the reader's language: "Sun, Wed and Sat". */
+export function formatList(items: ReadonlyArray<string>): string {
+  return new Intl.ListFormat(getLocale(), { style: "short", type: "conjunction" }).format(items);
+}
+
 export function formatDate(epochMs: number): string {
   return new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(
     epochMs,

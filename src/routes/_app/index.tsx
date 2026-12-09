@@ -1,12 +1,12 @@
-// The overview: what needs attention now (open incidents), how everything is doing, and what
+// The overview: what needs attention now (open outages), how everything is doing, and what
 // was resolved this week.
 import { useAtomValue } from "@effect/atom-react";
 import { CheckCircleIcon, ClockIcon, PlusIcon, PulseIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
-import { IncidentList } from "#/components/incident-list.tsx";
 import { MonitorsTable } from "#/components/monitors-table.tsx";
+import { OutageList } from "#/components/outage-list.tsx";
 import {
   Page,
   PageActions,
@@ -35,9 +35,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "#/components/ui/empty.tsx";
-import type { Incident, MonitorSummary } from "#/contracts/monitors.ts";
+import type { MonitorSummary, Outage } from "#/contracts/monitors.ts";
 import { useRefreshEvery } from "#/lib/refresh.ts";
-import { incidentsAtom, monitorsAtom } from "#/lib/rpc.ts";
+import { monitorsAtom, outagesAtom } from "#/lib/rpc.ts";
 import { countByStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
@@ -52,14 +52,14 @@ export const Route = createFileRoute("/_app/")({
 function Overview() {
   const monitors = useAtomValue(monitorsAtom);
   useRefreshEvery(monitorsAtom);
-  useRefreshEvery(incidentsAtom);
-  // Incidents only add to the overview: monitors decide whether it can show at all.
-  const incidents = AsyncResult.getOrElse(useAtomValue(incidentsAtom), () => []);
+  useRefreshEvery(outagesAtom);
+  // Outages only add to the overview: monitors decide whether it can show at all.
+  const outages = AsyncResult.getOrElse(useAtomValue(outagesAtom), () => []);
 
   return (
     <Page>
       <ResultView result={monitors}>
-        {(summaries) => <OverviewContent summaries={summaries} incidents={incidents} />}
+        {(summaries) => <OverviewContent summaries={summaries} outages={outages} />}
       </ResultView>
     </Page>
   );
@@ -67,13 +67,13 @@ function Overview() {
 
 function OverviewContent(props: {
   readonly summaries: ReadonlyArray<MonitorSummary>;
-  readonly incidents: ReadonlyArray<Incident>;
+  readonly outages: ReadonlyArray<Outage>;
 }) {
   const now = Date.now();
   const counts = countByStatus(props.summaries.map((summary) => summary.monitor));
-  const open = props.incidents.filter((incident) => incident.resolvedAt === null);
-  const resolved = props.incidents.filter(
-    (incident) => incident.resolvedAt !== null && incident.resolvedAt >= now - WEEK,
+  const open = props.outages.filter((outage) => outage.resolvedAt === null);
+  const resolved = props.outages.filter(
+    (outage) => outage.resolvedAt !== null && outage.resolvedAt >= now - WEEK,
   );
 
   return (
@@ -142,7 +142,7 @@ function OverviewContent(props: {
               <StatValue>{counts.paused}</StatValue>
             </Stat>
             <Stat>
-              <StatLabel>{m.overview_open_incidents()}</StatLabel>
+              <StatLabel>{m.overview_open_outages()}</StatLabel>
               <StatValue>{open.length}</StatValue>
             </Stat>
           </StatStrip>
@@ -160,7 +160,7 @@ function OverviewContent(props: {
                 <EmptyRowHint>{m.overview_open_empty_description()}</EmptyRowHint>
               </EmptyRow>
             ) : (
-              <IncidentList incidents={open} now={now} />
+              <OutageList outages={open} now={now} />
             )}
           </Section>
 
@@ -185,7 +185,7 @@ function OverviewContent(props: {
                 <EmptyRowHint>{m.overview_resolved_empty_description()}</EmptyRowHint>
               </EmptyRow>
             ) : (
-              <IncidentList incidents={resolved} now={now} />
+              <OutageList outages={resolved} now={now} />
             )}
           </Section>
         </>

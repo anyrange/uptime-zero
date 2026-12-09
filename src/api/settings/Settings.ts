@@ -31,7 +31,7 @@ const make = Effect.gen(function* () {
     }
     return {
       checkRetentionDays: row.checkRetentionDays,
-      incidentRetentionDays: row.incidentRetentionDays,
+      outageRetentionDays: row.outageRetentionDays,
     };
   }).pipe(Effect.orDie, Effect.withSpan("Settings.get"));
 

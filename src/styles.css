@@ -32,6 +32,7 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-maintenance: var(--maintenance);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
@@ -73,9 +74,10 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-  /* Status: up and pending/paused. Down uses `destructive`. */
+  /* Status: up, pending/paused and maintenance. Down uses `destructive`. */
   --success: oklch(0.627 0.194 149.214);
   --warning: oklch(0.666 0.179 58.318);
+  --maintenance: oklch(0.546 0.245 262.881);
 }
 
 /* Measured from the openstatus dashboard: Tailwind's neutral scale with white hairlines. */
@@ -106,6 +108,7 @@
   --sidebar-ring: lab(48.496% 0 0);
   --success: lab(69.8839% -57.6973 38.4293);
   --warning: lab(72.9753% 26.0268 71.9428);
+  --maintenance: oklch(0.623 0.214 259.815);
 }
 
 @layer base {

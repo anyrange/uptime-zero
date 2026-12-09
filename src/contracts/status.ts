@@ -1,6 +1,7 @@
 // Status pages: public pages at `/status/<slug>`, each listing the monitors the admin picked.
 import * as Schema from "effect/Schema";
 
+import { IncidentImpact, IncidentState, IncidentUpdateInput } from "./incidents.ts";
 import { MonitorStatus, Uptime } from "./monitors.ts";
 
 /** Days of history on a status page, from daily totals kept for 90 days. */
@@ -57,11 +58,14 @@ export class StatusPageSlugTaken extends Schema.TaggedError<StatusPageSlugTaken>
 export const StatusDay = Schema.Struct({
   /** UTC midnight of the day, epoch milliseconds. */
   day: Schema.Number,
+  /** Checks that count for uptime: those made outside maintenance. */
   total: Schema.Number,
   /** Checks that passed, degraded ones included. */
   up: Schema.Number,
   /** Checks that passed but were slow. */
   degraded: Schema.Number,
+  /** Checks made during maintenance, apart from `total`. */
+  maintenance: Schema.Number,
 });
 export type StatusDay = typeof StatusDay.Type;
 
@@ -77,12 +81,55 @@ export const StatusMonitor = Schema.Struct({
 });
 export type StatusMonitor = typeof StatusMonitor.Type;
 
+/** Resolved incidents a status page lists, from the last {@link STATUS_PAGE_DAYS} days. */
+export const MAX_PAST_INCIDENTS = 10;
+
+/** An incident as visitors see it. */
+export const StatusIncident = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  impact: IncidentImpact,
+  state: IncidentState,
+  startedAt: Schema.Number,
+  resolvedAt: Schema.NullOr(Schema.Number),
+  postmortemUrl: Schema.NullOr(Schema.String),
+  /** The names of the affected monitors this page lists. */
+  monitors: Schema.Array(Schema.String),
+});
+export type StatusIncident = typeof StatusIncident.Type;
+
+/** An open incident, with its timeline. */
+export const ActiveStatusIncident = Schema.Struct({
+  ...StatusIncident.fields,
+  /** Newest first. */
+  updates: Schema.Array(Schema.Struct({ ...IncidentUpdateInput.fields, createdAt: Schema.Number })),
+});
+export type ActiveStatusIncident = typeof ActiveStatusIncident.Type;
+
+/** A maintenance window going on now or coming up, as its next occurrence. */
+export const StatusMaintenance = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  description: Schema.String,
+  startsAt: Schema.Number,
+  endsAt: Schema.Number,
+  /** The names of the monitors in it this page lists. */
+  monitors: Schema.Array(Schema.String),
+});
+export type StatusMaintenance = typeof StatusMaintenance.Type;
+
 /** A status page as visitors see it. */
 export const PublicStatusPage = Schema.Struct({
   name: Schema.String,
   logo: Schema.NullOr(Schema.String),
   showPoweredBy: Schema.Boolean,
   monitors: Schema.Array(StatusMonitor),
+  /** Open incidents, newest first. */
+  activeIncidents: Schema.Array(ActiveStatusIncident),
+  /** Maintenance going on now, then coming up, soonest first. */
+  maintenance: Schema.Array(StatusMaintenance),
+  /** Incidents resolved in the last {@link STATUS_PAGE_DAYS} days, newest first. */
+  pastIncidents: Schema.Array(StatusIncident),
   generatedAt: Schema.Number,
 });
 export type PublicStatusPage = typeof PublicStatusPage.Type;

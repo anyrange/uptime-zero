@@ -70,9 +70,11 @@ const make = Effect.gen(function* () {
       .select({
         monitorId: checks.monitorId,
         day: checkDay.as("day"),
-        total: sql<number>`count(*)`.as("total"),
-        up: sql<number>`sum(${checks.ok})`.as("up"),
-        degraded: sql<number>`sum(${checks.degraded})`.as("degraded"),
+        // Checks made during maintenance are counted apart, never for uptime.
+        total: sql<number>`count(*) - sum(${checks.maintenance})`.as("total"),
+        up: sql<number>`sum(${checks.ok} and not ${checks.maintenance})`.as("up"),
+        degraded: sql<number>`sum(${checks.degraded} and not ${checks.maintenance})`.as("degraded"),
+        maintenance: sql<number>`sum(${checks.maintenance})`.as("maintenance"),
       })
       .from(checks)
       .where(
@@ -103,6 +105,7 @@ const make = Effect.gen(function* () {
             total: sql`excluded.total`,
             up: sql`excluded.up`,
             degraded: sql`excluded.degraded`,
+            maintenance: sql`excluded.maintenance`,
           },
         });
     }
@@ -137,6 +140,7 @@ const make = Effect.gen(function* () {
                 total: checkDays.total,
                 up: checkDays.up,
                 degraded: checkDays.degraded,
+                maintenance: checkDays.maintenance,
               })
               .from(checkDays)
               .where(
