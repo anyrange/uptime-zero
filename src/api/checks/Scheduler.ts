@@ -12,6 +12,7 @@ import type { BatchQuery } from "../persistence/Database.ts";
 import { checks, deliveries, incidents, monitorChannels, monitors } from "../persistence/schema.ts";
 import * as Probe from "./Probe.ts";
 import { takeWithinBudget } from "./budget.ts";
+import { dayOf } from "./rollup.ts";
 import { transition } from "./transition.ts";
 
 /** Probe requests per run. A monitor reserves one per attempt it may need (`takeWithinBudget`). */
@@ -34,7 +35,7 @@ const make = Effect.gen(function* () {
 
   /**
    * One D1 batch per check: the check row, the incident change, the alerts it queues and the
-   * monitor's new state land together. The monitor update is guarded on the status the check started from, so a run that
+   * monitor's new state, today's counts included, land together. The monitor update is guarded on the status the check started from, so a run that
    * overlaps another one, or an edit, cannot record a stale transition.
    */
   const record = Effect.fn("Scheduler.record")(function* (
@@ -43,12 +44,15 @@ const make = Effect.gen(function* () {
     now: number,
   ) {
     const next = transition(monitor.status, result.outcome);
+    const day = dayOf(now);
+    const up = result.outcome !== "down";
+    const degraded = result.outcome === "degraded";
     const writes: Array<BatchQuery> = [
       db.insert(checks).values({
         monitorId: monitor.id,
         checkedAt: now,
-        ok: result.outcome !== "down",
-        degraded: result.outcome === "degraded",
+        ok: up,
+        degraded,
         statusCode: result.statusCode,
         latencyMs: result.latencyMs,
         error: result.error,
@@ -61,6 +65,12 @@ const make = Effect.gen(function* () {
           lastLatencyMs: result.latencyMs,
           lastError: result.error,
           nextCheckAt: now + monitor.intervalMinutes * 60_000,
+          // Counted in SQL, not from the row read before probing: a run still retrying this
+          // monitor may record its check meanwhile. A check on a new day starts them over.
+          countedDay: day,
+          dayTotal: sql`case when ${monitors.countedDay} = ${day} then ${monitors.dayTotal} else 0 end + 1`,
+          dayUp: sql`case when ${monitors.countedDay} = ${day} then ${monitors.dayUp} else 0 end + ${up ? 1 : 0}`,
+          dayDegraded: sql`case when ${monitors.countedDay} = ${day} then ${monitors.dayDegraded} else 0 end + ${degraded ? 1 : 0}`,
         })
         .where(and(eq(monitors.id, monitor.id), eq(monitors.status, monitor.status))),
     ];

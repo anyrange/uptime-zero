@@ -58,8 +58,8 @@ function Overview({ detail }: { readonly detail: MonitorDetail }) {
 
       <StatStrip>
         <Stat>
-          <StatLabel>{m.monitor_uptime_24h()}</StatLabel>
-          <StatValue>{percent(detail.uptime24h)}</StatValue>
+          <StatLabel>{m.monitor_uptime_today()}</StatLabel>
+          <StatValue>{percent(detail.uptimeToday)}</StatValue>
         </Stat>
         <Stat>
           <StatLabel>{m.monitor_uptime_7d()}</StatLabel>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  countedToday,
   DAY,
   MAX_ROLLUP_DAYS_PER_RUN,
   pruneBefore,
@@ -11,9 +12,9 @@ import {
   uptime,
 } from "./rollup.ts";
 
-// 2026-12-09 03:17 UTC, when the daily cron runs.
+// 2026-12-09 00:10 UTC, when the daily cron runs.
 const today = Date.UTC(2026, 11, 9);
-const now = today + 3 * 3_600_000 + 17 * 60_000;
+const now = today + 10 * 60_000;
 
 describe("rollupWindow", () => {
   it("rolls up from the day of the oldest unrolled check up to today", () => {
@@ -90,5 +91,18 @@ describe("uptime", () => {
   it("is null without checks", () => {
     expect(uptime([])).toBeNull();
     expect(uptime(days, today + DAY)).toBeNull();
+  });
+});
+
+describe("countedToday", () => {
+  const count = { countedDay: today, dayTotal: 10, dayUp: 9, dayDegraded: 2 };
+
+  it("is today's totals while the counts are today's", () => {
+    expect(countedToday(count, now)).toEqual({ day: today, total: 10, up: 9, degraded: 2 });
+  });
+
+  it("is nothing once the day is over, until the next check starts them over", () => {
+    expect(countedToday(count, now + DAY)).toBeUndefined();
+    expect(countedToday({ ...count, countedDay: 0, dayTotal: 0 }, now)).toBeUndefined();
   });
 });

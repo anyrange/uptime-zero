@@ -22,7 +22,7 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
   and response time; mark slow but passing checks as degraded.
 - **Automatic incidents:** retry a failing check up to 3 times, open an incident when it still
   fails and resolve it on recovery.
-- **Uptime and latency:** inspect 24-hour, 7-day, and 30-day uptime, latency percentiles
+- **Uptime and latency:** inspect today's, 7-day, and 30-day uptime, latency percentiles
   (`p50`/`p90`/`p95`/`p99`), and recent checks for each monitor.
 - **Public status pages:** publish one or more status pages at `/status/<slug>` with custom titles,
   logos, chosen monitors, and 30-day uptime bars read from daily totals, so a page view stays
