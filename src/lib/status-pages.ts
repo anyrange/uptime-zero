@@ -1,9 +1,9 @@
-// Status page form helpers: a fresh page, the address a name suggests, reading a logo file, and
-// what a save came to.
+// Status page helpers: a fresh page, the address a name suggests, reading a logo file, what a save
+// came to, and the links and snippets that share a page.
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 
-import { MAX_LOGO_LENGTH } from "#/contracts/status.ts";
+import { MAX_LOGO_LENGTH, statusPageFilePath, statusPagePath } from "#/contracts/status.ts";
 import type { StatusPageInput } from "#/contracts/status.ts";
 
 export const newStatusPage: StatusPageInput = {
@@ -14,9 +14,6 @@ export const newStatusPage: StatusPageInput = {
   showPoweredBy: true,
   monitorIds: [],
 };
-
-/** Where a page answers, relative to the site. */
-export const statusPagePath = (slug: string) => `/status/${slug}`;
 
 /** The slug a page name suggests: "Acme API (EU)" becomes "acme-api-eu". */
 export function slugFromName(name: string): string {
@@ -65,4 +62,26 @@ export function saveResult(exit: Exit.Exit<unknown, unknown>): StatusPageSaveRes
     error._tag === "StatusPageSlugTaken"
     ? "slug-taken"
     : "failed";
+}
+
+/** `text` inside a double-quoted HTML attribute. */
+const escapeAttribute = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+
+/**
+ * A page's public addresses on `origin`, and the badge as Markdown and as HTML for other sites, each
+ * linking to the page. `alt` is the badge's text for screen readers.
+ */
+export function shareLinks(origin: string, slug: string, alt: string) {
+  const page = `${origin}${statusPagePath(slug)}`;
+  const badge = `${origin}${statusPageFilePath(slug, "badge")}`;
+  return {
+    page,
+    feed: `${origin}${statusPageFilePath(slug, "feed")}`,
+    summary: `${origin}${statusPageFilePath(slug, "summary")}`,
+    badge,
+    // Markdown has no escape for `]` in link text that every renderer honours, so it is dropped.
+    markdown: `[![${alt.replaceAll(/[[\]]/g, "")}](${badge})](${page})`,
+    html: `<a href="${escapeAttribute(page)}"><img src="${escapeAttribute(badge)}" alt="${escapeAttribute(alt)}"></a>`,
+  };
 }
