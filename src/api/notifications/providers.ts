@@ -1,8 +1,8 @@
-// Which provider module builds a channel's request. The registry is keyed by every provider of
-// `ChannelConfig`, so a provider without a module does not compile.
-import type { ChannelConfig, ChannelConfigOf, ChannelProvider } from "#/contracts/notifications.ts";
+// Which provider module builds a channel's request. `ChannelConfig.match` needs a handler for every
+// provider of the union, so a provider without a module does not compile.
+import { ChannelConfig } from "#/contracts/notifications.ts";
 
-import type { AlertEvent, OutgoingRequest } from "./message.ts";
+import type { AlertEvent } from "./message.ts";
 import * as discord from "./providers/discord.ts";
 import * as googleChat from "./providers/google-chat.ts";
 import * as gotify from "./providers/gotify.ts";
@@ -14,33 +14,17 @@ import * as teams from "./providers/teams.ts";
 import * as telegram from "./providers/telegram.ts";
 import * as webhook from "./providers/webhook.ts";
 
-/** What a provider module exports. */
-interface Provider<P extends ChannelProvider> {
-  readonly buildRequest: (config: ChannelConfigOf<P>, event: AlertEvent) => OutgoingRequest;
-}
-
-type Providers = { readonly [P in ChannelProvider]: Provider<P> };
-
-const providers: Providers = {
-  discord,
-  slack,
-  teams,
-  "google-chat": googleChat,
-  telegram,
-  ntfy,
-  pushover,
-  gotify,
-  resend,
-  webhook,
-};
-
-/** Takes the provider apart from its config so the module and the config are typed together. */
-const build = <P extends ChannelProvider>(
-  provider: P,
-  config: ChannelConfigOf<P>,
-  event: AlertEvent,
-) => providers[provider].buildRequest(config, event);
-
 /** The request that delivers `event` to a channel. */
 export const buildRequest = (config: ChannelConfig, event: AlertEvent) =>
-  build(config.provider, config, event);
+  ChannelConfig.match(config, {
+    discord: (config) => discord.buildRequest(config, event),
+    slack: (config) => slack.buildRequest(config, event),
+    teams: (config) => teams.buildRequest(config, event),
+    "google-chat": (config) => googleChat.buildRequest(config, event),
+    telegram: (config) => telegram.buildRequest(config, event),
+    ntfy: (config) => ntfy.buildRequest(config, event),
+    pushover: (config) => pushover.buildRequest(config, event),
+    gotify: (config) => gotify.buildRequest(config, event),
+    resend: (config) => resend.buildRequest(config, event),
+    webhook: (config) => webhook.buildRequest(config, event),
+  });

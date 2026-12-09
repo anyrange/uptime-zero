@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import { buildRequest } from "./discord.ts";
-import { down } from "./fixtures.ts";
+import { down, jsonBody } from "./fixtures.ts";
 
 describe("discord", () => {
   it("posts an embed coloured by status", () => {
@@ -10,7 +10,7 @@ describe("discord", () => {
       down,
     );
     expect(request.url).toBe("https://discord.com/api/webhooks/1/x");
-    expect(request.body).toEqual({
+    expect(jsonBody(request)).toEqual({
       embeds: [
         {
           title: "API is down",

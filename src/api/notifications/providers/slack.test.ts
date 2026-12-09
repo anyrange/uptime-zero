@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, monitor } from "./fixtures.ts";
+import { down, jsonBody, monitor } from "./fixtures.ts";
 import { buildRequest } from "./slack.ts";
 
 describe("slack", () => {
@@ -10,7 +10,7 @@ describe("slack", () => {
       { ...down, monitor: { ...monitor, name: "A&B <api>" } },
     );
     expect(request.url).toBe("https://hooks.slack.com/services/T/B/x");
-    expect(request.body).toMatchObject({
+    expect(jsonBody(request)).toMatchObject({
       text: "🔴 A&amp;B &lt;api&gt; is down",
       attachments: [
         {

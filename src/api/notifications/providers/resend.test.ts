@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down } from "./fixtures.ts";
+import { down, jsonBody } from "./fixtures.ts";
 import { buildRequest } from "./resend.ts";
 
 describe("resend", () => {
@@ -9,8 +9,8 @@ describe("resend", () => {
       { provider: "resend", apiKey: "re_1", from: "Up <a@example.com>", to: "ops@example.com" },
       down,
     );
-    expect(request.headers).toEqual({ authorization: "Bearer re_1" });
-    expect(request.body).toEqual({
+    expect(request.headers).toMatchObject({ authorization: "Bearer re_1" });
+    expect(jsonBody(request)).toEqual({
       from: "Up <a@example.com>",
       to: ["ops@example.com"],
       subject: "API is down",

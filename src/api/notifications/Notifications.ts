@@ -1,6 +1,7 @@
 // Notification channels and the alerts they send. A status change queues one delivery per
 // channel in the same batch as the change (Scheduler.ts); `deliverDue` sends them after the checks
-// in the same cron run, and a failed send is retried with backoff.
+// in the same cron run. A send the provider may accept later is retried with backoff; one it
+// refused for good is dropped.
 import { asc, eq, inArray, lte } from "drizzle-orm";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -8,9 +9,9 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { ChannelNotFound, DeliveryFailed } from "#/contracts/notifications.ts";
 import type { Channel, ChannelConfig, ChannelInput } from "#/contracts/notifications.ts";
@@ -18,6 +19,7 @@ import type { Channel, ChannelConfig, ChannelInput } from "#/contracts/notificat
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { channels, deliveries, monitorChannels, monitors } from "../persistence/schema.ts";
+import { DeliveryUnavailable, refusal } from "./delivery.ts";
 import type { AlertEvent } from "./message.ts";
 import { buildRequest } from "./providers.ts";
 
@@ -29,6 +31,7 @@ export const MAX_DELIVERIES_PER_RUN = 8;
 /** After this many failed sends the alert is dropped: by then it is hours old. */
 const MAX_ATTEMPTS = 8;
 const SEND_TIMEOUT_MS = 10_000;
+const USER_AGENT = "UptimeZero/2 (+https://github.com/anyrange/uptime-zero)";
 const HOUR = 3_600_000;
 
 /** 30 s after the first failure, doubling, at most an hour. */
@@ -59,39 +62,40 @@ export class Notifications extends Context.Service<
 
 const make = Effect.gen(function* () {
   const db = yield* Db;
-  const client = yield* HttpClient.HttpClient;
+  const client = (yield* HttpClient.HttpClient).pipe(
+    HttpClient.mapRequest(HttpClientRequest.setHeader("user-agent", USER_AGENT)),
+  );
 
   /**
-   * One JSON POST to the provider. The failure names what went wrong without the request: webhook
-   * URLs (Slack, Teams, Google Chat, Telegram's bot path) and headers carry credentials, and the
-   * reason reaches logs and the admin's screen.
+   * Delivers one alert. Fails with `DeliveryRejected` when the provider refused it for good and with
+   * `DeliveryUnavailable` when a later attempt may get through; neither names the request.
    */
-  const send = Effect.fn("Notifications.send")(function* (
-    config: ChannelConfig,
-    event: AlertEvent,
-  ) {
-    const outgoing = buildRequest(config, event);
-    const request = HttpClientRequest.post(outgoing.url).pipe(
-      HttpClientRequest.setHeaders({
-        ...outgoing.headers,
-        "user-agent": "UptimeZero/2 (+https://github.com/anyrange/uptime-zero)",
-      }),
-      HttpClientRequest.bodyJsonUnsafe(outgoing.body),
-    );
-    const response = yield* client.execute(request).pipe(
-      Effect.timeoutOption(Duration.millis(SEND_TIMEOUT_MS)),
-      Effect.mapError(() => new DeliveryFailed({ reason: `Could not reach ${config.provider}` })),
-    );
-    if (Option.isNone(response)) {
-      return yield* new DeliveryFailed({ reason: `No answer within ${SEND_TIMEOUT_MS / 1000} s` });
-    }
-    const { status } = response.value;
-    if (status < 200 || status >= 300) {
-      // Providers explain a refusal in the body (a wrong chat id, a deleted webhook).
-      const text = yield* response.value.text.pipe(Effect.orElseSucceed(() => ""));
-      return yield* new DeliveryFailed({ reason: `HTTP ${status} ${text.slice(0, 200)}`.trim() });
-    }
-  });
+  const send = Effect.fn("Notifications.send")(
+    function* (config: ChannelConfig, event: AlertEvent) {
+      const response = yield* client
+        .execute(buildRequest(config, event))
+        .pipe(
+          Effect.mapError(
+            () => new DeliveryUnavailable({ reason: `Could not reach ${config.provider}` }),
+          ),
+        );
+      yield* HttpClientResponse.matchStatus(response, {
+        "2xx": () => Effect.void,
+        orElse: (refused) =>
+          refused.text.pipe(
+            Effect.orElseSucceed(() => ""),
+            Effect.flatMap((body) => Effect.fail(refusal(refused.status, body))),
+          ),
+      });
+    },
+    Effect.timeoutOrElse({
+      duration: Duration.millis(SEND_TIMEOUT_MS),
+      orElse: () =>
+        Effect.fail(
+          new DeliveryUnavailable({ reason: `No answer within ${SEND_TIMEOUT_MS / 1000} s` }),
+        ),
+    }),
+  );
 
   const assignments = (channelIds?: ReadonlyArray<string>) =>
     db
@@ -191,7 +195,9 @@ const make = Effect.gen(function* () {
   const test = Effect.fn("Notifications.test")(function* (id: string) {
     const row = yield* find(id);
     const at = yield* Clock.currentTimeMillis;
-    yield* send(row.config, { kind: "test", channelName: row.name, at });
+    yield* send(row.config, { kind: "test", channelName: row.name, at }).pipe(
+      Effect.mapError((error) => new DeliveryFailed({ reason: error.reason })),
+    );
   });
 
   const deliverDue = Effect.fn("Notifications.deliverDue")(function* (now: number) {
@@ -221,27 +227,34 @@ const make = Effect.gen(function* () {
         }).pipe(
           Effect.andThen(done),
           Effect.as(true),
-          Effect.catchTag("DeliveryFailed", (error) => {
-            const attempts = delivery.attempts + 1;
-            if (attempts >= MAX_ATTEMPTS) {
-              return Effect.logWarning("Dropped an alert after repeated failures", {
+          Effect.catchTags({
+            DeliveryRejected: (error) =>
+              Effect.logWarning("Dropped an alert the provider rejected", {
                 deliveryId: delivery.id,
                 reason: error.reason,
-              }).pipe(Effect.andThen(done), Effect.as(false));
-            }
-            return Effect.logInfo("Alert will be retried", {
-              deliveryId: delivery.id,
-              attempts,
-              reason: error.reason,
-            }).pipe(
-              Effect.andThen(
-                db
-                  .update(deliveries)
-                  .set({ attempts, nextAttemptAt: now + retryDelay(attempts) })
-                  .where(eq(deliveries.id, delivery.id)),
-              ),
-              Effect.as(false),
-            );
+              }).pipe(Effect.andThen(done), Effect.as(false)),
+            DeliveryUnavailable: (error) => {
+              const attempts = delivery.attempts + 1;
+              if (attempts >= MAX_ATTEMPTS) {
+                return Effect.logWarning("Dropped an alert after repeated failures", {
+                  deliveryId: delivery.id,
+                  reason: error.reason,
+                }).pipe(Effect.andThen(done), Effect.as(false));
+              }
+              return Effect.logInfo("Alert will be retried", {
+                deliveryId: delivery.id,
+                attempts,
+                reason: error.reason,
+              }).pipe(
+                Effect.andThen(
+                  db
+                    .update(deliveries)
+                    .set({ attempts, nextAttemptAt: now + retryDelay(attempts) })
+                    .where(eq(deliveries.id, delivery.id)),
+                ),
+                Effect.as(false),
+              );
+            },
           }),
           // A database failure for one alert must not stop the others; it is retried next run.
           Effect.catchCause((cause) =>

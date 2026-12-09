@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down } from "./fixtures.ts";
+import { down, jsonBody } from "./fixtures.ts";
 import { buildRequest } from "./gotify.ts";
 
 describe("gotify", () => {
@@ -10,7 +10,7 @@ describe("gotify", () => {
       down,
     );
     expect(request.url).toBe("https://push.example.com/gotify/message");
-    expect(request.headers).toEqual({ "x-gotify-key": "A1" });
-    expect(request.body).toMatchObject({ title: "API is down", priority: 8 });
+    expect(request.headers).toMatchObject({ "x-gotify-key": "A1" });
+    expect(jsonBody(request)).toMatchObject({ title: "API is down", priority: 8 });
   });
 });

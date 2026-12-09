@@ -1,6 +1,8 @@
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+
 import type { WebhookConfig } from "#/contracts/channels/webhook.ts";
 
-import type { AlertEvent, OutgoingRequest } from "../message.ts";
+import type { AlertEvent } from "../message.ts";
 
 /** The JSON a plain webhook receives: stable field names for whoever parses it. */
 const body = (event: AlertEvent) =>
@@ -14,8 +16,10 @@ const body = (event: AlertEvent) =>
         at: new Date(event.at).toISOString(),
       };
 
-export const buildRequest = (config: WebhookConfig, event: AlertEvent): OutgoingRequest => ({
-  url: config.url,
-  headers: Object.fromEntries(config.headers.map((header) => [header.name, header.value])),
-  body: body(event),
-});
+export const buildRequest = (config: WebhookConfig, event: AlertEvent) =>
+  HttpClientRequest.post(config.url).pipe(
+    HttpClientRequest.setHeaders(
+      Object.fromEntries(config.headers.map((header) => [header.name, header.value])),
+    ),
+    HttpClientRequest.bodyJsonUnsafe(body(event)),
+  );

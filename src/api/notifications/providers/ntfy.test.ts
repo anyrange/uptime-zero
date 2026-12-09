@@ -1,14 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, up } from "./fixtures.ts";
+import { down, jsonBody, up } from "./fixtures.ts";
 import { buildRequest } from "./ntfy.ts";
 
 describe("ntfy", () => {
   it("publishes to ntfy.sh by default, at high priority when down", () => {
     const request = buildRequest({ provider: "ntfy", topic: "ops-alerts" }, down);
     expect(request.url).toBe("https://ntfy.sh/");
-    expect(request.headers).toEqual({});
-    expect(request.body).toMatchObject({
+    expect(request.headers).not.toHaveProperty("authorization");
+    expect(jsonBody(request)).toMatchObject({
       topic: "ops-alerts",
       title: "API is down",
       priority: 4,
@@ -23,7 +23,7 @@ describe("ntfy", () => {
       up,
     );
     expect(request.url).toBe("https://ntfy.example.com/");
-    expect(request.headers).toEqual({ authorization: "Bearer tk_1" });
-    expect(request.body).toMatchObject({ priority: 3, tags: ["white_check_mark"] });
+    expect(request.headers).toMatchObject({ authorization: "Bearer tk_1" });
+    expect(jsonBody(request)).toMatchObject({ priority: 3, tags: ["white_check_mark"] });
   });
 });

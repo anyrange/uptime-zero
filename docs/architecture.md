@@ -65,14 +65,21 @@ monitors:
 The channel's settings are one JSON column checked by the `ChannelConfig` union, so a provider
 needs no migration. Each provider is one module on each side: its config schema in
 `src/contracts/channels/`, its `buildRequest` in `src/api/notifications/providers/`, and its form
-fields in `src/components/channel-form/`. Registries keyed by the provider tie them together, so a
-provider missing a module does not compile. `buildRequest` turns a channel and an alert into one
-JSON POST, with the colour, icon or priority of the status, using the alert's words from
-`message.ts`; it is pure and tested next to each provider. After the
-checks, the same cron sends up to 8 due deliveries, oldest first, one request each. A sent one is
-deleted; a failed one is retried after 30 seconds, doubling up to an hour, and dropped with a log
-line after 8 attempts. Errors never include the target URL or headers, since webhook URLs and
-headers carry credentials. "Send test" calls the same sender directly.
+fields in `src/components/channel-form/`. The server picks the module with the tagged union's own
+`ChannelConfig.match`, and the form with a registry keyed by the provider, so a provider missing a
+module does not compile. `buildRequest` turns a channel and an alert into an Effect
+`HttpClientRequest`, one JSON POST with the colour, icon or priority of the status, using the
+alert's words from `message.ts`; it is pure and tested next to each provider.
+
+`Notifications.send` runs the request through Effect's `HttpClient` with a 10-second timeout. A
+2xx is delivered. A 4xx other than 408 and 429 is `DeliveryRejected` (a revoked webhook, a wrong
+token): the provider will refuse it again. Anything else, a 5xx, 408, 429, a network failure or the
+timeout, is `DeliveryUnavailable` (`delivery.ts`). After the checks, the same cron sends up to 8 due
+deliveries, oldest first, one request each. A sent one is deleted; a rejected one is dropped at
+once with a log line; an unavailable one is retried after 30 seconds, doubling up to an hour, and
+dropped with a log line after 8 attempts. Errors name the provider's answer, never the target URL
+or headers, since webhook URLs and headers carry credentials. "Send test" calls the same sender
+directly and shows either failure's reason as `DeliveryFailed`.
 
 ## Auth
 

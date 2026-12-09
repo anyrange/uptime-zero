@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { monitor, up } from "./fixtures.ts";
+import { jsonBody, monitor, up } from "./fixtures.ts";
 import { buildRequest } from "./webhook.ts";
 
 describe("webhook", () => {
@@ -13,8 +13,8 @@ describe("webhook", () => {
       },
       up,
     );
-    expect(request.headers).toEqual({ Authorization: "Bearer t" });
-    expect(request.body).toEqual({
+    expect(request.headers).toMatchObject({ authorization: "Bearer t" });
+    expect(jsonBody(request)).toEqual({
       event: "monitor.up",
       monitor,
       status: "up",

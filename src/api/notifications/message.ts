@@ -1,4 +1,4 @@
-// What an alert says, shared by every provider in `providers/`: pure, so the payloads are tested
+// What an alert says, shared by every provider in `providers/`: pure, so the requests are tested
 // without the network. The words are English: they leave the app for chat tools that have no
 // locale to match.
 export type AlertEvent =
@@ -11,13 +11,6 @@ export type AlertEvent =
       readonly cause: string | null;
     }
   | { readonly kind: "test"; readonly channelName: string; readonly at: number };
-
-/** One JSON POST to a provider. */
-export interface OutgoingRequest {
-  readonly url: string;
-  readonly headers: Readonly<Record<string, string>>;
-  readonly body: unknown;
-}
 
 /** Where an alert stands: picks each provider's colour, icon and priority. */
 type Tone = "down" | "up" | "test";
