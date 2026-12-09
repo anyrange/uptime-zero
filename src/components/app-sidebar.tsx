@@ -8,7 +8,6 @@ import {
   GearIcon,
   MegaphoneIcon,
   PlusIcon,
-  PulseIcon,
   SquaresFourIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
@@ -79,15 +78,6 @@ export function AppSidebar() {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={matchRoute({ to: "/monitors" }) !== false}
-                  render={<Link to="/monitors" />}
-                >
-                  <PulseIcon />
-                  <span>{m.nav_monitors()}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
                   isActive={matchRoute({ to: "/outages" }) !== false}
                   render={<Link to="/outages" />}
                 >
@@ -136,7 +126,12 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>{m.nav_monitors_count({ count: monitors.length })}</SidebarGroupLabel>
+          <SidebarGroupLabel
+            render={<Link to="/monitors" />}
+            className="hover:text-sidebar-foreground"
+          >
+            {m.nav_monitors_count({ count: monitors.length })}
+          </SidebarGroupLabel>
           <SidebarGroupAction title={m.monitor_new()} render={<Link to="/monitors/new" />}>
             <PlusIcon />
             <span className="sr-only">{m.monitor_new()}</span>
