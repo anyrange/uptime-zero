@@ -1,7 +1,13 @@
 // A public status page. Anyone can open an enabled one: its name and logo, an overall banner, then
 // each listed service with 30 days of daily bars (DESIGN.md, "Status banner").
 import { useAtomValue } from "@effect/atom-react";
-import { CheckIcon, MagnifyingGlassIcon, MinusIcon, XIcon } from "@phosphor-icons/react";
+import {
+  CheckIcon,
+  ExclamationMarkIcon,
+  MagnifyingGlassIcon,
+  MinusIcon,
+  XIcon,
+} from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -126,7 +132,9 @@ function Frame(props: {
 function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
   const live = page.monitors.filter((monitor) => !monitor.paused);
   const down = live.filter((monitor) => monitor.status === "down").length;
-  const tone = page.monitors.length === 0 ? "none" : down > 0 ? "down" : "up";
+  const degraded = live.filter((monitor) => monitor.status === "degraded").length;
+  const tone =
+    page.monitors.length === 0 ? "none" : down > 0 ? "down" : degraded > 0 ? "degraded" : "up";
   return (
     <Frame brand={page} showPoweredBy={page.showPoweredBy}>
       <div className="flex flex-col gap-1">
@@ -137,6 +145,7 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
         className={cn(
           "flex items-center gap-3 rounded-lg border p-3",
           tone === "up" && "border-success/20 bg-success/10",
+          tone === "degraded" && "border-warning/20 bg-warning/10",
           tone === "down" && "border-destructive/20 bg-destructive/10",
         )}
       >
@@ -144,24 +153,25 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
           className={cn(
             "grid size-7 shrink-0 place-items-center rounded-full text-background",
             tone === "up" && "bg-success",
+            tone === "degraded" && "bg-warning",
             tone === "down" && "bg-destructive",
             tone === "none" && "bg-muted-foreground",
           )}
         >
-          {tone === "down" ? (
-            <XIcon weight="bold" className="size-4" />
-          ) : tone === "up" ? (
-            <CheckIcon weight="bold" className="size-4" />
-          ) : (
+          {tone === "none" ? (
             <MinusIcon weight="bold" className="size-4" />
+          ) : (
+            <StatusIcon status={tone} className="size-4" />
           )}
         </span>
         <strong className="flex-1 text-xl font-semibold">
           {tone === "down"
             ? m.status_page_some_down({ count: down })
-            : tone === "up"
-              ? m.status_page_all_up()
-              : m.status_page_empty_title()}
+            : tone === "degraded"
+              ? m.status_page_some_degraded({ count: degraded })
+              : tone === "up"
+                ? m.status_page_all_up()
+                : m.status_page_empty_title()}
         </strong>
         <time
           dateTime={new Date(page.generatedAt).toISOString()}
@@ -189,6 +199,7 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
 
 const iconClass: Record<DisplayStatus, string> = {
   up: "bg-success",
+  degraded: "bg-warning",
   down: "bg-destructive",
   pending: "bg-muted-foreground",
   paused: "bg-warning",
@@ -212,13 +223,7 @@ function ServiceRow({ monitor, now }: { readonly monitor: StatusMonitor; readonl
               iconClass[status],
             )}
           >
-            {status === "down" ? (
-              <XIcon weight="bold" className="size-2.5" />
-            ) : status === "up" ? (
-              <CheckIcon weight="bold" className="size-2.5" />
-            ) : (
-              <MinusIcon weight="bold" className="size-2.5" />
-            )}
+            <StatusIcon status={status} className="size-2.5" />
           </span>
         </span>
       </div>
@@ -229,4 +234,18 @@ function ServiceRow({ monitor, now }: { readonly monitor: StatusMonitor; readonl
       </div>
     </section>
   );
+}
+
+/** The glyph inside a status circle: a check, a mark for degraded, a cross, or a dash. */
+function StatusIcon(props: { readonly status: DisplayStatus; readonly className: string }) {
+  switch (props.status) {
+    case "up":
+      return <CheckIcon weight="bold" className={props.className} />;
+    case "degraded":
+      return <ExclamationMarkIcon weight="bold" className={props.className} />;
+    case "down":
+      return <XIcon weight="bold" className={props.className} />;
+    default:
+      return <MinusIcon weight="bold" className={props.className} />;
+  }
 }

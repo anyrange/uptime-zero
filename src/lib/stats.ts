@@ -1,5 +1,5 @@
 // Numbers the screens derive from what the API returns.
-import type { Check, Monitor, MonitorStatus } from "#/contracts/monitors.ts";
+import type { Check, CheckOutcome, Monitor, MonitorStatus } from "#/contracts/monitors.ts";
 
 /** A paused monitor shows as paused whatever its last status was. */
 export type DisplayStatus = MonitorStatus | "paused";
@@ -9,9 +9,18 @@ export const displayStatus = (monitor: {
   readonly paused: boolean;
 }): DisplayStatus => (monitor.paused ? "paused" : monitor.status);
 
+export const checkStatus = (check: Check): CheckOutcome =>
+  check.ok ? (check.degraded ? "degraded" : "up") : "down";
+
 /** How many monitors are in each state. */
 export function countByStatus(monitors: ReadonlyArray<Monitor>): Record<DisplayStatus, number> {
-  const counts: Record<DisplayStatus, number> = { up: 0, down: 0, pending: 0, paused: 0 };
+  const counts: Record<DisplayStatus, number> = {
+    up: 0,
+    degraded: 0,
+    down: 0,
+    pending: 0,
+    paused: 0,
+  };
   for (const monitor of monitors) {
     counts[displayStatus(monitor)] += 1;
   }

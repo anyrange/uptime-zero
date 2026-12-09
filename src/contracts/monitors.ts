@@ -9,12 +9,36 @@ export const MIN_TIMEOUT_MS = 1000;
 /** A free-plan Worker waits on the network for free, but a slow target holds up the whole run. */
 export const MAX_TIMEOUT_MS = 30_000;
 
-export const MonitorMethod = Schema.Literals(["GET", "HEAD"]);
+export const MonitorMethod = Schema.Literals([
+  "GET",
+  "HEAD",
+  "POST",
+  "PUT",
+  "PATCH",
+  "DELETE",
+  "OPTIONS",
+]);
 export type MonitorMethod = typeof MonitorMethod.Type;
 
-/** `pending` until the first check; a paused monitor keeps the status it had. */
-export const MonitorStatus = Schema.Literals(["pending", "up", "down"]);
+/** Methods that send no request body. */
+export const isBodilessMethod = (method: MonitorMethod) => method === "GET" || method === "HEAD";
+
+/**
+ * `pending` until the first check; a paused monitor keeps the status it had. `degraded` passed
+ * every assertion but answered slower than the monitor's threshold: it counts as up for uptime and
+ * incidents, and only shows in the UI.
+ */
+export const MonitorStatus = Schema.Literals(["pending", "up", "degraded", "down"]);
 export type MonitorStatus = typeof MonitorStatus.Type;
+
+/** What one check concluded. */
+export type CheckOutcome = "up" | "degraded" | "down";
+
+export const MAX_RETRIES = 3;
+export const MAX_HEADERS = 20;
+export const MAX_ASSERTIONS = 10;
+/** A request body is sent with every check; keep it a probe, not an upload. */
+export const MAX_REQUEST_BODY_LENGTH = 16_384;
 
 export const isHttpUrl = Schema.makeFilter<string>((value) => {
   if (!URL.canParse(value)) {
@@ -23,6 +47,61 @@ export const isHttpUrl = Schema.makeFilter<string>((value) => {
   const { protocol } = new URL(value);
   return protocol === "http:" || protocol === "https:";
 });
+
+/**
+ * A request header. It may carry credentials, so it is never logged or written into an error.
+ * The name is an HTTP token and the value has no line breaks, so `fetch` cannot reject it.
+ */
+export const RequestHeader = Schema.Struct({
+  name: Schema.Trimmed.check(
+    Schema.isPattern(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/),
+    Schema.isMaxLength(256),
+  ),
+  value: Schema.String.check(Schema.isPattern(/^[^\r\n]*$/), Schema.isMaxLength(2048)),
+});
+export type RequestHeader = typeof RequestHeader.Type;
+
+/** A dotted path into a JSON body: `data.status`, `items.0.id`. */
+export const JsonPath = Schema.Trimmed.check(
+  Schema.isPattern(/^[^.\s]+(?:\.[^.\s]+)*$/),
+  Schema.isMaxLength(256),
+);
+
+const StatusCode = Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 599 }));
+const AssertionText = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(1024));
+
+/**
+ * One rule a response must pass to count as up. Without a status rule, 2xx and 3xx pass.
+ * Body rules make the check read the response body (up to 1 MB).
+ */
+export const Assertion = Schema.Union([
+  /** The final status, after redirects, is from `min` to `max`; equal bounds mean "equals". */
+  Schema.Struct({ type: Schema.Literal("status"), min: StatusCode, max: StatusCode }).check(
+    Schema.makeFilter((rule) => rule.min <= rule.max),
+  ),
+  Schema.Struct({
+    type: Schema.Literal("body"),
+    operator: Schema.Literals(["contains", "not-contains"]),
+    value: AssertionText,
+  }),
+  /**
+   * The value at `path` equals `value`: a string compares as is, anything else as its JSON text,
+   * so `true`, `42` and `null` match those values.
+   */
+  Schema.Struct({ type: Schema.Literal("json"), path: JsonPath, value: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("latency"),
+    belowMs: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_TIMEOUT_MS })),
+  }),
+]);
+export type Assertion = typeof Assertion.Type;
+export type AssertionType = Assertion["type"];
+
+/** GET and HEAD requests carry no body. */
+export const bodyFitsMethod = Schema.makeFilter(
+  (input: { readonly method: MonitorMethod; readonly body: string | null }) =>
+    input.body === null || !isBodilessMethod(input.method),
+);
 
 /**
  * What a person sets on a monitor. Checks carry no custom messages: the form names each invalid
@@ -38,7 +117,18 @@ export const MonitorInput = Schema.Struct({
   timeoutMs: Schema.Int.check(
     Schema.isBetween({ minimum: MIN_TIMEOUT_MS, maximum: MAX_TIMEOUT_MS }),
   ),
-});
+  headers: Schema.Array(RequestHeader).check(Schema.isMaxLength(MAX_HEADERS)),
+  /** Sent as is; only with a method that has a body. */
+  body: Schema.NullOr(Schema.String.check(Schema.isMaxLength(MAX_REQUEST_BODY_LENGTH))),
+  /** Every rule must pass. */
+  assertions: Schema.Array(Assertion).check(Schema.isMaxLength(MAX_ASSERTIONS)),
+  /** Failed checks run again this many times before the failure counts. */
+  retries: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: MAX_RETRIES })),
+  /** A passing check slower than this is degraded; `null` never degrades. */
+  degradedAboveMs: Schema.NullOr(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_TIMEOUT_MS })),
+  ),
+}).check(bodyFitsMethod);
 export type MonitorInput = typeof MonitorInput.Type;
 
 // Times travel as epoch milliseconds: the same number in D1, on the wire and in `Date`.
@@ -56,7 +146,10 @@ export type Monitor = typeof Monitor.Type;
 
 export const Check = Schema.Struct({
   checkedAt: Schema.Number,
+  /** Passed every assertion. */
   ok: Schema.Boolean,
+  /** Passed, but slower than the monitor's degraded threshold. */
+  degraded: Schema.Boolean,
   statusCode: Schema.NullOr(Schema.Number),
   latencyMs: Schema.NullOr(Schema.Number),
   error: Schema.NullOr(Schema.String),

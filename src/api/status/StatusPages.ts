@@ -187,6 +187,7 @@ const make = Effect.gen(function* () {
               day: sql<number>`cast(${checks.checkedAt} / ${DAY} as integer) * ${DAY}`.as("day"),
               total: sql<number>`count(*)`,
               up: sql<number>`sum(${checks.ok})`,
+              degraded: sql<number>`sum(${checks.degraded})`,
             })
             .from(checks)
             .where(
@@ -209,7 +210,7 @@ const make = Effect.gen(function* () {
       monitors: rows.map((row) => {
         const history = days
           .filter((day) => day.monitorId === row.id)
-          .map(({ day, total, up }) => ({ day, total, up }));
+          .map(({ day, total, up, degraded }) => ({ day, total, up, degraded }));
         const total = history.reduce((sum, day) => sum + day.total, 0);
         const up = history.reduce((sum, day) => sum + day.up, 0);
         return { ...row, uptime: total === 0 ? null : up / total, days: history };

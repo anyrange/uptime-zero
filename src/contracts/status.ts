@@ -58,7 +58,10 @@ export const StatusDay = Schema.Struct({
   /** UTC midnight of the day, epoch milliseconds. */
   day: Schema.Number,
   total: Schema.Number,
+  /** Checks that passed, degraded ones included. */
   up: Schema.Number,
+  /** Checks that passed but were slow. */
+  degraded: Schema.Number,
 });
 export type StatusDay = typeof StatusDay.Type;
 
