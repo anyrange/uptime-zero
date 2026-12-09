@@ -2,6 +2,7 @@
 // The daily cron rolls up the days that ended; readers join them with today's counts from the
 // monitor row. The rules (which days, which checks) are pure and tested in `rollup.ts`.
 import { and, gte, inArray, lt, max, min, sql } from "drizzle-orm";
+import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -47,6 +48,9 @@ export class Rollups extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<MonitorDay>>;
   }
 >()("uptime-zero/checks/Rollups") {}
+
+/** Monitor ids bound per query, under D1's 100 parameters with room for the day range. */
+const IDS_PER_QUERY = 90;
 
 // D1 binds JS numbers as REAL, so `checkedAt / DAY` would not floor: cast it.
 const checkDay = sql<number>`cast(${checks.checkedAt} / ${DAY} as integer) * ${DAY}`;
@@ -117,27 +121,35 @@ const make = Effect.gen(function* () {
     const start = dayOf(since);
     const today = dayOf(now);
     const split = rawFrom(start, yield* rolledThrough);
-    const monitorIds = monitors.map((monitor) => monitor.id);
-    const [rolled, missed] = yield* Effect.all(
-      [
-        db
-          .select({
-            monitorId: checkDays.monitorId,
-            day: checkDays.day,
-            total: checkDays.total,
-            up: checkDays.up,
-            degraded: checkDays.degraded,
-          })
-          .from(checkDays)
-          .where(
-            and(
-              gte(checkDays.day, start),
-              lt(checkDays.day, split),
-              inArray(checkDays.monitorId, monitorIds),
-            ),
-          ),
-        split < today ? countChecks(split, today, monitorIds) : Effect.succeed([]),
-      ],
+    // D1 binds at most 100 parameters per query, so the monitor ids go in chunks.
+    const read = yield* Effect.forEach(
+      Arr.chunksOf(
+        monitors.map((monitor) => monitor.id),
+        IDS_PER_QUERY,
+      ),
+      (monitorIds) =>
+        Effect.all(
+          [
+            db
+              .select({
+                monitorId: checkDays.monitorId,
+                day: checkDays.day,
+                total: checkDays.total,
+                up: checkDays.up,
+                degraded: checkDays.degraded,
+              })
+              .from(checkDays)
+              .where(
+                and(
+                  gte(checkDays.day, start),
+                  lt(checkDays.day, split),
+                  inArray(checkDays.monitorId, monitorIds),
+                ),
+              ),
+            split < today ? countChecks(split, today, monitorIds) : Effect.succeed([]),
+          ],
+          { concurrency: "unbounded" },
+        ),
       { concurrency: "unbounded" },
     );
     const counted = monitors.flatMap((monitor) => {
@@ -147,7 +159,8 @@ const make = Effect.gen(function* () {
         : [{ monitorId: monitor.id, ...totals }];
     });
     // Rolled-up days come before `split`, raw ones from it until today, then today's counts.
-    return [...rolled, ...missed, ...counted].sort((a, b) => a.day - b.day);
+    const fromDb = read.flatMap(([rolled, missed]) => [...rolled, ...missed]);
+    return [...fromDb, ...counted].sort((a, b) => a.day - b.day);
   }, Effect.orDie);
 
   return Rollups.of({ rollUp, days });
