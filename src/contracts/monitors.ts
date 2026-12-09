@@ -104,8 +104,10 @@ export const bodyFitsMethod = Schema.makeFilter(
     input.body === null || !isBodilessMethod(input.method),
 );
 
-/** What a monitor watches: the app requests a URL, or a job pings the app. */
-export const MonitorType = Schema.Literals(["http", "heartbeat"]);
+/**
+ * What a monitor watches: the app requests a URL, opens a TCP connection, or a job pings the app.
+ */
+export const MonitorType = Schema.Literals(["http", "tcp", "heartbeat"]);
 export type MonitorType = typeof MonitorType.Type;
 
 /** The app sends a request every interval and judges the answer. */
@@ -127,8 +129,44 @@ export const HttpConfig = Schema.Struct({
   degradedAboveMs: Schema.NullOr(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_TIMEOUT_MS })),
   ),
+  /** Read the domain's registration and the TLS certificate's expiry daily, and alert before. */
+  checkExpiry: Schema.Boolean,
 }).check(bodyFitsMethod);
 export type HttpConfig = typeof HttpConfig.Type;
+
+/** Cloudflare blocks outbound connections to port 25 (SMTP) from Workers. */
+export const BLOCKED_TCP_PORT = 25;
+
+/** A host name, an IPv4 address, or an IPv6 address without brackets. */
+export const Hostname = Schema.Trimmed.check(
+  Schema.isPattern(/^(?:[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.?|[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*)$/),
+  Schema.isMaxLength(253),
+);
+
+export const TcpPort = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: 65_535 }),
+  Schema.makeFilter((port: number) => port !== BLOCKED_TCP_PORT),
+);
+
+/**
+ * The app opens a TCP connection every interval and hangs up once it is open; nothing is sent.
+ * Workers cannot connect to port 25, nor, usually, to addresses proxied by Cloudflare.
+ */
+export const TcpConfig = Schema.Struct({
+  type: Schema.Literal("tcp"),
+  host: Hostname,
+  port: TcpPort,
+  timeoutMs: HttpConfig.fields.timeoutMs,
+  retries: HttpConfig.fields.retries,
+  /** A connection slower to open than this is degraded; `null` never degrades. */
+  degradedAboveMs: HttpConfig.fields.degradedAboveMs,
+  /** Read the host's domain registration expiry daily, and alert before. */
+  checkExpiry: Schema.Boolean,
+});
+export type TcpConfig = typeof TcpConfig.Type;
+
+/** What the scheduler probes. */
+export type ProbeConfig = HttpConfig | TcpConfig;
 
 export const MIN_GRACE_MINUTES = 1;
 export const MAX_GRACE_MINUTES = 1440;
@@ -146,7 +184,7 @@ export const HeartbeatConfig = Schema.Struct({
 export type HeartbeatConfig = typeof HeartbeatConfig.Type;
 
 /** What a monitor's type needs, tagged by `type`. A new type is one more member. */
-export const MonitorConfig = Schema.Union([HttpConfig, HeartbeatConfig]);
+export const MonitorConfig = Schema.Union([HttpConfig, TcpConfig, HeartbeatConfig]);
 export type MonitorConfig = typeof MonitorConfig.Type;
 
 /**
@@ -177,7 +215,7 @@ export type HeartbeatState = typeof HeartbeatState.Type;
 // Times travel as epoch milliseconds: the same number in D1, on the wire and in `Date`.
 export const Monitor = Schema.Struct({
   ...MonitorInput.fields,
-  config: Schema.Union([HttpConfig, HeartbeatState]),
+  config: Schema.Union([HttpConfig, TcpConfig, HeartbeatState]),
   id: Schema.String,
   paused: Schema.Boolean,
   status: MonitorStatus,
@@ -229,6 +267,26 @@ export const MonitorSummary = Schema.Struct({
 });
 export type MonitorSummary = typeof MonitorSummary.Type;
 
+/** What the daily expiry check reads: a domain's registration, or a TLS certificate. */
+export const ExpiryKind = Schema.Literals(["domain", "certificate"]);
+export type ExpiryKind = typeof ExpiryKind.Type;
+
+/** The expiry check of one domain or certificate, shared by every monitor that watches it. */
+export const ExpiryCheck = Schema.Struct({
+  kind: ExpiryKind,
+  /** The registered domain (`acme.dev`), or the certificate's `host:port`. */
+  target: Schema.String,
+  /** The last date read; not current while `error` is set. */
+  expiresAt: Schema.NullOr(Schema.Number),
+  /** The registrar, or the certificate's issuer. */
+  detail: Schema.NullOr(Schema.String),
+  /** Why the last check could not read the date. */
+  error: Schema.NullOr(Schema.String),
+  /** `null` until the daily check first reads it. */
+  checkedAt: Schema.NullOr(Schema.Number),
+});
+export type ExpiryCheck = typeof ExpiryCheck.Type;
+
 export const MonitorDetail = Schema.Struct({
   monitor: Monitor,
   /** Uptime over UTC calendar days, today included. */
@@ -238,6 +296,8 @@ export const MonitorDetail = Schema.Struct({
   /** The latest checks, newest first. */
   checks: Schema.Array(Check),
   outages: Schema.Array(Outage),
+  /** Its domain and certificate checks when it watches expiry; empty otherwise. */
+  expiry: Schema.Array(ExpiryCheck),
 });
 export type MonitorDetail = typeof MonitorDetail.Type;
 

@@ -12,11 +12,18 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import { MonitorMethod, MonitorStatus, MonitorType } from "#/contracts/monitors.ts";
+import { ExpiryKind, MonitorMethod, MonitorStatus, MonitorType } from "#/contracts/monitors.ts";
 import type { Assertion, RequestHeader } from "#/contracts/monitors.ts";
 import { IncidentImpact, IncidentState } from "#/contracts/incidents.ts";
 import type { MaintenanceSchedule } from "#/contracts/maintenance.ts";
 import type { ChannelConfig } from "#/contracts/notifications.ts";
+
+/** What an `expiring` alert is about. */
+export interface ExpiringItem {
+  readonly kind: ExpiryKind;
+  readonly target: string;
+  readonly expiresAt: number;
+}
 
 /**
  * One row per monitor, whatever its type: the shared columns, then each type's own. The columns of
@@ -40,8 +47,14 @@ export const monitors = sqliteTable(
     body: text(),
     /** Decoded with `MonitorInput` on save. */
     assertions: text({ mode: "json" }).$type<ReadonlyArray<Assertion>>().notNull().default([]),
+    // HTTP and TCP.
     retries: integer().notNull().default(0),
     degradedAboveMs: integer(),
+    /** Watched by the daily expiry check (`expiry/Expiry.ts`). */
+    checkExpiry: integer({ mode: "boolean" }).notNull().default(false),
+    // TCP: where to connect; `timeoutMs`, `retries` and `degradedAboveMs` are shared with HTTP.
+    host: text().notNull().default(""),
+    port: integer().notNull().default(0),
     // Heartbeat: the secret in its ping URL, how late a ping may be, and when the last one came.
     pingToken: text(),
     graceMinutes: integer().notNull().default(0),
@@ -313,6 +326,32 @@ export const apiTokens = sqliteTable(
   (table) => [uniqueIndex("api_tokens_hash_idx").on(table.hash)],
 );
 
+/**
+ * The daily expiry check of a domain or certificate (`expiry/Expiry.ts`), keyed by what it reads
+ * so monitors watching the same one share a lookup. Rows no monitor watches any more are deleted.
+ */
+export const expiryChecks = sqliteTable(
+  "expiry_checks",
+  {
+    kind: text({ enum: ExpiryKind.literals }).notNull(),
+    /** The registered domain, or the certificate's `host:port`. */
+    target: text().notNull(),
+    /** The last date read; kept through a failed check so a renewal is told apart. */
+    expiresAt: integer(),
+    /** The registrar, or the certificate's issuer. */
+    detail: text(),
+    error: text(),
+    /** 0 until first checked; the daily run takes the oldest first. */
+    checkedAt: integer().notNull().default(0),
+    /** The smallest alert threshold, in days, already sent for `expiresAt` (`expiry/rule.ts`). */
+    alertedDays: integer(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.kind, table.target] }),
+    index("expiry_checks_checked_idx").on(table.checkedAt),
+  ],
+);
+
 export const channels = sqliteTable("channels", {
   id: text().primaryKey(),
   name: text().notNull(),
@@ -353,10 +392,13 @@ export const deliveries = sqliteTable(
     monitorId: text()
       .notNull()
       .references(() => monitors.id, { onDelete: "cascade" }),
-    status: text({ enum: ["up", "down"] }).notNull(),
+    /** `expiring`: a domain or certificate watched by the monitor nears its expiry. */
+    status: text({ enum: ["up", "down", "expiring"] }).notNull(),
     at: integer().notNull(),
-    /** Why the monitor went down; null for a recovery. */
+    /** Why the monitor went down; null otherwise. */
     cause: text(),
+    /** What is expiring, for an `expiring` alert. */
+    expiry: text({ mode: "json" }).$type<ExpiringItem>(),
     attempts: integer().notNull().default(0),
     nextAttemptAt: integer().notNull(),
   },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, jsonBody, up } from "./fixtures.ts";
+import { down, expiring, jsonBody, up } from "./fixtures.ts";
 import { buildRequest } from "./ntfy.ts";
 
 describe("ntfy", () => {
@@ -25,5 +25,14 @@ describe("ntfy", () => {
     expect(request.url).toBe("https://ntfy.example.com/");
     expect(request.headers).toMatchObject({ authorization: "Bearer tk_1" });
     expect(jsonBody(request)).toMatchObject({ priority: 3, tags: ["white_check_mark"] });
+  });
+
+  it("notifies an expiry at normal priority, linking the monitor", () => {
+    expect(jsonBody(buildRequest({ provider: "ntfy", topic: "ops" }, expiring))).toMatchObject({
+      title: "Certificate for api.example.com:443 expires in 13 days",
+      priority: 3,
+      tags: ["warning"],
+      click: "https://api.example.com",
+    });
   });
 });

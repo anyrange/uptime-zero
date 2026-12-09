@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, jsonBody } from "./fixtures.ts";
+import { down, expiring, jsonBody } from "./fixtures.ts";
 import { buildRequest } from "./resend.ts";
 
 describe("resend", () => {
@@ -16,5 +16,16 @@ describe("resend", () => {
       subject: "API is down",
       text: "HTTP 503\nhttps://api.example.com\n\n2026-12-08T12:00:00.000Z",
     });
+  });
+
+  it("emails the expiry as the subject", () => {
+    expect(
+      jsonBody(
+        buildRequest(
+          { provider: "resend", apiKey: "k", from: "a@example.com", to: "b@example.com" },
+          expiring,
+        ),
+      ),
+    ).toMatchObject({ subject: "Certificate for api.example.com:443 expires in 13 days" });
   });
 });

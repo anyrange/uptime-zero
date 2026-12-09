@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, jsonBody, monitor } from "./fixtures.ts";
+import { down, expiring, jsonBody, monitor } from "./fixtures.ts";
 import { buildRequest } from "./slack.ts";
 
 describe("slack", () => {
@@ -25,5 +25,16 @@ describe("slack", () => {
         },
       ],
     });
+  });
+
+  it("colours an expiry alert amber", () => {
+    expect(
+      jsonBody(
+        buildRequest(
+          { provider: "slack", webhookUrl: "https://hooks.slack.com/services/T/B/x" },
+          expiring,
+        ),
+      ),
+    ).toMatchObject({ attachments: [{ color: "#f59e0b" }] });
   });
 });
