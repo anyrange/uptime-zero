@@ -18,8 +18,8 @@ import type { Channel, ChannelConfig, ChannelInput } from "#/contracts/notificat
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { channels, deliveries, monitorChannels, monitors } from "../persistence/schema.ts";
-import { buildRequest } from "./message.ts";
 import type { AlertEvent } from "./message.ts";
+import { buildRequest } from "./providers.ts";
 
 /**
  * Sends per cron run. The run also probes up to `MAX_CHECKS_PER_RUN` (40) monitors, and the free

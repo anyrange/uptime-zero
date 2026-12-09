@@ -9,7 +9,7 @@ import * as Exit from "effect/Exit";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { ChannelForm } from "#/components/channel-form.tsx";
+import { ChannelForm } from "#/components/channel-form/channel-form.tsx";
 import {
   Page,
   PageActions,
