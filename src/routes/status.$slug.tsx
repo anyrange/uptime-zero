@@ -4,9 +4,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   CheckIcon,
+  CopyIcon,
   ExclamationMarkIcon,
   MagnifyingGlassIcon,
   MinusIcon,
+  RssIcon,
   WrenchIcon,
   XIcon,
 } from "@phosphor-icons/react";
@@ -34,7 +36,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "#/components/ui/empty.tsx";
-import { STATUS_PAGE_DAYS } from "#/contracts/status.ts";
+import { Button } from "#/components/ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
+import { pageStatus, STATUS_PAGE_DAYS, statusPageFilePath } from "#/contracts/status.ts";
 import type {
   ActiveStatusIncident,
   PublicStatusPage,
@@ -50,6 +59,7 @@ import {
   formatList,
   formatPercent,
 } from "#/lib/format.ts";
+import { copyText } from "#/lib/clipboard.ts";
 import { useRefreshEvery } from "#/lib/refresh.ts";
 import { failureTag, preload, publicStatusPageAtom } from "#/lib/rpc.ts";
 import { displayStatus } from "#/lib/stats.ts";
@@ -61,7 +71,15 @@ const PROJECT_URL = "https://github.com/anyrange/uptime-zero";
 
 export const Route = createFileRoute("/status/$slug")({
   loader: ({ params }) => preload(publicStatusPageAtom(params.slug)),
-  head: ({ loaderData }) => ({
+  head: ({ loaderData, params }) => ({
+    // Feed readers given the page's address find its feed here.
+    links: [
+      {
+        rel: "alternate",
+        type: "application/rss+xml",
+        href: statusPageFilePath(params.slug, "feed"),
+      },
+    ],
     meta: [
       {
         title:
@@ -86,7 +104,7 @@ function StatusPageRoute() {
   useRefreshEvery(atom);
 
   if (AsyncResult.isSuccess(result)) {
-    return <StatusPageView page={result.value} />;
+    return <StatusPageView page={result.value} slug={slug} />;
   }
   return (
     <Frame>
@@ -111,9 +129,14 @@ function StatusPageRoute() {
   );
 }
 
-/** The page around its content: the brand on top, the content, and the optional footer. */
+/**
+ * The page around its content: the brand and "Get updates" on top, the content, and the optional
+ * footer.
+ */
 function Frame(props: {
   readonly brand?: { readonly name: string; readonly logo: string | null };
+  /** The page's slug once it loaded, for its feed. */
+  readonly slug?: string;
   readonly showPoweredBy?: boolean;
   readonly children: React.ReactNode;
 }) {
@@ -131,6 +154,7 @@ function Frame(props: {
               <span className="truncate text-sm font-medium">{props.brand.name}</span>
             </>
           )}
+          {props.slug !== undefined && <GetUpdates slug={props.slug} />}
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-8">
@@ -153,23 +177,22 @@ function Frame(props: {
   );
 }
 
-function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
-  const live = page.monitors.filter((monitor) => !monitor.paused);
-  const down = live.filter((monitor) => monitor.status === "down").length;
-  const degraded = live.filter((monitor) => monitor.status === "degraded").length;
-  const inMaintenance = live.filter((monitor) => monitor.status === "maintenance").length;
+function StatusPageView({
+  page,
+  slug,
+}: {
+  readonly page: PublicStatusPage;
+  readonly slug: string;
+}) {
+  const { status, affected } = pageStatus(page.monitors);
   const tone =
-    page.monitors.length === 0
-      ? "none"
-      : down > 0
-        ? "down"
-        : degraded > 0
-          ? "degraded"
-          : inMaintenance > 0
-            ? "maintenance"
-            : "up";
+    status === "partial_outage" || status === "major_outage"
+      ? "down"
+      : status === "degraded" || status === "maintenance" || status === "none"
+        ? status
+        : "up";
   return (
-    <Frame brand={page} showPoweredBy={page.showPoweredBy}>
+    <Frame brand={page} slug={slug} showPoweredBy={page.showPoweredBy}>
       <div className="flex flex-col gap-1">
         <h1 className="text-lg font-medium">{page.name}</h1>
         <p className="text-muted-foreground">{m.status_page_description()}</p>
@@ -201,11 +224,11 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
         </span>
         <strong className="flex-1 text-xl font-semibold">
           {tone === "down"
-            ? m.status_page_some_down({ count: down })
+            ? m.status_page_some_down({ count: affected })
             : tone === "degraded"
-              ? m.status_page_some_degraded({ count: degraded })
+              ? m.status_page_some_degraded({ count: affected })
               : tone === "maintenance"
-                ? m.status_page_some_maintenance({ count: inMaintenance })
+                ? m.status_page_some_maintenance({ count: affected })
                 : tone === "up"
                   ? m.status_page_all_up()
                   : m.status_page_empty_title()}
@@ -240,6 +263,29 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
 
       <PastIncidents incidents={page.pastIncidents} />
     </Frame>
+  );
+}
+
+/** The page's feed: open it in a reader, or copy its address. Email and webhooks are not offered. */
+function GetUpdates({ slug }: { readonly slug: string }) {
+  const feed = `${window.location.origin}${statusPageFilePath(slug, "feed")}`;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="ml-auto" />}>
+        <RssIcon />
+        {m.status_page_get_updates()}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto">
+        <DropdownMenuItem render={<a href={feed} target="_blank" rel="noreferrer" />}>
+          <RssIcon />
+          {m.status_page_feed_open()}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void copyText(feed)}>
+          <CopyIcon />
+          {m.status_page_feed_copy()}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

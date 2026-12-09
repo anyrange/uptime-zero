@@ -13,7 +13,14 @@ import {
   StatusPageNotFound,
   StatusPageSlugTaken,
 } from "#/contracts/status.ts";
-import type { PublicStatusPage, StatusPage, StatusPageInput } from "#/contracts/status.ts";
+import type {
+  ActiveStatusIncident,
+  PublicStatusPage,
+  StatusMaintenance,
+  StatusPage,
+  StatusPageInput,
+} from "#/contracts/status.ts";
+import type { MonitorStatus } from "#/contracts/monitors.ts";
 
 import { DAY, uptime } from "../checks/rollup.ts";
 import { Rollups } from "../checks/Rollups.ts";
@@ -26,6 +33,23 @@ import type { BatchQuery } from "../persistence/Database.ts";
 import { monitors, statusPageMonitors, statusPages } from "../persistence/schema.ts";
 
 type PageRow = typeof statusPages.$inferSelect;
+
+/** What a page shows now, without history: what its feed, badge and summary are made from. */
+export interface StatusSnapshot {
+  readonly slug: string;
+  readonly name: string;
+  readonly generatedAt: number;
+  readonly monitors: ReadonlyArray<{
+    readonly id: string;
+    readonly name: string;
+    readonly status: MonitorStatus;
+    readonly paused: boolean;
+  }>;
+  /** Open incidents and those resolved in the last {@link STATUS_PAGE_DAYS} days, newest first. */
+  readonly incidents: ReadonlyArray<ActiveStatusIncident>;
+  /** Going on now, then coming up, soonest first. */
+  readonly maintenance: ReadonlyArray<StatusMaintenance>;
+}
 
 const toStatusPage = (row: PageRow, monitorIds: ReadonlyArray<string>): StatusPage => ({
   id: row.id,
@@ -50,6 +74,8 @@ export class StatusPages extends Context.Service<
     readonly remove: (id: string) => Effect.Effect<void, StatusPageNotFound>;
     /** An enabled page by its slug, with each listed monitor's daily history. */
     readonly view: (slug: string) => Effect.Effect<PublicStatusPage, StatusPageNotFound>;
+    /** An enabled page's state now, for its feed, badge and summary: no history to read. */
+    readonly snapshot: (slug: string) => Effect.Effect<StatusSnapshot, StatusPageNotFound>;
   }
 >()("uptime-zero/status/StatusPages") {}
 
@@ -151,7 +177,11 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const view = Effect.fn("StatusPages.view")(function* (slug: string) {
+  /**
+   * An enabled page's monitors, incidents and maintenance, without history. The monitor rows carry
+   * today's counts, so `view` adds history without reading them again.
+   */
+  const load = Effect.fn("StatusPages.load")(function* (slug: string) {
     const [page] = yield* db
       .select()
       .from(statusPages)
@@ -161,26 +191,29 @@ const make = Effect.gen(function* () {
       return yield* new StatusPageNotFound();
     }
     const now = yield* Clock.currentTimeMillis;
-    const rows = yield* db
-      .select({
-        id: monitors.id,
-        name: monitors.name,
-        status: monitors.status,
-        paused: monitors.paused,
-        countedDay: monitors.countedDay,
-        dayTotal: monitors.dayTotal,
-        dayUp: monitors.dayUp,
-        dayDegraded: monitors.dayDegraded,
-        dayMaintenance: monitors.dayMaintenance,
-      })
-      .from(statusPageMonitors)
-      .innerJoin(monitors, eq(monitors.id, statusPageMonitors.monitorId))
-      .where(eq(statusPageMonitors.pageId, page.id))
-      .orderBy(asc(monitors.name))
-      .pipe(Effect.orDie);
     const since = now - (STATUS_PAGE_DAYS - 1) * DAY;
-    const [days, shown, windows] = yield* Effect.all(
-      [rollups.days(rows, since), incidents.shown(since), maintenance.current(now)],
+    const [rows, shown, windows] = yield* Effect.all(
+      [
+        db
+          .select({
+            id: monitors.id,
+            name: monitors.name,
+            status: monitors.status,
+            paused: monitors.paused,
+            countedDay: monitors.countedDay,
+            dayTotal: monitors.dayTotal,
+            dayUp: monitors.dayUp,
+            dayDegraded: monitors.dayDegraded,
+            dayMaintenance: monitors.dayMaintenance,
+          })
+          .from(statusPageMonitors)
+          .innerJoin(monitors, eq(monitors.id, statusPageMonitors.monitorId))
+          .where(eq(statusPageMonitors.pageId, page.id))
+          .orderBy(asc(monitors.name))
+          .pipe(Effect.orDie),
+        incidents.shown(since),
+        maintenance.current(now),
+      ],
       { concurrency: "unbounded" },
     );
     // Only this page's monitors, by name: another page's stay private.
@@ -190,33 +223,29 @@ const make = Effect.gen(function* () {
         const name = names.get(id);
         return name === undefined ? [] : [name];
       });
-    const onPage = shown.flatMap(({ incident, updates }) => {
-      const affected = listed(incident.monitorIds);
-      if (affected.length === 0) {
-        return [];
-      }
-      const { monitorIds: _, ...fields } = incident;
-      return [{ ...fields, monitors: affected, updates }];
-    });
-    return {
+    const snapshot: StatusSnapshot = {
+      slug: page.slug,
       name: page.name,
-      logo: page.logo,
-      showPoweredBy: page.showPoweredBy,
       generatedAt: now,
-      activeIncidents: onPage
-        .filter((incident) => incident.resolvedAt === null)
-        .map((incident) => ({
-          ...incident,
-          updates: incident.updates.map(({ state, message, createdAt }) => ({
-            state,
-            message,
-            createdAt,
-          })),
-        })),
-      pastIncidents: onPage
-        .filter((incident) => incident.resolvedAt !== null)
-        .slice(0, MAX_PAST_INCIDENTS)
-        .map(({ updates: _, ...incident }) => incident),
+      monitors: rows.map(({ id, name, status, paused }) => ({ id, name, status, paused })),
+      incidents: shown.flatMap(({ incident, updates }) => {
+        const affected = listed(incident.monitorIds);
+        if (affected.length === 0) {
+          return [];
+        }
+        const { monitorIds: _, ...fields } = incident;
+        return [
+          {
+            ...fields,
+            monitors: affected,
+            updates: updates.map(({ state, message, createdAt }) => ({
+              state,
+              message,
+              createdAt,
+            })),
+          },
+        ];
+      }),
       maintenance: windows.flatMap((window) => {
         const affected = listed(window.monitorIds);
         return affected.length === 0
@@ -232,9 +261,29 @@ const make = Effect.gen(function* () {
               },
             ];
       }),
-      monitors: rows.map((row) => {
+    };
+    return { page, rows, since, snapshot };
+  });
+
+  const snapshot = (slug: string) => load(slug).pipe(Effect.map((loaded) => loaded.snapshot));
+
+  const view = Effect.fn("StatusPages.view")(function* (slug: string) {
+    const { page, rows, since, snapshot } = yield* load(slug);
+    const days = yield* rollups.days(rows, since);
+    return {
+      name: page.name,
+      logo: page.logo,
+      showPoweredBy: page.showPoweredBy,
+      generatedAt: snapshot.generatedAt,
+      activeIncidents: snapshot.incidents.filter((incident) => incident.resolvedAt === null),
+      pastIncidents: snapshot.incidents
+        .filter((incident) => incident.resolvedAt !== null)
+        .slice(0, MAX_PAST_INCIDENTS)
+        .map(({ updates: _, ...incident }) => incident),
+      maintenance: snapshot.maintenance,
+      monitors: snapshot.monitors.map((monitor) => {
         const history = days
-          .filter((day) => day.monitorId === row.id)
+          .filter((day) => day.monitorId === monitor.id)
           .map(({ day, total, up, degraded, maintenance: inMaintenance }) => ({
             day,
             total,
@@ -242,19 +291,12 @@ const make = Effect.gen(function* () {
             degraded,
             maintenance: inMaintenance,
           }));
-        return {
-          id: row.id,
-          name: row.name,
-          status: row.status,
-          paused: row.paused,
-          uptime: uptime(history),
-          days: history,
-        };
+        return { ...monitor, uptime: uptime(history), days: history };
       }),
     };
   });
 
-  return StatusPages.of({ list, create, update, remove, view });
+  return StatusPages.of({ list, create, update, remove, view, snapshot });
 });
 
 export const layer = Layer.effect(StatusPages, make);

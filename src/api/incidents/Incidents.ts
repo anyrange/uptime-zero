@@ -57,7 +57,7 @@ const monitorIdsOf = (
 /** An incident a status page may show: open, or resolved recently. */
 export interface ShownIncident {
   readonly incident: IncidentSummary;
-  /** Newest first; only an open incident's. */
+  /** Newest first. */
   readonly updates: ReadonlyArray<IncidentUpdate>;
 }
 
@@ -77,8 +77,8 @@ export class Incidents extends Context.Service<
     ) => Effect.Effect<Incident, IncidentNotFound>;
     readonly remove: (id: string) => Effect.Effect<void, IncidentNotFound>;
     /**
-     * Incidents open, or resolved since `since`, with an open one's updates. Reads those incidents
-     * through the `resolvedAt` index and their links, never older history.
+     * Incidents open, or resolved since `since`, with their updates. Reads those incidents
+     * through the `resolvedAt` index, their links and updates, never older history.
      */
     readonly shown: (since: number) => Effect.Effect<ReadonlyArray<ShownIncident>>;
   }
@@ -249,7 +249,7 @@ const make = Effect.gen(function* () {
           })
           .from(incidentUpdates)
           .innerJoin(incidents, eq(incidents.id, incidentUpdates.incidentId))
-          .where(isNull(incidents.resolvedAt))
+          .where(recent)
           .orderBy(desc(incidentUpdates.createdAt))
           .pipe(Effect.orDie),
       ],

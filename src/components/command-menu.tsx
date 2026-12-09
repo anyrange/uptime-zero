@@ -28,7 +28,7 @@ import {
 } from "#/components/ui/command.tsx";
 import { monitorTarget } from "#/lib/monitor-target.ts";
 import { monitorsAtom, statusPagesAtom } from "#/lib/rpc.ts";
-import { statusPagePath } from "#/lib/status-pages.ts";
+import { statusPagePath } from "#/contracts/status.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 

@@ -15,10 +15,11 @@ import Api from "./src/api/Api.ts";
 export class Web extends Cloudflare.Website.Vite<Web>()("Web", {
   // Only these paths run the worker (src/proxy.ts); every other request is a static file, or the
   // app's index.html, served without running it. Static requests are free and unmetered.
-  // `/ping/*` is the public heartbeat URL that jobs call.
+  // `/ping/*` is the public heartbeat URL that jobs call; `/api/status/*` holds each status page's
+  // feed, badge and summary.
   main: "./src/proxy.ts",
   assets: {
-    runWorkerFirst: ["/rpc/", "/auth/*", "/ping/*"],
+    runWorkerFirst: ["/rpc/", "/auth/*", "/ping/*", "/api/status/*"],
     notFoundHandling: "single-page-application",
   },
   compatibility: { date: "2026-11-01" },

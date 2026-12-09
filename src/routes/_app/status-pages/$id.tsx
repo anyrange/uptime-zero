@@ -18,6 +18,7 @@ import {
 import { ResultView } from "#/components/result-view.tsx";
 import { Section, SectionHeader, SectionTitle } from "#/components/section.tsx";
 import { StatusPageForm } from "#/components/status-page-form.tsx";
+import { StatusPageShare } from "#/components/status-page-share.tsx";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,9 +39,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "#/components/ui/empty.tsx";
+import { statusPagePath } from "#/contracts/status.ts";
 import type { StatusPage } from "#/contracts/status.ts";
 import { Api, monitorsAtom, statusPageKeys, statusPagesAtom } from "#/lib/rpc.ts";
-import { saveResult, statusPagePath } from "#/lib/status-pages.ts";
+import { saveResult } from "#/lib/status-pages.ts";
 import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app/status-pages/$id")({
@@ -120,6 +122,7 @@ function StatusPageEditor({ page }: { readonly page: StatusPage }) {
             return saveResult(exit);
           }}
         />
+        <StatusPageShare page={page} />
         <DangerZone page={page} />
       </div>
     </>

@@ -5,13 +5,14 @@
 `alchemy.run.ts` declares the `UptimeZero` stack:
 
 - **`Api`** (`src/api/Api.ts`), an Effect Worker with no public URL. It serves Effect RPC at
-  `/rpc/`, the sign-in routes at `/auth/login` and `/auth/logout` and heartbeat pings at
-  `/ping/*`, and runs two crons: checks (with maintenance windows) every minute, and daily rollups
-  and retention at 00:10 UTC.
+  `/rpc/`, the sign-in routes at `/auth/login` and `/auth/logout`, heartbeat pings at `/ping/*`
+  and status pages' public files at `/api/status/*` ([below](#status-page-files)), and runs two
+  crons: checks (with maintenance windows) every minute, and daily rollups and retention at 00:10
+  UTC.
 - **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
-  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/`, `/auth/*` and `/ping/*`,
-  which it forwards to `Api` through a service binding. Everything is same-origin, so the session cookie
-  needs no CORS.
+  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/`, `/auth/*`, `/ping/*` and
+  `/api/status/*`, which it forwards to `Api` through a service binding (caching the last).
+  Everything is same-origin, so the session cookie needs no CORS.
 - **`Database`**, a D1 database. Its migrations are generated from
   `src/api/persistence/schema.ts` into `migrations/` and applied on deploy.
 
@@ -152,7 +153,72 @@ monitoring, resolved) and a message. The latest update sets the incident's state
 resolves it, and a later one reopens it (`incident.ts`). An incident shows on every enabled status
 page listing one of its monitors: open ones with their timeline, resolved ones from the last 30
 days in "Past incidents" (at most 10). "Declare incident" on a down monitor starts one about it.
-Posting an update sends no alert; incidents are kept until deleted.
+Posting an update sends no alert, but it shows in the page's feed; incidents are kept until
+deleted.
+
+## Status page files
+
+Besides the page itself, each enabled status page has three public files, listed with copy
+buttons in its editor's "Share" section (`src/api/status/http.ts`; the paths are in
+`src/contracts/status.ts`). A disabled or unknown page answers 404.
+
+- `/api/status/<slug>/feed.xml`: RSS 2.0, one item per incident update (so a reader shows each
+  update as it is posted) and one per maintenance occurrence going on or coming up, dated by its
+  start; every item links to the page. The public page's "Get updates" offers it and the page
+  head advertises it for feed discovery. There are no email or webhook subscribers.
+- `/api/status/<slug>/badge.svg`: a shields-style badge, "status" and the page's overall status
+  (`pageStatus`: the worst state among its unpaused monitors, the same rule as the page banner).
+  The editor gives it as Markdown and as an HTML embed (the badge linking to the page), so no
+  iframe or embed page is needed.
+- `/api/status/<slug>/summary.json`: a summary for scripts, a stable shape that only gains fields
+  (`StatusSummary` in `src/api/status/summary.ts`); times are ISO 8601:
+
+  ```json
+  {
+    "page": { "name": "Acme", "url": "https://status.example.com/status/acme" },
+    "status": "partial_outage",
+    "monitors": [{ "id": "…", "name": "API", "status": "down" }],
+    "activeIncidents": [
+      {
+        "id": "…",
+        "title": "API errors",
+        "impact": "major",
+        "state": "identified",
+        "startedAt": "2026-12-09T10:00:00.000Z",
+        "monitors": ["API"],
+        "latestUpdate": {
+          "state": "identified",
+          "message": "Rolling back.",
+          "createdAt": "2026-12-09T10:05:00.000Z"
+        }
+      }
+    ],
+    "maintenance": [
+      {
+        "id": "…",
+        "title": "Database upgrade",
+        "description": "",
+        "active": false,
+        "startsAt": "2026-12-09T12:00:00.000Z",
+        "endsAt": "2026-12-09T13:00:00.000Z",
+        "monitors": ["API"]
+      }
+    ],
+    "generatedAt": "2026-12-09T11:00:00.000Z"
+  }
+  ```
+
+  `status` is `up`, `degraded`, `partial_outage`, `major_outage` (every unpaused monitor down),
+  `maintenance` or `none` (no monitors); a monitor's is `pending`, `up`, `degraded`, `down`,
+  `maintenance` or `paused`.
+
+Feed readers and README badges poll, so every answer, 404s included, carries
+`Cache-Control: public, max-age=60` (and `Access-Control-Allow-Origin: *`), and the Web worker
+keeps it in Cloudflare's cache with the Cache API: a file costs one Api call and its D1 reads per
+minute per data centre however many fetch it. The Cache API does nothing on workers.dev, so there
+only browsers and feed readers cache; a custom domain (`DOMAIN`) gets the shared cache. A file
+reads the page's snapshot without history (below). Admin-written text is escaped for XML, and for
+the feed's HTML descriptions escaped twice.
 
 ## Notifications
 
@@ -231,15 +297,16 @@ finished.
 
 Screens refresh every 60 seconds while visible. With `M` monitors:
 
-| Screen         | Reads                                                                                 | 10 monitors |
-| -------------- | ------------------------------------------------------------------------------------- | ----------- |
-| Overview       | `M` monitors, 1 latest rollup day, `6M` rollups (7 day uptime), `30M` latest checks   | ~370        |
-| Outages        | up to 100 outages and their monitors                                                  | ≤200        |
-| Monitor detail | the monitor, 1, 29 rollups, the latest 100 checks, up to 20 outages                   | ~150        |
-| Status page    | the page, `M` links and monitors, 1, `29M` rollups, incidents and maintenance (below) | ~320        |
-| Incidents      | the latest 100 incidents and their monitor links                                      | ≤300        |
-| Incident       | the incident, its monitor links and updates                                           | ~20         |
-| Maintenance    | every window and its monitor links                                                    | ~50         |
+| Screen            | Reads                                                                                 | 10 monitors |
+| ----------------- | ------------------------------------------------------------------------------------- | ----------- |
+| Overview          | `M` monitors, 1 latest rollup day, `6M` rollups (7 day uptime), `30M` latest checks   | ~370        |
+| Outages           | up to 100 outages and their monitors                                                  | ≤200        |
+| Monitor detail    | the monitor, 1, 29 rollups, the latest 100 checks, up to 20 outages                   | ~150        |
+| Status page       | the page, `M` links and monitors, 1, `29M` rollups, incidents and maintenance (below) | ~320        |
+| Feed, badge, JSON | the page, `M` links and monitors, incidents and maintenance (cached, below)           | ~40         |
+| Incidents         | the latest 100 incidents and their monitor links                                      | ≤300        |
+| Incident          | the incident, its monitor links and updates                                           | ~20         |
+| Maintenance       | every window and its monitor links                                                    | ~50         |
 
 The latest checks come through the `(monitorId, checkedAt)` index with a `LIMIT`, one short index
 read per monitor (the overview's sparkline is a correlated `IN (… LIMIT 30)` per monitor), and a
@@ -247,8 +314,8 @@ monitor's outages through `(monitorId, startedAt)`. An overview left open all da
 monitors, outages included, reads about 820,000 rows; a status page of 10 monitors about
 460,000 per visitor-day.
 
-A status page also reads, whatever its size, the incidents open or resolved in the last 30 days
-(through the `resolvedAt` index) with their monitor links and the open ones' updates, and the
+A status page and its files also read, whatever its size, the incidents open or resolved in the
+last 30 days (through the `resolvedAt` index) with their monitor links and updates, and the
 maintenance windows that have not ended (through the `endsAt` index) with their links: a few
 dozen rows, since both are written by hand. Older incidents and past one-off windows are never
 read. The minute cron reads the same windows once per run (1,440 small reads a day).
