@@ -115,7 +115,9 @@ alert's words from `message.ts`; it is pure and tested next to each provider.
 2xx is delivered. A 4xx other than 408 and 429 is `DeliveryRejected` (a revoked webhook, a wrong
 token): the provider will refuse it again. Anything else, a 5xx, 408, 429, a network failure or the
 timeout, is `DeliveryUnavailable` (`delivery.ts`). After the checks, the same cron sends up to 8 due
-deliveries, oldest first, one request each. A sent one is deleted; a rejected one is dropped at
+deliveries, oldest first, one request each. It claims them first, moving their `nextAttemptAt` two
+minutes ahead with a guarded update as the scheduler claims monitors, so an overlapping run cannot
+send one twice. A sent one is deleted; a rejected one is dropped at
 once with a log line; an unavailable one is retried after 30 seconds, doubling up to an hour, and
 dropped with a log line after 8 attempts. Errors name the provider's answer, never the target URL
 or headers, since webhook URLs and headers carry credentials. "Send test" calls the same sender
