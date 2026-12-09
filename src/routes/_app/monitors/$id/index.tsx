@@ -1,10 +1,11 @@
-// A monitor's overview tab: uptime over three windows, latency percentiles, the latest checks
-// and their response times.
+// A monitor's overview tab: uptime over three windows and the latest checks; for an HTTP monitor
+// latency percentiles and response times, for a heartbeat its ping URL and when pings are due.
 import { useAtomValue } from "@effect/atom-react";
 import { WarningIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { CheckBars } from "#/components/check-bars.tsx";
+import { HeartbeatPing } from "#/components/heartbeat-ping.tsx";
 import { LatencyChart } from "#/components/latency-chart.tsx";
 import { ResultView } from "#/components/result-view.tsx";
 import {
@@ -16,8 +17,14 @@ import {
   SectionTitle,
 } from "#/components/section.tsx";
 import { Stat, StatLabel, StatStrip, StatValue } from "#/components/stat-strip.tsx";
-import type { MonitorDetail } from "#/contracts/monitors.ts";
-import { formatLatency, formatPercent, formatRelative } from "#/lib/format.ts";
+import type {
+  Check,
+  HeartbeatState,
+  HttpConfig,
+  Monitor,
+  MonitorDetail,
+} from "#/contracts/monitors.ts";
+import { formatDuration, formatLatency, formatPercent, formatRelative } from "#/lib/format.ts";
 import { monitorAtom } from "#/lib/rpc.ts";
 import { latencyPercentile } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
@@ -56,6 +63,14 @@ function Overview({ detail }: { readonly detail: MonitorDetail }) {
         </div>
       )}
 
+      {monitor.config.type === "heartbeat" && (
+        <HeartbeatPing
+          monitorId={monitor.id}
+          token={monitor.config.pingToken}
+          intervalMinutes={monitor.intervalMinutes}
+        />
+      )}
+
       <StatStrip>
         <Stat>
           <StatLabel>{m.monitor_uptime_today()}</StatLabel>
@@ -69,71 +84,130 @@ function Overview({ detail }: { readonly detail: MonitorDetail }) {
           <StatLabel>{m.monitor_uptime_30d()}</StatLabel>
           <StatValue>{percent(detail.uptime30d)}</StatValue>
         </Stat>
-        <Stat>
-          <StatLabel>{m.monitor_last_check()}</StatLabel>
-          <StatValue>
-            {monitor.lastCheckedAt === null
-              ? m.monitor_never_checked()
-              : formatRelative(monitor.lastCheckedAt, now)}
-          </StatValue>
-        </Stat>
+        {monitor.config.type === "heartbeat" ? (
+          <PingTimes monitor={monitor} heartbeat={monitor.config} now={now} />
+        ) : (
+          <Stat>
+            <StatLabel>{m.monitor_last_check()}</StatLabel>
+            <StatValue>
+              {monitor.lastCheckedAt === null
+                ? m.monitor_never_checked()
+                : formatRelative(monitor.lastCheckedAt, now)}
+            </StatValue>
+          </Stat>
+        )}
       </StatStrip>
 
-      <Section>
-        <SectionHeader>
-          <SectionTitle>{m.monitor_latency()}</SectionTitle>
-          <SectionHint>
-            {monitor.degradedAboveMs === null
-              ? m.monitor_latency_hint({ count: checks.length })
-              : m.monitor_latency_hint_degraded({
-                  count: checks.length,
-                  latency: formatLatency(monitor.degradedAboveMs),
-                })}
-          </SectionHint>
-        </SectionHeader>
-        <StatStrip>
-          <Stat>
-            <StatLabel>P50</StatLabel>
-            <StatValue>{latency(latencyPercentile(checks, 50))}</StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>P90</StatLabel>
-            <StatValue>{latency(latencyPercentile(checks, 90))}</StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>P95</StatLabel>
-            <StatValue>{latency(latencyPercentile(checks, 95))}</StatValue>
-          </Stat>
-          <Stat>
-            <StatLabel>P99</StatLabel>
-            <StatValue>{latency(latencyPercentile(checks, 99))}</StatValue>
-          </Stat>
-        </StatStrip>
-        {checks.length > 0 && (
-          <LatencyChart
-            checks={checks}
-            slots={CHART_CHECKS}
-            degradedAboveMs={monitor.degradedAboveMs}
-          />
-        )}
-      </Section>
+      {monitor.config.type === "http" && <Latency config={monitor.config} checks={checks} />}
 
       <Section>
         <SectionHeader>
-          <SectionTitle>{m.monitor_checks()}</SectionTitle>
+          <SectionTitle>
+            {monitor.config.type === "heartbeat" ? m.heartbeat_recent_pings() : m.monitor_checks()}
+          </SectionTitle>
           <SectionHint>
             {m.checks_recent_label({ count: Math.min(checks.length, BAR_CHECKS) })}
           </SectionHint>
         </SectionHeader>
         {checks.length === 0 ? (
-          <EmptyRow>
-            {m.monitor_never_checked()}
-            <EmptyRowHint>{m.monitor_never_checked_description()}</EmptyRowHint>
-          </EmptyRow>
+          <NeverChecked monitor={monitor} />
         ) : (
           <CheckBars checks={checks.slice(-BAR_CHECKS)} slots={BAR_CHECKS} className="h-10" />
         )}
       </Section>
     </>
+  );
+}
+
+function PingTimes(props: {
+  readonly monitor: Monitor;
+  readonly heartbeat: HeartbeatState;
+  readonly now: number;
+}) {
+  const { monitor, heartbeat, now } = props;
+  return (
+    <>
+      <Stat>
+        <StatLabel>{m.heartbeat_last_ping()}</StatLabel>
+        <StatValue>
+          {heartbeat.lastPingAt === null
+            ? m.heartbeat_never_pinged()
+            : formatRelative(heartbeat.lastPingAt, now)}
+        </StatValue>
+      </Stat>
+      <Stat>
+        <StatLabel>{m.heartbeat_next_due()}</StatLabel>
+        <StatValue>
+          {monitor.paused
+            ? "–"
+            : monitor.status === "down"
+              ? m.heartbeat_overdue()
+              : formatRelative(heartbeat.dueAt, now)}
+        </StatValue>
+      </Stat>
+    </>
+  );
+}
+
+function Latency(props: { readonly config: HttpConfig; readonly checks: ReadonlyArray<Check> }) {
+  return (
+    <Section>
+      <SectionHeader>
+        <SectionTitle>{m.monitor_latency()}</SectionTitle>
+        <SectionHint>
+          {props.config.degradedAboveMs === null
+            ? m.monitor_latency_hint({ count: props.checks.length })
+            : m.monitor_latency_hint_degraded({
+                count: props.checks.length,
+                latency: formatLatency(props.config.degradedAboveMs),
+              })}
+        </SectionHint>
+      </SectionHeader>
+      <StatStrip>
+        <Stat>
+          <StatLabel>P50</StatLabel>
+          <StatValue>{latency(latencyPercentile(props.checks, 50))}</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>P90</StatLabel>
+          <StatValue>{latency(latencyPercentile(props.checks, 90))}</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>P95</StatLabel>
+          <StatValue>{latency(latencyPercentile(props.checks, 95))}</StatValue>
+        </Stat>
+        <Stat>
+          <StatLabel>P99</StatLabel>
+          <StatValue>{latency(latencyPercentile(props.checks, 99))}</StatValue>
+        </Stat>
+      </StatStrip>
+      {props.checks.length > 0 && (
+        <LatencyChart
+          checks={props.checks}
+          slots={CHART_CHECKS}
+          degradedAboveMs={props.config.degradedAboveMs}
+        />
+      )}
+    </Section>
+  );
+}
+
+function NeverChecked({ monitor }: { readonly monitor: Monitor }) {
+  return monitor.config.type === "heartbeat" ? (
+    <EmptyRow>
+      {m.heartbeat_never_pinged()}
+      <EmptyRowHint>
+        {m.heartbeat_never_pinged_description({
+          interval: formatDuration(
+            (monitor.intervalMinutes + monitor.config.graceMinutes) * 60_000,
+          ),
+        })}
+      </EmptyRowHint>
+    </EmptyRow>
+  ) : (
+    <EmptyRow>
+      {m.monitor_never_checked()}
+      <EmptyRowHint>{m.monitor_never_checked_description()}</EmptyRowHint>
+    </EmptyRow>
   );
 }

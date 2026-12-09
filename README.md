@@ -2,7 +2,7 @@
 
 A sleek self-hosted uptime monitor for your free Cloudflare plan.
 
-Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VPS, Docker host, or external database to maintain. Manage HTTP monitors, incidents, alerts, and public status pages from a built-in web dashboard instead of editing config files and redeploying.
+Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VPS, Docker host, or external database to maintain. Manage HTTP and heartbeat monitors, incidents, alerts, and public status pages from a built-in web dashboard instead of editing config files and redeploying.
 
 [Demo](https://uptime.anyranges.workers.dev) (password `admin`) · [Self-hosting](#self-hosting) · [Docs](docs/)
 
@@ -18,6 +18,9 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
   database, and two cron triggers, with the UI served as free static assets.
 - **HTTP monitors:** check endpoints with any common method, custom headers and a request body,
   every 1 to 1440 minutes, with a configurable timeout.
+- **Heartbeat monitors:** a cron job, backup script or CI workflow calls its monitor's secret ping
+  URL (or `/fail` on error); the monitor goes down when no ping arrives within the expected
+  interval plus a grace period. Snippets for cron, curl and GitHub Actions are on the monitor page.
 - **Assertions:** decide what "up" means with rules on the status code, body keywords, a JSON value
   and response time; mark slow but passing checks as degraded.
 - **Automatic incidents:** retry a failing check up to 3 times, open an incident when it still
@@ -60,7 +63,8 @@ See [docs/self-hosting.md](docs/self-hosting.md) for custom domains, updates, an
 | Check interval | At most once per minute (1-minute cron trigger)                                                                                                       |
 | Throughput     | Up to 40 probe requests (retries included) + 8 alert deliveries per minute (fits Cloudflare's 50-subrequest free-plan cap; overflow runs next minute) |
 | Probe regions  | Runs from Cloudflare's network rather than user-chosen regions                                                                                        |
-| Monitor types  | HTTP only — no DNS, TCP, or push/heartbeat monitors yet                                                                                               |
+| Monitor types  | HTTP and heartbeat — no DNS or TCP monitors yet                                                                                                       |
+| Heartbeats     | Expected every 1 to 1440 minutes; pings are rate-limited to 10 a minute per monitor                                                                   |
 | Accounts       | Single admin password; no teams                                                                                                                       |
 
 ## Contributing

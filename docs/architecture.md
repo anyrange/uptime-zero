@@ -5,11 +5,11 @@
 `alchemy.run.ts` declares the `UptimeZero` stack:
 
 - **`Api`** (`src/api/Api.ts`), an Effect Worker with no public URL. It serves Effect RPC at
-  `/rpc/` and the sign-in routes at `/auth/login` and `/auth/logout`, and runs two crons: checks
-  every minute and daily rollups and retention at 00:10 UTC.
+  `/rpc/`, the sign-in routes at `/auth/login` and `/auth/logout` and heartbeat pings at
+  `/ping/*`, and runs two crons: checks every minute and daily rollups and retention at 00:10 UTC.
 - **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
-  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/` and `/auth/*`, which it
-  forwards to `Api` through a service binding. Everything is same-origin, so the session cookie
+  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/`, `/auth/*` and `/ping/*`,
+  which it forwards to `Api` through a service binding. Everything is same-origin, so the session cookie
   needs no CORS.
 - **`Database`**, a D1 database. Its migrations are generated from
   `src/api/persistence/schema.ts` into `migrations/` and applied on deploy.
@@ -32,7 +32,15 @@ stack signs every browser out.
 
 ## Checks
 
-Every minute the cron takes the unpaused monitors whose `nextCheckAt` has passed, oldest first,
+A monitor is one of two types, tagged by `config.type` in the contracts (`MonitorConfig`): **HTTP**,
+which the app requests on a schedule, and **heartbeat**, which a job pings. Both share the monitor
+row, the status, incidents, alerts, checks and uptime; a new type is one more member of the union
+and its own columns. The row holds every type's columns, and a monitor writes neutral values into
+the others (`src/api/monitors/rows.ts`), because relaxing a `NOT NULL` would make the migration
+rebuild `monitors`, and on D1, which always enforces foreign keys, dropping the old table cascades
+to every check and incident.
+
+Every minute the cron takes the unpaused HTTP monitors whose `nextCheckAt` has passed, oldest first,
 while their probe requests fit 40 (`takeWithinBudget`, `src/api/checks/budget.ts`). A monitor
 reserves its worst case, one request per attempt: a monitor with 3 retries costs 4. The run stops
 at the first monitor that does not fit rather than skipping ahead, so a costly monitor is not kept
@@ -44,10 +52,11 @@ The run claims the monitors it took before probing them, moving their `nextCheck
 ahead with a single guarded update, then probes 10 at a time. A run with retries can last longer
 than a minute, and the claim keeps the next run from probing the same monitors again.
 
-Each result is written in one D1 batch: the check row, the monitor's new status and next due
-time, and the incident change from `transition` (`src/api/checks/transition.ts`). The monitor
-update is guarded on the status it was read with, and a partial unique index allows only one open
-incident per monitor, so overlapping runs cannot double-open incidents.
+The `Recorder` (`src/api/checks/Recorder.ts`) writes each result in one D1 batch: the check row,
+the monitor's new status and next due time, and the incident change from `transition`
+(`src/api/checks/transition.ts`). The monitor update is guarded on the status it was read with,
+and a partial unique index allows only one open incident per monitor, so overlapping runs cannot
+double-open incidents.
 
 When a result opens or resolves an incident, the same batch queues one `deliveries` row per
 channel assigned to that monitor, so an alert is never lost or sent for a change that did not
@@ -87,6 +96,26 @@ same cron run; only the last attempt is recorded. Waiting costs no CPU, and a cr
 run for 15 minutes of wall-clock time, so the worst case (4 attempts at the 30-second timeout plus
 3 waits, about 3 minutes) fits. Each attempt is a subrequest, which is why a monitor reserves
 every retry from the run's 40 (see above), and why the run claims its monitors first.
+
+### Heartbeats
+
+A heartbeat monitor sends no request. Its job calls `GET`, `POST` or `HEAD` `/ping/<token>`, or
+`/ping/<token>/fail` after a failed run; the token is 128 random bits, the only credential, and
+"Rotate" (`rotatePingToken`) replaces it. The route (`src/api/heartbeats/http.ts`) rejects a
+malformed path before any read (`parsePingPath`), then counts the ping against a per-token
+rate limit (10 a minute), then looks the token up through a unique index. A ping records a check
+through the `Recorder` like a probe does: an up check, or a down one for `/fail`, with
+`lastPingAt`. A paused heartbeat answers `200` and records nothing.
+
+`nextCheckAt` is a heartbeat's deadline: a ping sets it to the ping time plus the interval and the
+grace period (`pingDueAt` in `src/api/heartbeats/heartbeat.ts`), as do creating, editing and
+resuming it. After the HTTP checks, the minute cron takes up to 50 heartbeats whose deadline has
+passed (`isLate`) and records a down check for each ("No ping within N min"), which opens the
+incident and queues alerts as a failed probe would; while the job stays silent it records another
+every interval, so uptime counts the silent time as down. The next ping resolves the incident.
+Heartbeats take nothing from the 40 probe requests. Writes cost the same as an HTTP monitor at the
+same interval: a check row and a monitor update per ping, so a job pinging every minute writes
+2,880 rows a day, and the rate limit caps a leaked token at about 29,000.
 
 ## Notifications
 

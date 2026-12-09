@@ -24,6 +24,7 @@ import {
   CommandList,
   CommandShortcut,
 } from "#/components/ui/command.tsx";
+import { monitorTarget } from "#/lib/monitor-target.ts";
 import { monitorsAtom, statusPagesAtom } from "#/lib/rpc.ts";
 import { statusPagePath } from "#/lib/status-pages.ts";
 import { displayStatus } from "#/lib/stats.ts";
@@ -101,15 +102,15 @@ export function CommandMenu(props: {
               {monitors.map(({ monitor }) => (
                 <CommandItem
                   key={monitor.id}
-                  // Search matches the name and the URL.
-                  value={`${monitor.name} ${monitor.url}`}
+                  // Search matches the name and what it watches.
+                  value={`${monitor.name} ${monitorTarget(monitor)}`}
                   onSelect={go(() => navigate({ to: "/monitors/$id", params: { id: monitor.id } }))}
                 >
                   <StatusDot status={displayStatus(monitor)} />
                   <span className="truncate">{monitor.name}</span>
                   {/* The shortcut slot sits on the right and hides the item's check icon. */}
                   <CommandShortcut className="truncate font-mono tracking-normal">
-                    {monitor.url}
+                    {monitorTarget(monitor)}
                   </CommandShortcut>
                 </CommandItem>
               ))}

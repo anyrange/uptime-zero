@@ -6,7 +6,6 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
 import {
-  bodyFitsMethod,
   Incident,
   Monitor,
   MonitorDetail,
@@ -47,7 +46,7 @@ export class AdminRpcs extends RpcGroup.make(
   Rpc.make("getMonitor", { payload: MonitorRef, success: MonitorDetail, error: MonitorNotFound }),
   Rpc.make("createMonitor", { payload: MonitorInput, success: Monitor }),
   Rpc.make("updateMonitor", {
-    payload: Schema.Struct({ ...MonitorRef, ...MonitorInput.fields }).check(bodyFitsMethod),
+    payload: { ...MonitorRef, ...MonitorInput.fields },
     success: Monitor,
     error: MonitorNotFound,
   }),
@@ -57,6 +56,11 @@ export class AdminRpcs extends RpcGroup.make(
     error: MonitorNotFound,
   }),
   Rpc.make("deleteMonitor", { payload: MonitorRef, error: MonitorNotFound }),
+  /**
+   * Gives a heartbeat a new ping URL; the old one stops working at once. `MonitorNotFound` when
+   * no heartbeat has this id.
+   */
+  Rpc.make("rotatePingToken", { payload: MonitorRef, success: Monitor, error: MonitorNotFound }),
   Rpc.make("listIncidents", { success: Schema.Array(Incident) }),
   /** Creates every monitor in the file, or none of them. */
   Rpc.make("importMonitors", { payload: MonitorExport, success: Schema.Number }),

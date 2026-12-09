@@ -23,6 +23,14 @@ describe("buildRequest", () => {
     });
   });
 
+  it("leaves the URL out for a heartbeat, which has none", () => {
+    const request = buildRequest(
+      { provider: "telegram", botToken: "123:abc", chatId: "42" },
+      { ...down, monitor: { ...monitor, url: null }, cause: "No ping within 65 min" },
+    );
+    expect(request.body).toMatchObject({ text: "🔴 API is down\nNo ping within 65 min" });
+  });
+
   it("sends a webhook stable JSON and its custom headers", () => {
     const request = buildRequest(
       {

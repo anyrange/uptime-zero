@@ -17,8 +17,9 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 
-import type { CheckOutcome, MonitorInput } from "#/contracts/monitors.ts";
+import type { HttpConfig } from "#/contracts/monitors.ts";
 
+import type { CheckResult } from "./Recorder.ts";
 import { evaluate, MAX_BODY_BYTES, needsBody } from "./assertions.ts";
 
 /**
@@ -29,23 +30,11 @@ export const RETRY_DELAY = Duration.seconds(20);
 
 const USER_AGENT = "UptimeZero/2 (+https://github.com/anyrange/uptime-zero)";
 
-export type ProbeTarget = Pick<
-  MonitorInput,
-  "url" | "method" | "timeoutMs" | "headers" | "body" | "assertions" | "retries" | "degradedAboveMs"
->;
-
-export interface ProbeResult {
-  readonly outcome: CheckOutcome;
-  readonly statusCode: number | null;
-  readonly latencyMs: number | null;
-  readonly error: string | null;
-}
-
 export class Probe extends Context.Service<
   Probe,
   {
     /** One check: the first attempt and as many retries as it takes or `target.retries` allows. */
-    readonly run: (target: ProbeTarget) => Effect.Effect<ProbeResult>;
+    readonly run: (target: HttpConfig) => Effect.Effect<CheckResult>;
   }
 >()("uptime-zero/checks/Probe") {}
 
@@ -74,7 +63,7 @@ const readBody = (response: HttpClientResponse.HttpClientResponse) => {
 const make = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
 
-  const attempt = Effect.fn("Probe.attempt")(function* (target: ProbeTarget) {
+  const attempt = Effect.fn("Probe.attempt")(function* (target: HttpConfig) {
     let request = HttpClientRequest.make(target.method)(target.url);
     if (target.body !== null) {
       // The admin's own Content-Type header, set below, wins over this guess.
@@ -123,8 +112,8 @@ const make = Effect.gen(function* () {
     };
   });
 
-  const run = Effect.fn("Probe.run")(function* (target: ProbeTarget) {
-    let result: ProbeResult = yield* attempt(target);
+  const run = Effect.fn("Probe.run")(function* (target: HttpConfig) {
+    let result: CheckResult = yield* attempt(target);
     for (let retry = 0; retry < target.retries && result.outcome === "down"; retry++) {
       yield* Effect.sleep(RETRY_DELAY);
       result = yield* attempt(target);

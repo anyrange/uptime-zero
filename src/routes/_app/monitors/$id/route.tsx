@@ -1,5 +1,5 @@
-// One monitor: its name, state and URL, pause or resume, and tabs for its overview, checks,
-// incidents and settings. Every tab reads the same `monitorAtom(id)` (one fetch, refreshed here).
+// One monitor: its name, state and what it watches, pause or resume, and tabs for its overview,
+// checks (a heartbeat's pings), incidents and settings. Every tab reads the same `monitorAtom(id)` (one fetch, refreshed here).
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link, Outlet, useParams } from "@tanstack/react-router";
@@ -20,6 +20,7 @@ import {
 import { ResultView } from "#/components/result-view.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import type { Monitor } from "#/contracts/monitors.ts";
+import { monitorSummary } from "#/lib/monitor-target.ts";
 import { useRefreshEvery } from "#/lib/refresh.ts";
 import { Api, monitorAtom, monitorKeys, preload } from "#/lib/rpc.ts";
 import { displayStatus } from "#/lib/stats.ts";
@@ -57,9 +58,7 @@ function MonitorLayout() {
                   <PageTitle>{monitor.name}</PageTitle>
                   <StatusBadge status={displayStatus(monitor)} />
                 </div>
-                <PageDescription>
-                  {monitor.method} {monitor.url}
-                </PageDescription>
+                <PageDescription>{monitorSummary(monitor)}</PageDescription>
               </PageHeading>
               <PageActions>
                 <PauseButton monitor={monitor} />
@@ -76,7 +75,9 @@ function MonitorLayout() {
                   {m.monitor_tab_overview()}
                 </Link>
                 <Link to="/monitors/$id/checks" params={{ id }} className={tabClass}>
-                  {m.monitor_tab_checks()}
+                  {monitor.config.type === "heartbeat"
+                    ? m.monitor_tab_pings()
+                    : m.monitor_tab_checks()}
                 </Link>
                 <Link to="/monitors/$id/incidents" params={{ id }} className={tabClass}>
                   {m.monitor_tab_incidents()}

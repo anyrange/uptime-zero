@@ -5,7 +5,12 @@ import type { ChannelConfig } from "#/contracts/notifications.ts";
 export type AlertEvent =
   | {
       readonly kind: "status";
-      readonly monitor: { readonly id: string; readonly name: string; readonly url: string };
+      /** `url` is what an HTTP monitor requests; a heartbeat has none. */
+      readonly monitor: {
+        readonly id: string;
+        readonly name: string;
+        readonly url: string | null;
+      };
       readonly status: "up" | "down";
       readonly at: number;
       /** Why the monitor went down; null for a recovery. */
@@ -59,9 +64,8 @@ const detailLines = (event: AlertEvent): ReadonlyArray<string> => {
   if (event.kind === "test") {
     return ["Uptime Zero can reach this channel."];
   }
-  return event.status === "down"
-    ? [event.cause ?? "Check failed", event.monitor.url]
-    : [event.monitor.url];
+  const url = event.monitor.url === null ? [] : [event.monitor.url];
+  return event.status === "down" ? [event.cause ?? "Check failed", ...url] : url;
 };
 
 const details = (event: AlertEvent) => detailLines(event).join("\n");
@@ -191,7 +195,7 @@ export function buildRequest(config: ChannelConfig, event: AlertEvent): Outgoing
           priority: NTFY_PRIORITY[tone(event)],
           tags: NTFY_TAGS[tone(event)],
           // Tapping the notification opens the monitored URL; JSON drops it for a test.
-          click: event.kind === "status" ? event.monitor.url : undefined,
+          click: event.kind === "status" ? (event.monitor.url ?? undefined) : undefined,
         },
       };
     case "pushover":
@@ -205,7 +209,7 @@ export function buildRequest(config: ChannelConfig, event: AlertEvent): Outgoing
           message: details(event),
           priority: PUSHOVER_PRIORITY[tone(event)],
           timestamp: Math.floor(event.at / 1000),
-          url: event.kind === "status" ? event.monitor.url : undefined,
+          url: event.kind === "status" ? (event.monitor.url ?? undefined) : undefined,
         },
       };
     case "gotify":
