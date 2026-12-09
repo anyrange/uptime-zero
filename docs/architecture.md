@@ -286,7 +286,8 @@ A valid token counts as the admin in two places:
   links there (as "Sign in with Cloudflare Access") once Access is set up.
 - The `Authorization` middleware accepts it when there is no session cookie, so when Access guards
   the whole site the app opens without the sign-in page. Because the Access cookie may be sent
-  cross-site, the middleware takes it only from same-origin requests (`Sec-Fetch-Site`).
+  cross-site, the middleware takes it only from same-origin requests (`Sec-Fetch-Site`, or
+  without it an `Origin` naming the app's host).
 
 The password path never reads the Access settings, and any failure (no settings, a wrong AUD, the
 key endpoint down) is only "not signed in by Access": a misconfiguration cannot lock the admin
