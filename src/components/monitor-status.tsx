@@ -9,6 +9,7 @@ const dotClass: Record<DisplayStatus, string> = {
   degraded: "bg-warning",
   down: "bg-destructive",
   pending: "bg-muted-foreground/50",
+  maintenance: "bg-maintenance",
   paused: "bg-warning",
 };
 
@@ -18,6 +19,7 @@ export const statusLabel = (status: DisplayStatus) =>
     degraded: m.status_degraded(),
     down: m.status_down(),
     pending: m.status_pending(),
+    maintenance: m.status_maintenance(),
     paused: m.status_paused(),
   })[status];
 

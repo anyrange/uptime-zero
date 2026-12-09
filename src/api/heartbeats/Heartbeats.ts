@@ -1,12 +1,13 @@
 // Heartbeat monitors: a ping records a check, and the minute cron records a missed one when a
 // heartbeat is late. Neither sends a request, so heartbeats take nothing from the probe budget.
-// Both go through the `Recorder`, so incidents and alerts work as for HTTP checks.
+// Both go through the `Recorder`, so outages, alerts and maintenance work as for HTTP checks.
 import { and, asc, eq, lte } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import { Recorder } from "../checks/Recorder.ts";
+import { Maintenance } from "../maintenance/Maintenance.ts";
 import { Db } from "../persistence/Database.ts";
 import { monitors } from "../persistence/schema.ts";
 import { FAILED_PING_ERROR, isLate, missedError, nextMissAt, pingDueAt } from "./heartbeat.ts";
@@ -25,14 +26,21 @@ export class Heartbeats extends Context.Service<
      * heartbeat accepts the ping and records nothing.
      */
     readonly ping: (token: string, outcome: "up" | "down", now: number) => Effect.Effect<boolean>;
-    /** Marks down, with a missed check, every heartbeat whose deadline passed before `now`. */
-    readonly markLate: (now: number) => Effect.Effect<{ readonly missed: number }>;
+    /**
+     * Marks down, with a missed check, every heartbeat whose deadline passed before `now`; those in
+     * `inMaintenance` as missed during maintenance.
+     */
+    readonly markLate: (
+      now: number,
+      inMaintenance: ReadonlySet<string>,
+    ) => Effect.Effect<{ readonly missed: number }>;
   }
 >()("uptime-zero/heartbeats/Heartbeats") {}
 
 const make = Effect.gen(function* () {
   const db = yield* Db;
   const recorder = yield* Recorder;
+  const maintenance = yield* Maintenance;
 
   const ping = Effect.fn("Heartbeats.ping")(function* (
     token: string,
@@ -47,6 +55,7 @@ const make = Effect.gen(function* () {
       return false;
     }
     if (!monitor.paused) {
+      const inMaintenance = yield* maintenance.monitorsIn(now);
       yield* recorder.record(
         monitor,
         {
@@ -57,12 +66,16 @@ const make = Effect.gen(function* () {
         },
         now,
         { nextCheckAt: pingDueAt(now, monitor), lastPingAt: now },
+        inMaintenance.has(monitor.id),
       );
     }
     return true;
   }, Effect.orDie);
 
-  const markLate = Effect.fn("Heartbeats.markLate")(function* (now: number) {
+  const markLate = Effect.fn("Heartbeats.markLate")(function* (
+    now: number,
+    inMaintenance: ReadonlySet<string>,
+  ) {
     const due = yield* db
       .select()
       .from(monitors)
@@ -85,6 +98,7 @@ const make = Effect.gen(function* () {
             { outcome: "down", statusCode: null, latencyMs: null, error: missedError(monitor) },
             now,
             { nextCheckAt: nextMissAt(now, monitor.intervalMinutes) },
+            inMaintenance.has(monitor.id),
           )
           .pipe(
             // One monitor's failed write must not stop the others.

@@ -1,14 +1,14 @@
 // A row of bars, one per check or per day, coloured by how it went. Hover shows the details.
 // A day with some failures or slow checks stays green with a red band at the bottom, as tall as
-// its share of failures, and an amber band above it for its share of degraded checks
-// (DESIGN.md, "Uptime bars").
+// its share of failures, an amber band above it for its share of degraded checks, and a blue one
+// for checks made during maintenance (DESIGN.md, "Uptime bars").
 import { cn } from "cn";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import type { Check } from "#/contracts/monitors.ts";
 import type { StatusDay } from "#/contracts/status.ts";
 import { formatDate, formatDateTime, formatLatency, formatPercent } from "#/lib/format.ts";
-import { checkStatus } from "#/lib/stats.ts";
+import { checkStatus, dayBar } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
 function Bars(props: {
@@ -28,13 +28,17 @@ function Bars(props: {
 }
 
 function Bar(props: {
-  readonly tone: "up" | "degraded" | "down" | "empty";
-  /** Share of failures (0–1) shown as a red band at the bottom of an up bar. */
-  readonly failures?: number;
-  /** Share of degraded checks (0–1) shown as an amber band above the failures. */
-  readonly degraded?: number;
+  readonly tone: "up" | "degraded" | "down" | "maintenance" | "empty";
+  /** Shares (0–1) shown as bands at the bottom of the bar, stacked in this order. */
+  readonly bands?: {
+    readonly failures: number;
+    readonly degraded: number;
+    readonly maintenance: number;
+  };
   readonly title: string;
 }) {
+  const failures = bandHeight(props.bands?.failures);
+  const degraded = bandHeight(props.bands?.degraded);
   return (
     <Tooltip>
       <TooltipTrigger
@@ -45,11 +49,17 @@ function Bar(props: {
               props.tone === "up" && "bg-success",
               props.tone === "degraded" && "bg-warning",
               props.tone === "down" && "bg-destructive",
+              props.tone === "maintenance" && "bg-maintenance",
               props.tone === "empty" && "bg-muted",
             )}
           >
-            <Band className="bg-warning" share={props.degraded} below={props.failures} />
-            <Band className="bg-destructive" share={props.failures} />
+            <Band className="bg-destructive" bottom={0} height={failures} />
+            <Band className="bg-warning" bottom={failures} height={degraded} />
+            <Band
+              className="bg-maintenance"
+              bottom={failures + degraded}
+              height={bandHeight(props.bands?.maintenance)}
+            />
           </span>
         }
       />
@@ -62,20 +72,19 @@ function Bar(props: {
 const bandHeight = (share: number | undefined) =>
   share === undefined || share <= 0 ? 0 : Math.max(share * 100, 8);
 
-/** A band at the bottom of a bar, stacked on the band `below` it. */
+/** A band at the bottom of a bar, `bottom` percent up from its foot. */
 function Band(props: {
   readonly className: string;
-  readonly share: number | undefined;
-  /** The share of the band stacked under this one. */
-  readonly below?: number | undefined;
+  readonly bottom: number;
+  readonly height: number;
 }) {
-  if (props.share === undefined || props.share <= 0) {
+  if (props.height <= 0) {
     return null;
   }
   return (
     <span
       className={cn("absolute inset-x-0", props.className)}
-      style={{ bottom: `${bandHeight(props.below)}%`, height: `${bandHeight(props.share)}%` }}
+      style={{ bottom: `${props.bottom}%`, height: `${props.height}%` }}
     />
   );
 }
@@ -101,6 +110,7 @@ export function CheckBars(props: {
           tone={checkStatus(check)}
           title={[
             formatDateTime(check.checkedAt),
+            check.maintenance ? m.status_maintenance() : null,
             check.latencyMs === null ? check.error : formatLatency(check.latencyMs),
           ]
             .filter((part) => part !== null)
@@ -135,14 +145,13 @@ export function DayBars(props: {
             <Bar key={slot} tone="empty" title={`${formatDate(slot)} · ${m.status_no_data()}`} />
           );
         }
-        const ratio = day.up / day.total;
+        const bar = dayBar(day);
         return (
           <Bar
             key={slot}
-            tone={ratio === 0 ? "down" : "up"}
-            failures={1 - ratio}
-            degraded={day.degraded / day.total}
-            title={`${formatDate(slot)} · ${formatPercent(ratio)}`}
+            tone={bar.tone}
+            bands={bar}
+            title={`${formatDate(slot)} · ${bar.uptime === null ? m.status_maintenance() : formatPercent(bar.uptime)}`}
           />
         );
       })}

@@ -4,9 +4,10 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   ArrowSquareOutIcon,
   BellIcon,
+  CalendarBlankIcon,
   GearIcon,
+  MegaphoneIcon,
   PlusIcon,
-  PulseIcon,
   SquaresFourIcon,
   WarningIcon,
 } from "@phosphor-icons/react";
@@ -31,7 +32,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "#/components/ui/sidebar.tsx";
-import { incidentsAtom, monitorsAtom, statusPagesAtom } from "#/lib/rpc.ts";
+import { incidentsAtom, monitorsAtom, outagesAtom, statusPagesAtom } from "#/lib/rpc.ts";
 import { statusPagePath } from "#/lib/status-pages.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
@@ -39,9 +40,11 @@ import { m } from "#/paraglide/messages.js";
 export function AppSidebar() {
   const matchRoute = useMatchRoute();
   const monitors = AsyncResult.getOrElse(useAtomValue(monitorsAtom), () => []);
+  const outages = AsyncResult.getOrElse(useAtomValue(outagesAtom), () => []);
   const incidents = AsyncResult.getOrElse(useAtomValue(incidentsAtom), () => []);
   const statusPages = AsyncResult.getOrElse(useAtomValue(statusPagesAtom), () => []);
-  const open = incidents.filter((incident) => incident.resolvedAt === null).length;
+  const openOutages = outages.filter((outage) => outage.resolvedAt === null).length;
+  const openIncidents = incidents.filter((incident) => incident.resolvedAt === null).length;
 
   // On phones the sidebar is a sheet over the page: close it once a link has navigated.
   const { setOpenMobile } = useSidebar();
@@ -75,27 +78,39 @@ export function AppSidebar() {
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  isActive={matchRoute({ to: "/monitors" }) !== false}
-                  render={<Link to="/monitors" />}
-                >
-                  <PulseIcon />
-                  <span>{m.nav_monitors()}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  isActive={matchRoute({ to: "/incidents" }) !== false}
-                  render={<Link to="/incidents" />}
+                  isActive={matchRoute({ to: "/outages" }) !== false}
+                  render={<Link to="/outages" />}
                 >
                   <WarningIcon />
-                  <span>{m.nav_incidents()}</span>
+                  <span>{m.nav_outages()}</span>
                 </SidebarMenuButton>
-                {open > 0 && (
+                {openOutages > 0 && (
                   <SidebarMenuBadge className="gap-1.5 tabular-nums">
-                    {open}
+                    {openOutages}
                     <span className="size-2 rounded-full bg-destructive" />
                   </SidebarMenuBadge>
                 )}
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={matchRoute({ to: "/incidents", fuzzy: true }) !== false}
+                  render={<Link to="/incidents" />}
+                >
+                  <MegaphoneIcon />
+                  <span>{m.nav_incidents()}</span>
+                </SidebarMenuButton>
+                {openIncidents > 0 && (
+                  <SidebarMenuBadge className="tabular-nums">{openIncidents}</SidebarMenuBadge>
+                )}
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  isActive={matchRoute({ to: "/maintenance", fuzzy: true }) !== false}
+                  render={<Link to="/maintenance" />}
+                >
+                  <CalendarBlankIcon />
+                  <span>{m.nav_maintenance()}</span>
+                </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
@@ -111,7 +126,12 @@ export function AppSidebar() {
         </SidebarGroup>
 
         <SidebarGroup>
-          <SidebarGroupLabel>{m.nav_monitors_count({ count: monitors.length })}</SidebarGroupLabel>
+          <SidebarGroupLabel
+            render={<Link to="/monitors" />}
+            className="hover:text-sidebar-foreground"
+          >
+            {m.nav_monitors_count({ count: monitors.length })}
+          </SidebarGroupLabel>
           <SidebarGroupAction title={m.monitor_new()} render={<Link to="/monitors/new" />}>
             <PlusIcon />
             <span className="sr-only">{m.monitor_new()}</span>

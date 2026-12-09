@@ -26,6 +26,7 @@ import * as Retention from "./checks/Retention.ts";
 import * as Rollups from "./checks/Rollups.ts";
 import * as Scheduler from "./checks/Scheduler.ts";
 import * as Heartbeats from "./heartbeats/Heartbeats.ts";
+import * as Maintenance from "./maintenance/Maintenance.ts";
 import * as PingHttp from "./heartbeats/http.ts";
 import * as Notifications from "./notifications/Notifications.ts";
 import { Database, Db } from "./persistence/Database.ts";
@@ -73,23 +74,28 @@ export default class Api extends Cloudflare.Worker<Api>()(
     );
 
     // Checks and late heartbeats first, then alerts, so a status change found this minute is
-    // announced this minute.
+    // announced this minute. Which monitors are in maintenance is one small query for both.
     yield* Cloudflare.Workers.cron("* * * * *", (controller) =>
       Effect.gen(function* () {
         const scheduler = yield* Scheduler.Scheduler;
         const heartbeats = yield* Heartbeats.Heartbeats;
+        const maintenance = yield* Maintenance.Maintenance;
         const notifications = yield* Notifications.Notifications;
-        yield* scheduler.runDue(controller.scheduledTime);
-        yield* heartbeats.markLate(controller.scheduledTime);
-        yield* notifications.deliverDue(controller.scheduledTime);
+        const now = controller.scheduledTime;
+        const inMaintenance = yield* maintenance.monitorsIn(now);
+        yield* scheduler.runDue(now, inMaintenance);
+        yield* heartbeats.markLate(now, inMaintenance);
+        yield* notifications.deliverDue(now);
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
             Scheduler.layer.pipe(Layer.provide(Probe.layer)),
             Heartbeats.layer,
+            Maintenance.layer,
             Notifications.layer,
           ).pipe(
             Layer.provide(Recorder.layer),
+            Layer.provide(Maintenance.layer),
             Layer.provide(FetchHttpClient.layer),
             Layer.provide(layerDb),
           ),
@@ -149,7 +155,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
       AuthHttp.layerRoutes(allowLogin),
       PingHttp.layerRoutes(allowPing).pipe(
         Layer.provide(Heartbeats.layer),
-        Layer.provide(Recorder.layer),
+        Layer.provide(Layer.mergeAll(Recorder.layer, Maintenance.layer)),
       ),
     ).pipe(Layer.provide(layerSession), Layer.provide(layerDb), HttpRouter.toHttpEffect);
 

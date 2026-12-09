@@ -1,16 +1,24 @@
 // Status pages: the admin creates them and picks their monitors; anyone can read an enabled one by
-// its slug. The public view carries names and states only, never a URL or an error.
+// its slug. The public view carries names and states only, never a URL or an error, and the
+// incidents and maintenance of its monitors.
 import { and, asc, eq, ne } from "drizzle-orm";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
-import { STATUS_PAGE_DAYS, StatusPageNotFound, StatusPageSlugTaken } from "#/contracts/status.ts";
+import {
+  MAX_PAST_INCIDENTS,
+  STATUS_PAGE_DAYS,
+  StatusPageNotFound,
+  StatusPageSlugTaken,
+} from "#/contracts/status.ts";
 import type { PublicStatusPage, StatusPage, StatusPageInput } from "#/contracts/status.ts";
 
 import { DAY, uptime } from "../checks/rollup.ts";
 import { Rollups } from "../checks/Rollups.ts";
+import { Incidents } from "../incidents/Incidents.ts";
+import { Maintenance } from "../maintenance/Maintenance.ts";
 import { existingMonitorIds } from "../monitors/existing.ts";
 import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
@@ -48,6 +56,8 @@ export class StatusPages extends Context.Service<
 const make = Effect.gen(function* () {
   const db = yield* Db;
   const rollups = yield* Rollups;
+  const incidents = yield* Incidents;
+  const maintenance = yield* Maintenance;
 
   const list = Effect.gen(function* () {
     const [rows, links] = yield* Effect.all(
@@ -161,22 +171,77 @@ const make = Effect.gen(function* () {
         dayTotal: monitors.dayTotal,
         dayUp: monitors.dayUp,
         dayDegraded: monitors.dayDegraded,
+        dayMaintenance: monitors.dayMaintenance,
       })
       .from(statusPageMonitors)
       .innerJoin(monitors, eq(monitors.id, statusPageMonitors.monitorId))
       .where(eq(statusPageMonitors.pageId, page.id))
       .orderBy(asc(monitors.name))
       .pipe(Effect.orDie);
-    const days = yield* rollups.days(rows, now - (STATUS_PAGE_DAYS - 1) * DAY);
+    const since = now - (STATUS_PAGE_DAYS - 1) * DAY;
+    const [days, shown, windows] = yield* Effect.all(
+      [rollups.days(rows, since), incidents.shown(since), maintenance.current(now)],
+      { concurrency: "unbounded" },
+    );
+    // Only this page's monitors, by name: another page's stay private.
+    const names = new Map(rows.map((row) => [row.id, row.name]));
+    const listed = (monitorIds: ReadonlyArray<string>) =>
+      monitorIds.flatMap((id) => {
+        const name = names.get(id);
+        return name === undefined ? [] : [name];
+      });
+    const onPage = shown.flatMap(({ incident, updates }) => {
+      const affected = listed(incident.monitorIds);
+      if (affected.length === 0) {
+        return [];
+      }
+      const { monitorIds: _, ...fields } = incident;
+      return [{ ...fields, monitors: affected, updates }];
+    });
     return {
       name: page.name,
       logo: page.logo,
       showPoweredBy: page.showPoweredBy,
       generatedAt: now,
+      activeIncidents: onPage
+        .filter((incident) => incident.resolvedAt === null)
+        .map((incident) => ({
+          ...incident,
+          updates: incident.updates.map(({ state, message, createdAt }) => ({
+            state,
+            message,
+            createdAt,
+          })),
+        })),
+      pastIncidents: onPage
+        .filter((incident) => incident.resolvedAt !== null)
+        .slice(0, MAX_PAST_INCIDENTS)
+        .map(({ updates: _, ...incident }) => incident),
+      maintenance: windows.flatMap((window) => {
+        const affected = listed(window.monitorIds);
+        return affected.length === 0
+          ? []
+          : [
+              {
+                id: window.id,
+                title: window.title,
+                description: window.description,
+                startsAt: window.next.startsAt,
+                endsAt: window.next.endsAt,
+                monitors: affected,
+              },
+            ];
+      }),
       monitors: rows.map((row) => {
         const history = days
           .filter((day) => day.monitorId === row.id)
-          .map(({ day, total, up, degraded }) => ({ day, total, up, degraded }));
+          .map(({ day, total, up, degraded, maintenance: inMaintenance }) => ({
+            day,
+            total,
+            up,
+            degraded,
+            maintenance: inMaintenance,
+          }));
         return {
           id: row.id,
           name: row.name,

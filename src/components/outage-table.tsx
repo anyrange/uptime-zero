@@ -1,4 +1,4 @@
-// Incidents, newest first, in a bordered panel. Open ones show as ongoing.
+// Outages, newest first, in a bordered panel. Open ones show as ongoing.
 import { Link } from "@tanstack/react-router";
 
 import {
@@ -9,12 +9,12 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
-import type { Incident } from "#/contracts/monitors.ts";
+import type { Outage } from "#/contracts/monitors.ts";
 import { formatDateTime, formatDuration } from "#/lib/format.ts";
 import { m } from "#/paraglide/messages.js";
 
-export function IncidentTable(props: {
-  readonly incidents: ReadonlyArray<Incident>;
+export function OutageTable(props: {
+  readonly outages: ReadonlyArray<Outage>;
   /** Off on a monitor's own page, where the name would repeat on every row. */
   readonly showMonitor: boolean;
 }) {
@@ -23,32 +23,32 @@ export function IncidentTable(props: {
       <Table>
         <TableHeader className="bg-card">
           <TableRow>
-            {props.showMonitor && <TableHead className="pl-4">{m.incident_monitor()}</TableHead>}
+            {props.showMonitor && <TableHead className="pl-4">{m.outage_monitor()}</TableHead>}
             <TableHead className={props.showMonitor ? undefined : "pl-4"}>
-              {m.incident_cause()}
+              {m.outage_cause()}
             </TableHead>
-            <TableHead>{m.incident_started()}</TableHead>
-            <TableHead className="pr-4 text-right">{m.incident_duration()}</TableHead>
+            <TableHead>{m.outage_started()}</TableHead>
+            <TableHead className="pr-4 text-right">{m.outage_duration()}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {props.incidents.map((incident) => (
-            <TableRow key={incident.id}>
+          {props.outages.map((outage) => (
+            <TableRow key={outage.id}>
               {props.showMonitor && (
                 <TableCell className="pl-4">
                   <Link
                     to="/monitors/$id"
-                    params={{ id: incident.monitorId }}
+                    params={{ id: outage.monitorId }}
                     className="flex items-center gap-2 font-medium hover:underline"
                   >
                     <span
                       className={
-                        incident.resolvedAt === null
+                        outage.resolvedAt === null
                           ? "size-2 shrink-0 rounded-full bg-destructive"
                           : "size-2 shrink-0 rounded-full bg-success"
                       }
                     />
-                    {incident.monitorName}
+                    {outage.monitorName}
                   </Link>
                 </TableCell>
               )}
@@ -59,16 +59,16 @@ export function IncidentTable(props: {
                     : "max-w-80 truncate pl-4 text-muted-foreground"
                 }
               >
-                {incident.cause}
+                {outage.cause}
               </TableCell>
               <TableCell className="font-mono tabular-nums">
-                {formatDateTime(incident.startedAt)}
+                {formatDateTime(outage.startedAt)}
               </TableCell>
               <TableCell className="pr-4 text-right font-mono tabular-nums">
-                {incident.resolvedAt === null ? (
-                  <span className="text-destructive">{m.incident_ongoing()}</span>
+                {outage.resolvedAt === null ? (
+                  <span className="text-destructive">{m.outage_ongoing()}</span>
                 ) : (
-                  formatDuration(incident.resolvedAt - incident.startedAt)
+                  formatDuration(outage.resolvedAt - outage.startedAt)
                 )}
               </TableCell>
             </TableRow>

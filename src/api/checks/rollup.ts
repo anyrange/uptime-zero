@@ -53,13 +53,19 @@ export const rawFrom = (since: number, rolledThrough: number | null) =>
 
 export interface DayTotals {
   readonly day: number;
+  /** Checks that count for uptime: those made outside maintenance. */
   readonly total: number;
   /** Checks that passed, degraded ones included. */
   readonly up: number;
   readonly degraded: number;
+  /** Checks made during maintenance, apart from `total`. */
+  readonly maintenance: number;
 }
 
-/** Share of passing checks over `days`, from `since` on; `null` when nothing was checked. */
+/**
+ * Share of passing checks over `days`, from `since` on; `null` when nothing was checked. Checks
+ * made during maintenance are not in `total`, so they never count.
+ */
 export const uptime = (days: ReadonlyArray<DayTotals>, since = -Infinity) => {
   let total = 0;
   let up = 0;
@@ -78,10 +84,17 @@ export interface DayCount {
   readonly dayTotal: number;
   readonly dayUp: number;
   readonly dayDegraded: number;
+  readonly dayMaintenance: number;
 }
 
 /** Today's totals from a monitor's counts; `undefined` when it has no check today. */
 export const countedToday = (count: DayCount, now: number): DayTotals | undefined =>
-  count.countedDay === dayOf(now) && count.dayTotal > 0
-    ? { day: count.countedDay, total: count.dayTotal, up: count.dayUp, degraded: count.dayDegraded }
+  count.countedDay === dayOf(now) && count.dayTotal + count.dayMaintenance > 0
+    ? {
+        day: count.countedDay,
+        total: count.dayTotal,
+        up: count.dayUp,
+        degraded: count.dayDegraded,
+        maintenance: count.dayMaintenance,
+      }
     : undefined;

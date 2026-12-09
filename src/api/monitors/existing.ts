@@ -1,6 +1,6 @@
-// What the forms that attach monitors to something (a status page, a notification channel) save:
-// the picked monitors that still exist, so one deleted while the form was open is skipped instead
-// of failing the write on its foreign key.
+// What the forms that attach monitors to something (a status page, an incident, a maintenance
+// window, a notification channel) save: the picked monitors that still exist, so one deleted while the form was open is
+// skipped instead of failing the write on its foreign key.
 import { inArray } from "drizzle-orm";
 import * as Effect from "effect/Effect";
 

@@ -7,12 +7,21 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
 import {
   Incident,
+  IncidentInput,
+  IncidentNotFound,
+  IncidentSummary,
+  IncidentUpdateInput,
+  NewIncident,
+} from "./incidents.ts";
+import { MaintenanceInput, MaintenanceNotFound, MaintenanceWindow } from "./maintenance.ts";
+import {
   Monitor,
   MonitorDetail,
   MonitorExport,
   MonitorInput,
   MonitorNotFound,
   MonitorSummary,
+  Outage,
 } from "./monitors.ts";
 import { Channel, ChannelInput, ChannelNotFound, DeliveryFailed } from "./notifications.ts";
 import { Settings } from "./settings.ts";
@@ -38,6 +47,8 @@ export class Authorization extends RpcMiddleware.Service<Authorization>()("Autho
 const MonitorRef = { id: Schema.String };
 const ChannelRef = { id: Schema.String };
 const StatusPageRef = { id: Schema.String };
+const IncidentRef = { id: Schema.String };
+const MaintenanceRef = { id: Schema.String };
 
 export class AdminRpcs extends RpcGroup.make(
   /** Succeeds while signed in; the app's guard calls it. */
@@ -61,7 +72,8 @@ export class AdminRpcs extends RpcGroup.make(
    * no heartbeat has this id.
    */
   Rpc.make("rotatePingToken", { payload: MonitorRef, success: Monitor, error: MonitorNotFound }),
-  Rpc.make("listIncidents", { success: Schema.Array(Incident) }),
+  /** The latest outages of every monitor, newest first. */
+  Rpc.make("listOutages", { success: Schema.Array(Outage) }),
   /** Creates every monitor in the file, or none of them. */
   Rpc.make("importMonitors", { payload: MonitorExport, success: Schema.Number }),
   Rpc.make("listChannels", { success: Schema.Array(Channel) }),
@@ -89,6 +101,31 @@ export class AdminRpcs extends RpcGroup.make(
     error: Schema.Union([StatusPageNotFound, StatusPageSlugTaken]),
   }),
   Rpc.make("deleteStatusPage", { payload: StatusPageRef, error: StatusPageNotFound }),
+  /** The latest incidents, newest first. */
+  Rpc.make("listIncidents", { success: Schema.Array(IncidentSummary) }),
+  Rpc.make("getIncident", { payload: IncidentRef, success: Incident, error: IncidentNotFound }),
+  Rpc.make("createIncident", { payload: NewIncident, success: Incident }),
+  Rpc.make("updateIncident", {
+    payload: { ...IncidentRef, ...IncidentInput.fields },
+    success: Incident,
+    error: IncidentNotFound,
+  }),
+  /** Adds an update to the timeline; its state becomes the incident's. */
+  Rpc.make("postIncidentUpdate", {
+    payload: { ...IncidentRef, ...IncidentUpdateInput.fields },
+    success: Incident,
+    error: IncidentNotFound,
+  }),
+  Rpc.make("deleteIncident", { payload: IncidentRef, error: IncidentNotFound }),
+  /** Every maintenance window, with its current or next occurrence. */
+  Rpc.make("listMaintenance", { success: Schema.Array(MaintenanceWindow) }),
+  Rpc.make("createMaintenance", { payload: MaintenanceInput, success: MaintenanceWindow }),
+  Rpc.make("updateMaintenance", {
+    payload: { ...MaintenanceRef, ...MaintenanceInput.fields },
+    success: MaintenanceWindow,
+    error: MaintenanceNotFound,
+  }),
+  Rpc.make("deleteMaintenance", { payload: MaintenanceRef, error: MaintenanceNotFound }),
   Rpc.make("getSettings", { success: Settings }),
   Rpc.make("updateSettings", { payload: Settings, success: Settings }),
 ).middleware(Authorization) {}

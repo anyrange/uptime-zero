@@ -24,6 +24,7 @@ import {
   failureTag,
   incidentsAtom,
   monitorsAtom,
+  outagesAtom,
   preload,
   sessionAtom,
   statusPagesAtom,
@@ -38,7 +39,12 @@ export const Route = createFileRoute("/_app")({
     }
   },
   loader: () =>
-    Promise.all([preload(monitorsAtom), preload(incidentsAtom), preload(statusPagesAtom)]),
+    Promise.all([
+      preload(monitorsAtom),
+      preload(outagesAtom),
+      preload(incidentsAtom),
+      preload(statusPagesAtom),
+    ]),
   pendingComponent: ShellPending,
   component: AppLayout,
 });

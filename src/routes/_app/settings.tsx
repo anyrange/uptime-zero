@@ -97,7 +97,7 @@ function Retention(props: { readonly initial: SettingsValue }) {
 
   // It uses `form` through `<form.Field>`, which the rule does not see.
   // oxlint-disable-next-line unicorn/consistent-function-scoping
-  const days = (name: "checkRetentionDays" | "incidentRetentionDays") => (
+  const days = (name: "checkRetentionDays" | "outageRetentionDays") => (
     <form.Field name={name} validators={{ onChange: daysSchema }}>
       {(field) => (
         <Field data-invalid={field.state.meta.errors.length > 0} className="w-40">
@@ -147,10 +147,10 @@ function Retention(props: { readonly initial: SettingsValue }) {
             {days("checkRetentionDays")}
           </Row>
           <Row
-            title={m.settings_incident_retention()}
-            description={m.settings_incident_retention_description()}
+            title={m.settings_outage_retention()}
+            description={m.settings_outage_retention_description()}
           >
-            {days("incidentRetentionDays")}
+            {days("outageRetentionDays")}
           </Row>
           <div className="flex justify-end bg-card px-4 py-3">
             <form.Subscribe

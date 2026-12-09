@@ -11,8 +11,8 @@ const RetentionDays = Schema.Int.check(
 /** How long history is kept; the daily retention cron deletes anything older. */
 export const Settings = Schema.Struct({
   checkRetentionDays: RetentionDays,
-  /** Counted from when an incident resolved; open incidents are always kept. */
-  incidentRetentionDays: RetentionDays,
+  /** Counted from when an outage resolved; open outages are always kept. */
+  outageRetentionDays: RetentionDays,
 });
 export type Settings = typeof Settings.Type;
 
@@ -20,4 +20,4 @@ export type Settings = typeof Settings.Type;
  * What a fresh installation uses. Raw checks feed the checks list, latency chart and 24-hour
  * uptime; longer views read daily totals, kept apart for 90 days, so a week of checks is enough.
  */
-export const DEFAULT_SETTINGS: Settings = { checkRetentionDays: 7, incidentRetentionDays: 365 };
+export const DEFAULT_SETTINGS: Settings = { checkRetentionDays: 7, outageRetentionDays: 365 };
