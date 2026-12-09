@@ -1,5 +1,6 @@
-// The Api Worker: the RPC server, sign-in, heartbeat pings, status pages' public files (feed, badge
-// and summary), and the crons that probe monitors, mark late heartbeats, send alerts and prune
+// The Api Worker: the RPC server, sign-in (password or Cloudflare Access), heartbeat pings, status
+// pages' public files (feed, badge and summary), the token-authenticated read-only API and MCP
+// endpoint, and the crons that probe monitors, mark late heartbeats, send alerts and prune
 // history.
 // It has no public URL; the Web worker reaches it over a service binding (alchemy.run.ts).
 //
@@ -19,6 +20,7 @@ import * as RpcServer from "effect/rpc/RpcServer";
 
 import { Rpcs } from "#/contracts/rpc.ts";
 
+import * as CloudflareAccess from "./auth/CloudflareAccess.ts";
 import * as AuthHttp from "./auth/http.ts";
 import * as Session from "./auth/Session.ts";
 import * as Probe from "./checks/Probe.ts";
@@ -28,6 +30,7 @@ import * as Rollups from "./checks/Rollups.ts";
 import * as Scheduler from "./checks/Scheduler.ts";
 import * as Heartbeats from "./heartbeats/Heartbeats.ts";
 import * as Maintenance from "./maintenance/Maintenance.ts";
+import * as Monitors from "./monitors/Monitors.ts";
 import * as PingHttp from "./heartbeats/http.ts";
 import * as Notifications from "./notifications/Notifications.ts";
 import { Database, Db } from "./persistence/Database.ts";
@@ -37,6 +40,9 @@ import * as Settings from "./settings/Settings.ts";
 import * as StatusHttp from "./status/http.ts";
 import * as StatusPages from "./status/StatusPages.ts";
 import * as Incidents from "./incidents/Incidents.ts";
+import * as ReadonlyHttp from "./readonly/http.ts";
+import * as ReadApi from "./readonly/ReadApi.ts";
+import * as ApiTokens from "./tokens/ApiTokens.ts";
 
 /** Signs session cookies. Minted once per stage and kept in Alchemy's state. */
 const SessionSecret = Alchemy.makeRandom("SessionSecret", { bytes: 32 });
@@ -66,6 +72,12 @@ export default class Api extends Cloudflare.Worker<Api>()(
     const pingLimit = yield* Cloudflare.RateLimit("PING_RATE_LIMIT", {
       namespaceId: 7202,
       simple: { limit: 10, period: 60 },
+    });
+    // Per client address, for the token API and MCP: a dashboard polling every few seconds or an
+    // assistant calling a burst of tools fits; a flood is turned away before it reaches D1.
+    const apiLimit = yield* Cloudflare.RateLimit("API_RATE_LIMIT", {
+      namespaceId: 7203,
+      simple: { limit: 60, period: 60 },
     });
 
     const layerDb = Layer.succeed(Db, db);
@@ -149,6 +161,18 @@ export default class Api extends Cloudflare.Worker<Api>()(
         ),
       );
 
+    const allowApiRequest: ReadonlyHttp.ApiLimiter = (key) =>
+      apiLimit.limit({ key }).pipe(
+        Effect.map((result) => result.success),
+        Effect.provideService(Alchemy.RuntimeContext, runtime),
+        // The token still has to be valid; a limiter outage only drops the flood protection.
+        Effect.catch((error) =>
+          Effect.logWarning("API rate limiter unavailable", { error: error.message }).pipe(
+            Effect.as(true),
+          ),
+        ),
+      );
+
     const fetch = Layer.mergeAll(
       // "/rpc/", with the slash: the client joins its base URL with an empty path (src/lib/rpc.ts).
       RpcServer.layerHttp({ group: Rpcs, path: "/rpc/", protocol: "http" }).pipe(
@@ -165,7 +189,24 @@ export default class Api extends Cloudflare.Worker<Api>()(
         Layer.provide(StatusPages.layer),
         Layer.provide(Layer.mergeAll(Rollups.layer, Incidents.layer, Maintenance.layer)),
       ),
-    ).pipe(Layer.provide(layerSession), Layer.provide(layerDb), HttpRouter.toHttpEffect);
+      ReadonlyHttp.layerRoutes(allowApiRequest).pipe(
+        Layer.provide(ReadApi.layer),
+        Layer.provide(
+          Layer.mergeAll(Monitors.layer.pipe(Layer.provide(Rollups.layer)), Incidents.layer),
+        ),
+      ),
+    ).pipe(
+      Layer.provide(layerSession),
+      // Shared by the RPC handlers, the Authorization middleware and the sign-in routes.
+      Layer.provide(
+        Layer.mergeAll(
+          CloudflareAccess.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+          ApiTokens.layer,
+        ),
+      ),
+      Layer.provide(layerDb),
+      HttpRouter.toHttpEffect,
+    );
 
     return { fetch };
   }).pipe(

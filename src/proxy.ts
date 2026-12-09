@@ -1,11 +1,12 @@
-// The Web worker's code. It runs only for /rpc/, /auth/*, /ping/* and /api/status/*
-// (alchemy.run.ts) and hands each request, cookies included, to the private Api worker. The browser
-// stays same-origin: no CORS, and the session cookie can be `SameSite=Strict`.
+// The Web worker's code. It runs only for /rpc/, /auth/*, /ping/*, /api/status/*, /api/v1/* and
+// /mcp (alchemy.run.ts) and hands each request, headers and cookies included, to the private Api
+// worker. The browser stays same-origin: no CORS, and the session cookie can be `SameSite=Strict`.
 //
 // A status page's public files (feed, badge, summary) are polled by feed readers and READMEs, so
 // their answers are kept in Cloudflare's cache for as long as the Api's `Cache-Control` allows (a
 // minute): a busy badge costs one Api call, and its D1 reads, per minute per data centre. The
-// Cache API does nothing on workers.dev, so there only browsers and feed readers cache them.
+// Cache API does nothing on workers.dev, so there only browsers and feed readers cache them. The
+// token API under /api/v1/ is per caller and never cached.
 import type { WebEnv } from "../alchemy.run.ts";
 
 const CACHED = "/api/status/";

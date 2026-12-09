@@ -1,5 +1,9 @@
 // Signing in and out are plain HTTP routes, not RPCs, because they set the HttpOnly cookie that
-// every RPC then carries. The `Authorization` RPC middleware checks that cookie.
+// every RPC then carries. The `Authorization` RPC middleware checks that cookie, or else a
+// Cloudflare Access token (`CloudflareAccess.ts`).
+//
+// `GET /auth/access` trades a valid Access token for a session cookie: it is the one path an
+// Access application must protect, and the sign-in page links to it.
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -10,6 +14,8 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { Authorization, Unauthorized } from "#/contracts/rpc.ts";
 
+import { CloudflareAccess } from "./CloudflareAccess.ts";
+import { isSameOrigin } from "./origin.ts";
 import * as Session from "./Session.ts";
 
 /** Counts sign-in attempts per client address; `false` once the address is over its limit. */
@@ -30,6 +36,20 @@ export const layerRoutes = (allowLogin: LoginLimiter) =>
     Effect.gen(function* () {
       // Taken when the routes are built, so handlers need nothing beyond the request.
       const session = yield* Session.Session;
+      const access = yield* CloudflareAccess;
+      const startSession = (
+        request: HttpServerRequest.HttpServerRequest,
+        response: HttpServerResponse.HttpServerResponse,
+      ) =>
+        Effect.gen(function* () {
+          return yield* response.pipe(
+            HttpServerResponse.setCookie(Session.COOKIE, yield* session.issue, {
+              ...cookieOptions(request),
+              maxAge: `${Session.SESSION_TTL_SECONDS} seconds`,
+            }),
+            Effect.orDie,
+          );
+        });
       return Layer.mergeAll(
         HttpRouter.add(
           "POST",
@@ -44,13 +64,21 @@ export const layerRoutes = (allowLogin: LoginLimiter) =>
             if (body._tag === "None" || !(yield* session.checkPassword(body.value.password))) {
               return HttpServerResponse.empty({ status: 401 });
             }
-            return yield* HttpServerResponse.empty({ status: 204 }).pipe(
-              HttpServerResponse.setCookie(Session.COOKIE, yield* session.issue, {
-                ...cookieOptions(request),
-                maxAge: `${Session.SESSION_TTL_SECONDS} seconds`,
-              }),
-              Effect.orDie,
-            );
+            return yield* startSession(request, HttpServerResponse.empty({ status: 204 }));
+          }),
+        ),
+        HttpRouter.add(
+          "GET",
+          "/auth/access",
+          Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest;
+            if (!(yield* access.admits(request.headers))) {
+              return HttpServerResponse.text(
+                "Cloudflare Access did not sign this request in. Sign in with the password instead.",
+                { status: 403 },
+              );
+            }
+            return yield* startSession(request, HttpServerResponse.redirect("/", { status: 303 }));
           }),
         ),
         HttpRouter.add(
@@ -72,10 +100,15 @@ export const layerAuthorization = Layer.effect(
   Authorization,
   Effect.gen(function* () {
     const session = yield* Session.Session;
+    const access = yield* CloudflareAccess;
     return Authorization.of((effect, { headers }) =>
       Effect.gen(function* () {
         const token = Cookies.parseHeader(headers.cookie ?? "")[Session.COOKIE];
-        if (token === undefined || !(yield* session.verify(token))) {
+        // An Access token admits an RPC only from the app's own pages (`isSameOrigin`).
+        const signedIn =
+          (token !== undefined && (yield* session.verify(token))) ||
+          (isSameOrigin(headers) && (yield* access.admits(headers)));
+        if (!signedIn) {
           return yield* new Unauthorized();
         }
         return yield* effect;

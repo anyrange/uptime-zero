@@ -5,13 +5,15 @@
 `alchemy.run.ts` declares the `UptimeZero` stack:
 
 - **`Api`** (`src/api/Api.ts`), an Effect Worker with no public URL. It serves Effect RPC at
-  `/rpc/`, the sign-in routes at `/auth/login` and `/auth/logout`, heartbeat pings at `/ping/*`
-  and status pages' public files at `/api/status/*` ([below](#status-page-files)), and runs two
-  crons: checks (with maintenance windows) every minute, and daily rollups and retention at 00:10
+  `/rpc/`, the sign-in routes at `/auth/login`, `/auth/logout` and `/auth/access`, heartbeat pings
+  at `/ping/*`, status pages' public files at `/api/status/*` ([below](#status-page-files)), and
+  the token API at `/api/v1/*` and MCP endpoint at `/mcp` ([below](#api-tokens-and-mcp)), and runs
+  two crons: checks (with maintenance windows) every minute, and daily rollups and retention at 00:10
   UTC.
 - **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
-  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/`, `/auth/*`, `/ping/*` and
-  `/api/status/*`, which it forwards to `Api` through a service binding (caching the last).
+  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/`, `/auth/*`, `/ping/*`,
+  `/api/status/*`, `/api/v1/*` and `/mcp`, which it forwards to `Api` through a service binding
+  (caching `/api/status/*`).
   Everything is same-origin, so the session cookie needs no CORS.
 - **`Database`**, a D1 database. Its migrations are generated from
   `src/api/persistence/schema.ts` into `migrations/` and applied on deploy.
@@ -89,9 +91,10 @@ downloaded. Scanning and parsing the body is the costly part of a check under th
 of CPU per invocation, so body rules on large responses are the first thing to trim if runs hit the
 limit. The timeout covers the body read too.
 
-Request headers may hold credentials. They are stored on the monitor, sent with the request and
-nowhere else: failure reasons come from the rules or from the transport's message (method and URL),
-and Effect's client tracing records no header values. The monitor export includes them.
+Request headers, and a URL's query, may hold credentials. They are stored on the monitor, sent
+with the request and nowhere else: failure reasons come from the rules or name the kind of failure
+("Could not connect to the server"), never the URL, since the read-only API returns them, and
+Effect's client tracing records no header values. The monitor export includes them.
 
 A passing check slower than the monitor's "degraded above" threshold is **degraded**. Degraded
 counts as up: it is part of uptime, opens no outage and sends no alert, and a degraded check
@@ -259,7 +262,97 @@ directly and shows either failure's reason as `DeliveryFailed`.
 There is one admin. `/auth/login` compares the password against `ADMIN_PASSWORD` in constant
 time, rate-limited per client address, and sets an HttpOnly, SameSite=Strict cookie holding an
 expiry signed with HMAC-SHA-256. Nothing is stored. The `Authorization` RPC middleware verifies
-the cookie on every admin procedure; `getStatusPage` is public.
+the cookie on every admin procedure; `getStatusPage` and `signInOptions` are public.
+
+### Cloudflare Access
+
+Optionally, a [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/)
+application can sign the admin in instead of the password (`src/api/auth/CloudflareAccess.ts`).
+It is off until Settings names the team domain (`<team>.cloudflareaccess.com`) and the
+application's audience (AUD) tag, kept in the one-row `cloudflare_access` table. Neither is a
+secret, so they are settings rather than deploy-time secrets.
+
+Access puts a JWT on each request it lets through, in the `Cf-Access-Jwt-Assertion` header and the
+`CF_Authorization` cookie. `src/api/auth/jwt.ts` verifies it with WebCrypto, no library: RS256
+only (the algorithm is never read from the token), against the team's keys from
+`https://<team>/cdn-cgi/access/certs`, then `aud` must contain the AUD tag, `iss` must be
+`https://<team>`, and `exp`/`nbf` must hold, with a minute of clock leeway. The keys are kept in
+isolate memory and the Cache API for an hour; a token signed by an unknown key refetches them, at
+most once a minute per isolate, so verifying costs no subrequest on most requests.
+
+A valid token counts as the admin in two places:
+
+- `GET /auth/access` trades it for the usual session cookie and redirects to `/`. The sign-in page
+  links there (as "Sign in with Cloudflare Access") once Access is set up.
+- The `Authorization` middleware accepts it when there is no session cookie, so when Access guards
+  the whole site the app opens without the sign-in page. Because the Access cookie may be sent
+  cross-site, the middleware takes it only from same-origin requests (`Sec-Fetch-Site`, or
+  without it an `Origin` naming the app's host).
+
+The password path never reads the Access settings, and any failure (no settings, a wrong AUD, the
+key endpoint down) is only "not signed in by Access": a misconfiguration cannot lock the admin
+out. Changing the settings needs a signed-in admin, as every setting does.
+
+Setting it up:
+
+1. In Cloudflare Zero Trust, note the team domain (Settings → Team name and domain). Add an Access application of type _Self-hosted_ for the site's hostname (a custom
+   `DOMAIN`, or the workers.dev hostname) with the path `auth/access`, and a policy allowing the
+   admin (for example, their email).
+2. Copy the application's _Application Audience (AUD) Tag_ from its Basic information.
+3. In Settings → Cloudflare Access, switch it on, enter both values, and save.
+
+Protecting only `/auth/access` leaves status pages, their files, `/ping/*`, `/api/v1/*` and
+`/mcp` public as they must be. To put Access in front of the whole dashboard instead, protect the
+hostname and add a _Bypass_ policy (or a separate application with one) for `/status/*`,
+`/assets/*`, `/logo.svg`, `/ping/*`, `/api/*` and `/mcp`.
+
+## API tokens and MCP
+
+Tools read the installation with read-only API tokens, created and revoked in Settings
+(`src/api/tokens/`). A token is `uz_` and 32 random bytes; it is shown once, and only its SHA-256
+is stored (`api_tokens`), with a short prefix to tell tokens apart and when it was last used,
+updated at most every five minutes so a busy token rarely writes. Tokens are sent as
+`Authorization: Bearer <token>` and grant reads only: the JSON API answers `GET` alone and every
+MCP tool is a read; nothing that changes data accepts a token. Both are rate-limited to 60
+requests a minute per client address (`API_RATE_LIMIT`) before the token is looked up.
+
+What a token can read leaves out what only the admin should see: request headers and bodies,
+heartbeat ping tokens, and the query string and credentials of a monitored URL
+(`src/api/readonly/views.ts`). Shapes only gain fields; times are ISO 8601 and uptime is a share
+from 0 to 1.
+
+| Request                     | Answer                                                                       |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `GET /api/v1/status`        | Overall `status`, monitors counted by state, open incidents.                 |
+| `GET /api/v1/monitors`      | `{ monitors }`: each monitor's type, target, status, last check, `uptime7d`. |
+| `GET /api/v1/monitors/<id>` | `{ monitor, uptime: { today, days7, days30 }, recentChecks, outages }`.      |
+| `GET /api/v1/outages`       | `{ outages }`: the latest 100, newest first.                                 |
+| `GET /api/v1/incidents`     | `{ incidents }`: the latest, newest first, with affected monitor ids.        |
+
+Errors are `{ "error": "…" }` with 401 (no or unknown token), 404, 405 or 429.
+
+`POST /mcp` is a stateless [MCP](https://modelcontextprotocol.io) server over Streamable HTTP
+(`src/api/readonly/mcp.ts`): one JSON-RPC request per POST, answered with one JSON object; no
+sessions, SSE or GET stream (GET and DELETE get 405). It speaks the stateless revision 2026-07-28
+(`server/discover`, the version in each request's `_meta`, mirrored with the method and tool name
+in the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers, which must match the body) and,
+for older clients, the handshake revisions 2025-11-25, 2025-06-18 and 2025-03-26 (`initialize`,
+`notifications/initialized`, `ping`), without minting a session. Its read-only tools,
+`get_status`, `list_monitors`, `get_monitor`, `list_outages` and `list_incidents`, answer the same
+views as the JSON API, as structured content and as JSON text. Settings shows the endpoint and a
+client configuration to copy:
+
+```json
+{
+  "mcpServers": {
+    "uptime-zero": {
+      "type": "http",
+      "url": "https://status.example.com/mcp",
+      "headers": { "Authorization": "Bearer uz_…" }
+    }
+  }
+}
+```
 
 ## Daily rollups
 

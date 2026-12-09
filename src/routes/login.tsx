@@ -1,11 +1,18 @@
-import { useAtomRefresh } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
-import { Field, FieldError, FieldGroup, FieldLabel } from "#/components/ui/field.tsx";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSeparator,
+} from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { sessionAtom } from "#/lib/rpc.ts";
+import { sessionAtom, signInOptionsAtom } from "#/lib/rpc.ts";
 import { signIn } from "#/lib/session.ts";
 import type { SignInResult } from "#/lib/session.ts";
 import { m } from "#/paraglide/messages.js";
@@ -28,6 +35,9 @@ function Login() {
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Exclude<SignInResult, "ok">>();
+  const options = AsyncResult.getOrElse(useAtomValue(signInOptionsAtom), () => ({
+    cloudflareAccess: false,
+  }));
 
   return (
     <main className="flex min-h-svh flex-col p-4">
@@ -71,6 +81,15 @@ function Login() {
             <Button type="submit" disabled={pending}>
               {m.login_submit()}
             </Button>
+            {options.cloudflareAccess && (
+              <>
+                <FieldSeparator>{m.login_or()}</FieldSeparator>
+                {/* A full navigation: Access signs the browser in at /auth/access, which sets the session. */}
+                <Button variant="outline" nativeButton={false} render={<a href="/auth/access" />}>
+                  {m.login_access()}
+                </Button>
+              </>
+            )}
           </FieldGroup>
         </form>
       </div>

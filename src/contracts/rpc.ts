@@ -6,6 +6,14 @@ import * as RpcGroup from "effect/rpc/RpcGroup";
 import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 
 import {
+  ApiToken,
+  ApiTokenName,
+  ApiTokenNotFound,
+  CloudflareAccess,
+  CreatedApiToken,
+  SignInOptions,
+} from "./access.ts";
+import {
   Incident,
   IncidentInput,
   IncidentNotFound,
@@ -36,9 +44,10 @@ import {
 export class Unauthorized extends Schema.TaggedError<Unauthorized>()("Unauthorized", {}) {}
 
 /**
- * Admits a request that carries a valid session cookie. There is one account, so it provides
- * nothing: being signed in is all a procedure needs to know. The browser sends the cookie on its
- * own (same origin), so the middleware has no client half.
+ * Admits a request that carries a valid session cookie, or, when Cloudflare Access sign-in is set
+ * up, a valid Access token (src/api/auth/http.ts). There is one account, so it provides nothing:
+ * being signed in is all a procedure needs to know. The browser sends the cookie on its own (same
+ * origin), so the middleware has no client half.
  */
 export class Authorization extends RpcMiddleware.Service<Authorization>()("Authorization", {
   error: Unauthorized,
@@ -128,9 +137,21 @@ export class AdminRpcs extends RpcGroup.make(
   Rpc.make("deleteMaintenance", { payload: MaintenanceRef, error: MaintenanceNotFound }),
   Rpc.make("getSettings", { success: Settings }),
   Rpc.make("updateSettings", { payload: Settings, success: Settings }),
+  /** The Access application that may sign the admin in; `null` while that is off. */
+  Rpc.make("getCloudflareAccess", { success: Schema.NullOr(CloudflareAccess) }),
+  Rpc.make("setCloudflareAccess", {
+    payload: { access: Schema.NullOr(CloudflareAccess) },
+    success: Schema.NullOr(CloudflareAccess),
+  }),
+  Rpc.make("listApiTokens", { success: Schema.Array(ApiToken) }),
+  Rpc.make("createApiToken", { payload: { name: ApiTokenName }, success: CreatedApiToken }),
+  /** The token stops working at once. */
+  Rpc.make("revokeApiToken", { payload: { id: Schema.String }, error: ApiTokenNotFound }),
 ).middleware(Authorization) {}
 
 export class PublicRpcs extends RpcGroup.make(
+  /** What the sign-in page offers besides the password. */
+  Rpc.make("signInOptions", { success: SignInOptions }),
   /** An enabled status page by its address; a disabled one is `StatusPageNotFound` too. */
   Rpc.make("getStatusPage", {
     payload: { slug: Schema.String },
