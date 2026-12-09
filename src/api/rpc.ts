@@ -5,6 +5,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { Rpcs } from "#/contracts/rpc.ts";
 
+import * as Rollups from "./checks/Rollups.ts";
 import * as Monitors from "./monitors/Monitors.ts";
 import * as Notifications from "./notifications/Notifications.ts";
 import * as Settings from "./settings/Settings.ts";
@@ -43,8 +44,7 @@ export const layerHandlers = Rpcs.toLayer(
 ).pipe(
   Layer.provide(
     Layer.mergeAll(
-      Monitors.layer,
-      StatusPages.layer,
+      Layer.mergeAll(Monitors.layer, StatusPages.layer).pipe(Layer.provide(Rollups.layer)),
       Settings.layer,
       // Test sends go out from the request that asks for them.
       Notifications.layer.pipe(Layer.provide(FetchHttpClient.layer)),

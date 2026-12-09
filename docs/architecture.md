@@ -6,7 +6,7 @@
 
 - **`Api`** (`src/api/Api.ts`), an Effect Worker with no public URL. It serves Effect RPC at
   `/rpc/` and the sign-in routes at `/auth/login` and `/auth/logout`, and runs two crons: checks
-  every minute and retention daily at 03:17 UTC.
+  every minute and daily rollups and retention at 03:17 UTC.
 - **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
   and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/` and `/auth/*`, which it
   forwards to `Api` through a service binding. Everything is same-origin, so the session cookie
@@ -116,8 +116,36 @@ time, rate-limited per client address, and sets an HttpOnly, SameSite=Strict coo
 expiry signed with HMAC-SHA-256. Nothing is stored. The `Authorization` RPC middleware verifies
 the cookie on every admin procedure; `getStatusPage` is public.
 
+## Daily rollups
+
+Views that span days read daily totals instead of raw checks: the status page's 30 day bars and
+uptime, and a monitor's 7 and 30 day uptime (UTC calendar days, today included). `check_days`
+holds one row per monitor per UTC day that ended: checks, passing checks (degraded included) and
+degraded checks. Readers take rolled-up days up to the latest one in the table and count raw
+checks after it, which is today, or a few days if a rollup was missed (`rawFrom` in
+`src/api/checks/rollup.ts`). The 24 hour uptime and the recent checks are still raw: a rolling
+24 hours does not fall on day boundaries, and it is at most one day of checks.
+
+Why: at a 1 minute interval a monitor writes 1,440 checks a day, and D1's free plan reads 5
+million rows a day. Counting checks for a 30 day status page reads 43,200 rows per monitor per
+view, so a page of 10 monitors would use the day's reads in about 12 views. From rollups it reads
+29 rows plus at most 1,440 for today per monitor.
+
+The rows are written by the daily cron, not per check. The free plan writes 100,000 rows a day,
+and every check already writes its row and its monitor's (2,880 a day per 1 minute monitor,
+before index updates): an upsert per check would add another 1,440. The cron writes one row per
+monitor per day, in one `INSERT … SELECT` over yesterday's checks (1,440 rows read per 1 minute
+monitor).
+
+The cron rolls up, in one contiguous run, the days from the oldest check after the latest rollup
+to yesterday, at most 31 days per run, oldest first. The first run after an upgrade backfills the
+history still in `checks` this way, within the 90 days rollups are kept. Rows are upserted, so a
+rerun writes the same totals.
+
 ## Retention
 
-Daily, checks and resolved incidents older than the retention set on the Settings page are
-deleted (defaults: 30 and 365 days, stored in the single-row `settings` table). The status page
-shows 30 days, so a shorter check retention leaves its older bars empty.
+Daily, after the rollup, checks and resolved incidents older than the retention set on the
+Settings page are deleted (defaults: 7 and 365 days, stored in the single-row `settings` table).
+Checks are deleted only once they are rolled up, so a shorter retention never loses a day of
+history. Raw checks feed the checks list, the latency chart and 24 hour uptime; daily totals are
+kept for 90 days whatever the check retention.
