@@ -1,7 +1,8 @@
 // Records a check, whoever made it: the scheduler's probes, a heartbeat's ping, or a ping that did
 // not come. One D1 batch holds the check row, the monitor's new state (today's counts included),
-// the incident change from `transition` and the alerts it queues, so they land together.
-import { and, eq, isNull, sql } from "drizzle-orm";
+// the incident change from `transition` and the alerts it queues, so they land together, or not at
+// all when another write recorded a check on the monitor first.
+import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -21,7 +22,7 @@ export interface CheckResult {
   readonly error: string | null;
 }
 
-/** The monitor as read before the check: the update is guarded on this status. */
+/** The monitor as read before the check: the check's writes are guarded on this status. */
 export interface CheckedMonitor {
   readonly id: string;
   readonly status: MonitorStatus;
@@ -49,8 +50,9 @@ const make = Effect.gen(function* () {
   const db = yield* Db;
 
   /**
-   * The monitor update is guarded on the status the check started from, so a run that overlaps
-   * another one, a ping, or an edit cannot record a stale transition.
+   * Every write is guarded on the status the check started from, so a run that overlaps another
+   * one, a ping, or an edit cannot record a stale transition, nor open an incident or queue alerts
+   * twice. The monitor update comes last: until it runs, the guard holds for the whole batch.
    */
   const record = Effect.fn("Recorder.record")(function* (
     monitor: CheckedMonitor,
@@ -62,16 +64,77 @@ const make = Effect.gen(function* () {
     const day = dayOf(now);
     const up = result.outcome !== "down";
     const degraded = result.outcome === "degraded";
+    const unchanged = and(eq(monitors.id, monitor.id), eq(monitors.status, monitor.status));
+    // The guarded monitor as a one-row source: an insert selecting from it inserts nothing once
+    // another write has moved the monitor on.
+    const guarded = db.select({ id: monitors.id }).from(monitors).where(unchanged);
     const writes: Array<BatchQuery> = [
-      db.insert(checks).values({
-        monitorId: monitor.id,
-        checkedAt: now,
-        ok: up,
-        degraded,
-        statusCode: result.statusCode,
-        latencyMs: result.latencyMs,
-        error: result.error,
-      }),
+      db.insert(checks).select((qb) =>
+        qb
+          .select({
+            monitorId: monitors.id,
+            checkedAt: sql<number>`${now}`.as("checkedAt"),
+            ok: sql<boolean>`${up ? 1 : 0}`.as("ok"),
+            degraded: sql<boolean>`${degraded ? 1 : 0}`.as("degraded"),
+            statusCode: sql<number | null>`${result.statusCode}`.as("statusCode"),
+            latencyMs: sql<number | null>`${result.latencyMs}`.as("latencyMs"),
+            error: sql<string | null>`${result.error}`.as("error"),
+          })
+          .from(monitors)
+          .where(unchanged),
+      ),
+    ];
+    if (next.incident === "open") {
+      writes.push(
+        db
+          .insert(incidents)
+          .select((qb) =>
+            qb
+              .select({
+                id: sql<string>`${crypto.randomUUID()}`.as("id"),
+                monitorId: monitors.id,
+                startedAt: sql<number>`${now}`.as("startedAt"),
+                cause: sql<string>`${result.error ?? "Check failed"}`.as("cause"),
+              })
+              .from(monitors)
+              .where(unchanged),
+          )
+          .onConflictDoNothing(),
+      );
+    }
+    if (next.incident !== "none") {
+      // One delivery per channel of the monitor, read in the insert itself.
+      const down = next.incident === "open";
+      writes.push(
+        db.insert(deliveries).select((qb) =>
+          qb
+            .select({
+              channelId: monitorChannels.channelId,
+              monitorId: monitors.id,
+              status: sql<"up" | "down">`${down ? "down" : "up"}`.as("status"),
+              at: sql<number>`${now}`.as("at"),
+              cause: sql<string | null>`${down ? (result.error ?? "Check failed") : null}`.as(
+                "cause",
+              ),
+              nextAttemptAt: sql<number>`${now}`.as("nextAttemptAt"),
+            })
+            .from(monitorChannels)
+            .innerJoin(monitors, eq(monitors.id, monitorChannels.monitorId))
+            .where(unchanged),
+        ),
+      );
+    }
+    if (next.incident === "resolve") {
+      writes.push(
+        db
+          .update(incidents)
+          .set({ resolvedAt: now })
+          .where(
+            and(eq(incidents.monitorId, monitor.id), isNull(incidents.resolvedAt), exists(guarded)),
+          ),
+      );
+    }
+    writes.push(
       db
         .update(monitors)
         .set({
@@ -87,51 +150,8 @@ const make = Effect.gen(function* () {
           dayUp: sql`case when ${monitors.countedDay} = ${day} then ${monitors.dayUp} else 0 end + ${up ? 1 : 0}`,
           dayDegraded: sql`case when ${monitors.countedDay} = ${day} then ${monitors.dayDegraded} else 0 end + ${degraded ? 1 : 0}`,
         })
-        .where(and(eq(monitors.id, monitor.id), eq(monitors.status, monitor.status))),
-    ];
-    if (next.incident === "open") {
-      writes.push(
-        db
-          .insert(incidents)
-          .values({
-            id: crypto.randomUUID(),
-            monitorId: monitor.id,
-            startedAt: now,
-            cause: result.error ?? "Check failed",
-          })
-          .onConflictDoNothing(),
-      );
-    }
-    if (next.incident !== "none") {
-      // Only a status change reads the monitor's channels, so a steady run costs no extra query.
-      const subscribed = yield* db
-        .select({ channelId: monitorChannels.channelId })
-        .from(monitorChannels)
-        .where(eq(monitorChannels.monitorId, monitor.id));
-      if (subscribed.length > 0) {
-        const down = next.incident === "open";
-        writes.push(
-          db.insert(deliveries).values(
-            subscribed.map(({ channelId }) => ({
-              channelId,
-              monitorId: monitor.id,
-              status: down ? ("down" as const) : ("up" as const),
-              at: now,
-              cause: down ? (result.error ?? "Check failed") : null,
-              nextAttemptAt: now,
-            })),
-          ),
-        );
-      }
-    }
-    if (next.incident === "resolve") {
-      writes.push(
-        db
-          .update(incidents)
-          .set({ resolvedAt: now })
-          .where(and(eq(incidents.monitorId, monitor.id), isNull(incidents.resolvedAt))),
-      );
-    }
+        .where(unchanged),
+    );
     yield* batch(db, writes);
     if (next.incident !== "none") {
       yield* Effect.logInfo("Monitor changed status", {

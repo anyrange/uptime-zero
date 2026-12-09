@@ -50,6 +50,17 @@ const firstDue = (
   now: number,
 ) => (monitor.type === "heartbeat" ? pingDueAt(now, monitor) : 0);
 
+/**
+ * `firstDue` for a monitor that exists. A run probing an HTTP monitor has claimed it by
+ * moving its `nextCheckAt` an interval past the run (`Scheduler.ts`) and has not yet recorded the
+ * run's time as `lastCheckedAt`; that claim stays, or the next run would probe the monitor alongside
+ * it. The monitor is then next probed an interval after that run, with its new settings.
+ */
+const dueAfterEdit = (monitor: Parameters<typeof firstDue>[0], now: number): number | SQL =>
+  monitor.type === "heartbeat"
+    ? firstDue(monitor, now)
+    : sql`case when ${monitors.type} <> 'heartbeat' and ${monitors.nextCheckAt} > coalesce(${monitors.lastCheckedAt}, 0) + ${monitors.intervalMinutes} * 60000 then ${monitors.nextCheckAt} else 0 end`;
+
 /** The columns a monitor's settings write; `pingToken` as in `configColumns`. */
 const inputColumns = (input: MonitorInput, pingToken: string | SQL, now: number) => {
   const columns = {
@@ -218,16 +229,21 @@ const make = Effect.gen(function* () {
 
   // An edited heartbeat keeps its ping URL.
   const update = (id: string, input: MonitorInput) =>
-    patch(id, (now) =>
-      inputColumns(input, sql`coalesce(${monitors.pingToken}, ${makePingToken()})`, now),
-    );
+    patch(id, (now) => {
+      const columns = inputColumns(
+        input,
+        sql`coalesce(${monitors.pingToken}, ${makePingToken()})`,
+        now,
+      );
+      return { ...columns, nextCheckAt: dueAfterEdit(columns, now) };
+    });
 
   const setPaused = Effect.fn("Monitors.setPaused")(function* (id: string, paused: boolean) {
     if (paused) {
       return yield* patch(id, () => ({ paused }));
     }
     const row = yield* find(id);
-    return yield* patch(id, (now) => ({ paused, nextCheckAt: firstDue(row, now) }));
+    return yield* patch(id, (now) => ({ paused, nextCheckAt: dueAfterEdit(row, now) }));
   });
 
   const rotatePingToken = (id: string) => patch(id, () => ({ pingToken: makePingToken() }), true);
