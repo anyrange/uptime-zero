@@ -19,6 +19,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type { ExpiryKind } from "#/contracts/monitors.ts";
 
 import { probeConfig } from "../monitors/rows.ts";
+import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
 import { deliveries, expiryChecks, monitorChannels, monitors } from "../persistence/schema.ts";
@@ -240,15 +241,15 @@ const make = Effect.gen(function* () {
     });
 
     if (alerts.length > 0) {
-      const links = yield* db
-        .select()
-        .from(monitorChannels)
-        .where(
-          inArray(
-            monitorChannels.monitorId,
-            alerts.flatMap(({ entry }) => entry.monitorIds),
-          ),
-        );
+      const links = (yield* Effect.forEach(
+        chunksForQuery(
+          alerts.flatMap(({ entry }) => entry.monitorIds),
+          1,
+        ),
+        (monitorIds) =>
+          db.select().from(monitorChannels).where(inArray(monitorChannels.monitorId, monitorIds)),
+        { concurrency: "unbounded" },
+      )).flat();
       for (const { entry, expiresAt } of alerts) {
         // One alert per channel, even when it hears from several monitors watching this target.
         const byChannel = new Map<string, string>();
@@ -257,10 +258,11 @@ const make = Effect.gen(function* () {
             byChannel.set(link.channelId, link.monitorId);
           }
         }
-        if (byChannel.size > 0) {
+        // Seven parameters a row: the six values and `attempts`' default.
+        for (const chunk of chunksForQuery([...byChannel], 7)) {
           writes.push(
             db.insert(deliveries).values(
-              [...byChannel].map(([channelId, monitorId]) => ({
+              chunk.map(([channelId, monitorId]) => ({
                 channelId,
                 monitorId,
                 status: "expiring" as const,
