@@ -1,37 +1,40 @@
 // Notification channels: where alerts go when a monitor goes down or recovers.
 import * as Schema from "effect/Schema";
 
-import { isHttpUrl } from "./monitors.ts";
+import { DiscordConfig } from "./channels/discord.ts";
+import { GoogleChatConfig } from "./channels/google-chat.ts";
+import { GotifyConfig } from "./channels/gotify.ts";
+import { NtfyConfig } from "./channels/ntfy.ts";
+import { PushoverConfig } from "./channels/pushover.ts";
+import { ResendConfig } from "./channels/resend.ts";
+import { SlackConfig } from "./channels/slack.ts";
+import { TeamsConfig } from "./channels/teams.ts";
+import { TelegramConfig } from "./channels/telegram.ts";
+import { WebhookConfig } from "./channels/webhook.ts";
 
-export const ChannelProvider = Schema.Literals(["discord", "telegram", "webhook"]);
+/**
+ * Where and how a channel delivers; the shape depends on the provider. Each provider's config lives
+ * in `channels/<provider>.ts`; the order here is the order the form offers them in.
+ */
+export const ChannelConfig = Schema.Union([
+  DiscordConfig,
+  SlackConfig,
+  TeamsConfig,
+  GoogleChatConfig,
+  TelegramConfig,
+  NtfyConfig,
+  PushoverConfig,
+  GotifyConfig,
+  ResendConfig,
+  WebhookConfig,
+]).pipe(Schema.toTaggedUnion("provider"));
+export type ChannelConfig = typeof ChannelConfig.Type;
+
+export const ChannelProvider = Schema.Literals(ChannelConfig.discriminants);
 export type ChannelProvider = typeof ChannelProvider.Type;
 
-/** A provider endpoint. */
-export const ChannelUrl = Schema.Trimmed.check(isHttpUrl, Schema.isMaxLength(2048));
-/** A token or id the provider issued. */
-export const ChannelText = Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(512));
-
-export const WebhookHeader = Schema.Struct({
-  name: ChannelText,
-  value: Schema.String.check(Schema.isMaxLength(2048)),
-});
-export type WebhookHeader = typeof WebhookHeader.Type;
-
-/** Where and how a channel delivers; the shape depends on the provider. */
-export const ChannelConfig = Schema.Union([
-  Schema.Struct({ provider: Schema.Literal("discord"), webhookUrl: ChannelUrl }),
-  Schema.Struct({
-    provider: Schema.Literal("telegram"),
-    botToken: ChannelText,
-    chatId: ChannelText,
-  }),
-  Schema.Struct({
-    provider: Schema.Literal("webhook"),
-    url: ChannelUrl,
-    headers: Schema.Array(WebhookHeader),
-  }),
-]);
-export type ChannelConfig = typeof ChannelConfig.Type;
+/** One provider's config, for code that handles each provider on its own. */
+export type ChannelConfigOf<P extends ChannelProvider> = Extract<ChannelConfig, { provider: P }>;
 
 export const ChannelInput = Schema.Struct({
   name: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(100)),
