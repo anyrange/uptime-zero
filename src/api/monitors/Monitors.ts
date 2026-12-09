@@ -52,7 +52,7 @@ const firstDue = (
 ) => (monitor.type === "heartbeat" ? pingDueAt(now, monitor) : 0);
 
 /**
- * `firstDue` for a monitor that exists. A run probing an HTTP monitor has claimed it by
+ * `firstDue` for a monitor that exists. A run probing an HTTP or TCP monitor has claimed it by
  * moving its `nextCheckAt` an interval past the run (`Scheduler.ts`) and has not yet recorded the
  * run's time as `lastCheckedAt`; that claim stays, or the next run would probe the monitor alongside
  * it. The monitor is then next probed an interval after that run, with its new settings.

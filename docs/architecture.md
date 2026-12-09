@@ -66,7 +66,7 @@ when overlapping runs, a ping or a missed ping record the same monitor at once, 
 lands: one check, one outage, one set of alerts. A partial unique index also allows only one open
 outage per monitor.
 
-Editing or resuming an HTTP monitor makes it due on the next run, unless a run is probing it
+Editing or resuming an HTTP or TCP monitor makes it due on the next run, unless a run is probing it
 right now (its claim is ahead of its last check by more than an interval): the claim stays, so no
 second run probes it alongside.
 
