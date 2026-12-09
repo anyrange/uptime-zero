@@ -75,13 +75,17 @@ describe("rawFrom", () => {
 
 describe("uptime", () => {
   const days = [
-    { day: today - 2 * DAY, total: 100, up: 50, degraded: 0 },
-    { day: today - DAY, total: 100, up: 100, degraded: 10 },
-    { day: today, total: 200, up: 190, degraded: 0 },
+    { day: today - 2 * DAY, total: 100, up: 50, degraded: 0, maintenance: 0 },
+    { day: today - DAY, total: 100, up: 100, degraded: 10, maintenance: 20 },
+    { day: today, total: 200, up: 190, degraded: 0, maintenance: 0 },
   ];
 
   it("weighs every check equally, degraded ones counting as up", () => {
     expect(uptime(days)).toBe(340 / 400);
+  });
+
+  it("leaves out checks made during maintenance", () => {
+    expect(uptime([{ day: today, total: 0, up: 0, degraded: 0, maintenance: 30 }])).toBeNull();
   });
 
   it("counts only days from `since`", () => {
@@ -95,14 +99,32 @@ describe("uptime", () => {
 });
 
 describe("countedToday", () => {
-  const count = { countedDay: today, dayTotal: 10, dayUp: 9, dayDegraded: 2 };
+  const count = { countedDay: today, dayTotal: 10, dayUp: 9, dayDegraded: 2, dayMaintenance: 3 };
 
   it("is today's totals while the counts are today's", () => {
-    expect(countedToday(count, now)).toEqual({ day: today, total: 10, up: 9, degraded: 2 });
+    expect(countedToday(count, now)).toEqual({
+      day: today,
+      total: 10,
+      up: 9,
+      degraded: 2,
+      maintenance: 3,
+    });
+  });
+
+  it("is a day with only maintenance checks", () => {
+    expect(countedToday({ ...count, dayTotal: 0, dayUp: 0, dayDegraded: 0 }, now)).toEqual({
+      day: today,
+      total: 0,
+      up: 0,
+      degraded: 0,
+      maintenance: 3,
+    });
   });
 
   it("is nothing once the day is over, until the next check starts them over", () => {
     expect(countedToday(count, now + DAY)).toBeUndefined();
-    expect(countedToday({ ...count, countedDay: 0, dayTotal: 0 }, now)).toBeUndefined();
+    expect(
+      countedToday({ ...count, countedDay: 0, dayTotal: 0, dayMaintenance: 0 }, now),
+    ).toBeUndefined();
   });
 });

@@ -11,20 +11,20 @@ import * as Layer from "effect/Layer";
 import { MonitorNotFound } from "#/contracts/monitors.ts";
 import type {
   Check,
-  Incident,
   Monitor,
   MonitorDetail,
   MonitorExport,
   MonitorInput,
   MonitorSummary,
   MonitorType,
+  Outage,
 } from "#/contracts/monitors.ts";
 
 import { dayOf, uptime } from "../checks/rollup.ts";
 import { Rollups } from "../checks/Rollups.ts";
 import { makePingToken, pingDueAt } from "../heartbeats/heartbeat.ts";
 import { batch, Db } from "../persistence/Database.ts";
-import { checks, incidents, monitors } from "../persistence/schema.ts";
+import { checks, monitors, outages } from "../persistence/schema.ts";
 import { configColumns, toMonitor } from "./rows.ts";
 
 const HOUR = 3_600_000;
@@ -32,8 +32,8 @@ const DAY = 24 * HOUR;
 /** Checks in a monitor's sparkline on the dashboard. */
 const RECENT_CHECKS = 30;
 const DETAIL_CHECKS = 100;
-const DETAIL_INCIDENTS = 20;
-const LISTED_INCIDENTS = 100;
+const DETAIL_OUTAGES = 20;
+const LISTED_OUTAGES = 100;
 
 type CheckRow = typeof checks.$inferSelect;
 
@@ -72,6 +72,7 @@ const toCheck = (row: Omit<CheckRow, "id">): Check => ({
   checkedAt: row.checkedAt,
   ok: row.ok,
   degraded: row.degraded,
+  maintenance: row.maintenance,
   statusCode: row.statusCode,
   latencyMs: row.latencyMs,
   error: row.error,
@@ -88,7 +89,7 @@ export class Monitors extends Context.Service<
     readonly remove: (id: string) => Effect.Effect<void, MonitorNotFound>;
     /** A new ping token for a heartbeat; `MonitorNotFound` when no heartbeat has this id. */
     readonly rotatePingToken: (id: string) => Effect.Effect<Monitor, MonitorNotFound>;
-    readonly listIncidents: Effect.Effect<ReadonlyArray<Incident>>;
+    readonly listOutages: Effect.Effect<ReadonlyArray<Outage>>;
     /** Creates every monitor in the file in one batch; returns how many. */
     readonly importAll: (file: MonitorExport) => Effect.Effect<number>;
   }
@@ -113,6 +114,7 @@ const make = Effect.gen(function* () {
             checkedAt: checks.checkedAt,
             ok: checks.ok,
             degraded: checks.degraded,
+            maintenance: checks.maintenance,
             statusCode: checks.statusCode,
             latencyMs: checks.latencyMs,
             error: checks.error,
@@ -153,7 +155,7 @@ const make = Effect.gen(function* () {
     const row = yield* find(id);
     const now = yield* Clock.currentTimeMillis;
     // Today, 7 and 30 days are UTC calendar days: rolled-up totals plus today's counts.
-    const [history, recentChecks, recentIncidents] = yield* Effect.all(
+    const [history, recentChecks, recentOutages] = yield* Effect.all(
       [
         rollups.days([row], now - 29 * DAY),
         db
@@ -164,10 +166,10 @@ const make = Effect.gen(function* () {
           .limit(DETAIL_CHECKS),
         db
           .select()
-          .from(incidents)
-          .where(eq(incidents.monitorId, id))
-          .orderBy(desc(incidents.startedAt))
-          .limit(DETAIL_INCIDENTS),
+          .from(outages)
+          .where(eq(outages.monitorId, id))
+          .orderBy(desc(outages.startedAt))
+          .limit(DETAIL_OUTAGES),
       ],
       { concurrency: "unbounded" },
     ).pipe(Effect.orDie);
@@ -177,7 +179,7 @@ const make = Effect.gen(function* () {
       uptime7d: uptime(history, dayOf(now) - 6 * DAY),
       uptime30d: uptime(history),
       checks: recentChecks.map(toCheck),
-      incidents: recentIncidents.map((incident) => ({ ...incident, monitorName: row.name })),
+      outages: recentOutages.map((outage) => ({ ...outage, monitorName: row.name })),
     };
   });
 
@@ -243,20 +245,20 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const listIncidents = db
+  const listOutages = db
     .select({
-      id: incidents.id,
-      monitorId: incidents.monitorId,
+      id: outages.id,
+      monitorId: outages.monitorId,
       monitorName: monitors.name,
-      startedAt: incidents.startedAt,
-      resolvedAt: incidents.resolvedAt,
-      cause: incidents.cause,
+      startedAt: outages.startedAt,
+      resolvedAt: outages.resolvedAt,
+      cause: outages.cause,
     })
-    .from(incidents)
-    .innerJoin(monitors, eq(monitors.id, incidents.monitorId))
-    .orderBy(desc(incidents.startedAt))
-    .limit(LISTED_INCIDENTS)
-    .pipe(Effect.orDie, Effect.withSpan("Monitors.listIncidents"));
+    .from(outages)
+    .innerJoin(monitors, eq(monitors.id, outages.monitorId))
+    .orderBy(desc(outages.startedAt))
+    .limit(LISTED_OUTAGES)
+    .pipe(Effect.orDie, Effect.withSpan("Monitors.listOutages"));
 
   const importAll = Effect.fn("Monitors.importAll")(function* (file: MonitorExport) {
     if (file.monitors.length === 0) {
@@ -278,7 +280,7 @@ const make = Effect.gen(function* () {
     setPaused,
     remove,
     rotatePingToken,
-    listIncidents,
+    listOutages,
     importAll,
   });
 });

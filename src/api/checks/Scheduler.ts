@@ -22,8 +22,14 @@ const CONCURRENCY = 10;
 export class Scheduler extends Context.Service<
   Scheduler,
   {
-    /** Probes every HTTP monitor due at `now` (the cron's scheduled time) and records the results. */
-    readonly runDue: (now: number) => Effect.Effect<{ readonly checked: number }>;
+    /**
+     * Probes every HTTP monitor due at `now` (the cron's scheduled time) and records the results;
+     * those in `inMaintenance` as made during maintenance.
+     */
+    readonly runDue: (
+      now: number,
+      inMaintenance: ReadonlySet<string>,
+    ) => Effect.Effect<{ readonly checked: number }>;
   }
 >()("uptime-zero/checks/Scheduler") {}
 
@@ -32,7 +38,10 @@ const make = Effect.gen(function* () {
   const probe = yield* Probe.Probe;
   const recorder = yield* Recorder;
 
-  const runDue = Effect.fn("Scheduler.runDue")(function* (now: number) {
+  const runDue = Effect.fn("Scheduler.runDue")(function* (
+    now: number,
+    inMaintenance: ReadonlySet<string>,
+  ) {
     const candidates = yield* db
       .select()
       .from(monitors)
@@ -68,9 +77,13 @@ const make = Effect.gen(function* () {
       (monitor) =>
         probe.run(httpConfig(monitor)).pipe(
           Effect.flatMap((result) =>
-            recorder.record(monitor, result, now, {
-              nextCheckAt: now + monitor.intervalMinutes * 60_000,
-            }),
+            recorder.record(
+              monitor,
+              result,
+              now,
+              { nextCheckAt: now + monitor.intervalMinutes * 60_000 },
+              inMaintenance.has(monitor.id),
+            ),
           ),
           // One monitor's failed write must not stop the others.
           Effect.catchCause((cause) =>

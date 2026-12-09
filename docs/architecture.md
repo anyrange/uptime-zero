@@ -6,7 +6,8 @@
 
 - **`Api`** (`src/api/Api.ts`), an Effect Worker with no public URL. It serves Effect RPC at
   `/rpc/`, the sign-in routes at `/auth/login` and `/auth/logout` and heartbeat pings at
-  `/ping/*`, and runs two crons: checks every minute and daily rollups and retention at 00:10 UTC.
+  `/ping/*`, and runs two crons: checks (with maintenance windows) every minute, and daily rollups
+  and retention at 00:10 UTC.
 - **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
   and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/`, `/auth/*` and `/ping/*`,
   which it forwards to `Api` through a service binding. Everything is same-origin, so the session cookie
@@ -34,11 +35,11 @@ stack signs every browser out.
 
 A monitor is one of two types, tagged by `config.type` in the contracts (`MonitorConfig`): **HTTP**,
 which the app requests on a schedule, and **heartbeat**, which a job pings. Both share the monitor
-row, the status, incidents, alerts, checks and uptime; a new type is one more member of the union
+row, the status, outages, alerts, checks and uptime; a new type is one more member of the union
 and its own columns. The row holds every type's columns, and a monitor writes neutral values into
 the others (`src/api/monitors/rows.ts`), because relaxing a `NOT NULL` would make the migration
 rebuild `monitors`, and on D1, which always enforces foreign keys, dropping the old table cascades
-to every check and incident.
+to every check and outage.
 
 Every minute the cron takes the unpaused HTTP monitors whose `nextCheckAt` has passed, oldest first,
 while their probe requests fit 40 (`takeWithinBudget`, `src/api/checks/budget.ts`). A monitor
@@ -53,12 +54,12 @@ ahead with a single guarded update, then probes 10 at a time. A run with retries
 than a minute, and the claim keeps the next run from probing the same monitors again.
 
 The `Recorder` (`src/api/checks/Recorder.ts`) writes each result in one D1 batch: the check row,
-the monitor's new status and next due time, and the incident change from `transition`
+the monitor's new status and next due time, and the outage change from `transition`
 (`src/api/checks/transition.ts`). The monitor update is guarded on the status it was read with,
-and a partial unique index allows only one open incident per monitor, so overlapping runs cannot
-double-open incidents.
+and a partial unique index allows only one open outage per monitor, so overlapping runs cannot
+double-open outages.
 
-When a result opens or resolves an incident, the same batch queues one `deliveries` row per
+When a result opens or resolves an outage, the same batch queues one `deliveries` row per
 channel assigned to that monitor, so an alert is never lost or sent for a change that did not
 commit.
 
@@ -85,8 +86,8 @@ nowhere else: failure reasons come from the rules or from the transport's messag
 and Effect's client tracing records no header values. The monitor export includes them.
 
 A passing check slower than the monitor's "degraded above" threshold is **degraded**. Degraded
-counts as up: it is part of uptime, opens no incident and sends no alert, and a degraded check
-after `down` resolves the incident. It shows in amber on the monitor's status, its check bars and
+counts as up: it is part of uptime, opens no outage and sends no alert, and a degraded check
+after `down` resolves the outage. It shows in amber on the monitor's status, its check bars and
 latency chart, and the status page's banner and day bars.
 
 ### Retries
@@ -111,11 +112,40 @@ through the `Recorder` like a probe does: an up check, or a down one for `/fail`
 grace period (`pingDueAt` in `src/api/heartbeats/heartbeat.ts`), as do creating, editing and
 resuming it. After the HTTP checks, the minute cron takes up to 50 heartbeats whose deadline has
 passed (`isLate`) and records a down check for each ("No ping within N min"), which opens the
-incident and queues alerts as a failed probe would; while the job stays silent it records another
-every interval, so uptime counts the silent time as down. The next ping resolves the incident.
+outage and queues alerts as a failed probe would; while the job stays silent it records another
+every interval, so uptime counts the silent time as down. The next ping resolves the outage.
 Heartbeats take nothing from the 40 probe requests. Writes cost the same as an HTTP monitor at the
 same interval: a check row and a monitor update per ping, so a job pinging every minute writes
 2,880 rows a day, and the rate limit caps a leaked token at about 29,000.
+
+### Maintenance
+
+A maintenance window (`src/api/maintenance/`) is one-off, between two times, or weekly on chosen
+days at a UTC time for up to a day; weekly windows are UTC so the cron needs no time zone data.
+Whether one is on is a pure rule (`schedule.ts`): a weekly occurrence covering a time started today
+or yesterday. The window's `endsAt` column holds a one-off window's end and is null for a weekly
+one, so "windows that have not ended" is one indexed query. The minute cron runs it once, before
+the checks, and passes the set of monitors in an active window to the scheduler and to late
+heartbeats; a heartbeat ping asks the same query for itself.
+
+During a window checks still run and are recorded, flagged `maintenance`. `transition` then opens
+no outage, so no alert is queued, and the monitor shows `maintenance` (blue). An outage open from
+before the window stays open, and `down`, until a check passes, which resolves it and sends the
+recovery alert as usual. After the window the first failure opens an outage. A check made during
+maintenance is counted apart: `check_days.maintenance` and the monitor's `dayMaintenance`, never
+`total`, so uptime leaves it out without any reader changing. Day bars show its share as a blue
+band, and a day checked only during maintenance is blue.
+
+## Incidents
+
+Outages are opened and resolved by checks. Incidents (`src/api/incidents/`) are what the admin
+tells status page visitors: a title, an impact (minor, major, critical), the affected monitors, an
+optional postmortem link, and a timeline of updates, each with a state (investigating, identified,
+monitoring, resolved) and a message. The latest update sets the incident's state; a resolved update
+resolves it, and a later one reopens it (`incident.ts`). An incident shows on every enabled status
+page listing one of its monitors: open ones with their timeline, resolved ones from the last 30
+days in "Past incidents" (at most 10). "Declare incident" on a down monitor starts one about it.
+Posting an update sends no alert; incidents are kept until deleted.
 
 ## Notifications
 
@@ -155,8 +185,10 @@ every refresh (with 10 monitors, the day's reads in about 3 hours of an open das
 Instead, uptime is over UTC calendar days, from two sources:
 
 - **Days that ended:** `check_days`, one row per monitor per day (checks, passing checks with
-  degraded included, degraded checks), written by the daily cron at 00:10 UTC.
-- **Today:** counts on the monitor row (`countedDay`, `dayTotal`, `dayUp`, `dayDegraded`), updated
+  degraded included, degraded checks, and apart from those, checks made during maintenance),
+  written by the daily cron at 00:10 UTC.
+- **Today:** counts on the monitor row (`countedDay`, `dayTotal`, `dayUp`, `dayDegraded`,
+  `dayMaintenance`), updated
   by the monitor update already in each check's batch, so they cost no extra row written. A check
   on a new day starts them over. They are counted in SQL rather than from the row read before
   probing, because an earlier run still retrying the monitor may write in between.
@@ -179,22 +211,31 @@ finished.
 
 Screens refresh every 60 seconds while visible. With `M` monitors:
 
-| Screen         | Reads                                                                               | 10 monitors |
-| -------------- | ----------------------------------------------------------------------------------- | ----------- |
-| Overview       | `M` monitors, 1 latest rollup day, `6M` rollups (7 day uptime), `30M` latest checks | ~370        |
-| Its incidents  | up to 100 incidents and their monitors                                              | ≤200        |
-| Monitor detail | the monitor, 1, 29 rollups, the latest 100 checks, up to 20 incidents               | ~150        |
-| Status page    | the page, `M` links and monitors, 1, `29M` rollups                                  | ~300        |
+| Screen         | Reads                                                                                 | 10 monitors |
+| -------------- | ------------------------------------------------------------------------------------- | ----------- |
+| Overview       | `M` monitors, 1 latest rollup day, `6M` rollups (7 day uptime), `30M` latest checks   | ~370        |
+| Outages        | up to 100 outages and their monitors                                                  | ≤200        |
+| Monitor detail | the monitor, 1, 29 rollups, the latest 100 checks, up to 20 outages                   | ~150        |
+| Status page    | the page, `M` links and monitors, 1, `29M` rollups, incidents and maintenance (below) | ~320        |
+| Incidents      | the latest 100 incidents and their monitor links                                      | ≤300        |
+| Incident       | the incident, its monitor links and updates                                           | ~20         |
+| Maintenance    | every window and its monitor links                                                    | ~50         |
 
 The latest checks come through the `(monitorId, checkedAt)` index with a `LIMIT`, one short index
 read per monitor (the overview's sparkline is a correlated `IN (… LIMIT 30)` per monitor), and a
-monitor's incidents through `(monitorId, startedAt)`. An overview left open all day with 10
-monitors, incidents included, reads about 820,000 rows; a status page of 10 monitors about
-450,000 per visitor-day.
+monitor's outages through `(monitorId, startedAt)`. An overview left open all day with 10
+monitors, outages included, reads about 820,000 rows; a status page of 10 monitors about
+460,000 per visitor-day.
+
+A status page also reads, whatever its size, the incidents open or resolved in the last 30 days
+(through the `resolvedAt` index) with their monitor links and the open ones' updates, and the
+maintenance windows that have not ended (through the `endsAt` index) with their links: a few
+dozen rows, since both are written by hand. Older incidents and past one-off windows are never
+read. The minute cron reads the same windows once per run (1,440 small reads a day).
 
 ## Retention
 
-Daily, after the rollup, checks and resolved incidents older than the retention set on the
+Daily, after the rollup, checks and resolved outages older than the retention set on the
 Settings page are deleted (defaults: 7 and 365 days, stored in the single-row `settings` table).
 Checks are deleted only once they are rolled up, so a shorter retention never loses a day of
 history. Raw checks feed the checks list, the latency chart and the sparklines; daily totals are kept for

@@ -6,6 +6,8 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { Rpcs } from "#/contracts/rpc.ts";
 
 import * as Rollups from "./checks/Rollups.ts";
+import * as Incidents from "./incidents/Incidents.ts";
+import * as Maintenance from "./maintenance/Maintenance.ts";
 import * as Monitors from "./monitors/Monitors.ts";
 import * as Notifications from "./notifications/Notifications.ts";
 import * as Settings from "./settings/Settings.ts";
@@ -17,6 +19,8 @@ export const layerHandlers = Rpcs.toLayer(
     const statusPages = yield* StatusPages.StatusPages;
     const notifications = yield* Notifications.Notifications;
     const settings = yield* Settings.Settings;
+    const incidents = yield* Incidents.Incidents;
+    const maintenance = yield* Maintenance.Maintenance;
     return Rpcs.of({
       getStatusPage: ({ slug }) => statusPages.view(slug),
       session: () => Effect.void,
@@ -27,7 +31,7 @@ export const layerHandlers = Rpcs.toLayer(
       setMonitorPaused: ({ id, paused }) => monitors.setPaused(id, paused),
       deleteMonitor: ({ id }) => monitors.remove(id),
       rotatePingToken: ({ id }) => monitors.rotatePingToken(id),
-      listIncidents: () => monitors.listIncidents,
+      listOutages: () => monitors.listOutages,
       importMonitors: (file) => monitors.importAll(file),
       listChannels: () => notifications.list,
       createChannel: (input) => notifications.create(input),
@@ -38,6 +42,16 @@ export const layerHandlers = Rpcs.toLayer(
       createStatusPage: (input) => statusPages.create(input),
       updateStatusPage: ({ id, ...input }) => statusPages.update(id, input),
       deleteStatusPage: ({ id }) => statusPages.remove(id),
+      listIncidents: () => incidents.list,
+      getIncident: ({ id }) => incidents.get(id),
+      createIncident: (input) => incidents.create(input),
+      updateIncident: ({ id, ...input }) => incidents.update(id, input),
+      postIncidentUpdate: ({ id, ...update }) => incidents.postUpdate(id, update),
+      deleteIncident: ({ id }) => incidents.remove(id),
+      listMaintenance: () => maintenance.list,
+      createMaintenance: (input) => maintenance.create(input),
+      updateMaintenance: ({ id, ...input }) => maintenance.update(id, input),
+      deleteMaintenance: ({ id }) => maintenance.remove(id),
       getSettings: () => settings.get,
       updateSettings: (value) => settings.update(value),
     });
@@ -45,7 +59,12 @@ export const layerHandlers = Rpcs.toLayer(
 ).pipe(
   Layer.provide(
     Layer.mergeAll(
-      Layer.mergeAll(Monitors.layer, StatusPages.layer).pipe(Layer.provide(Rollups.layer)),
+      Monitors.layer.pipe(Layer.provide(Rollups.layer)),
+      StatusPages.layer.pipe(
+        Layer.provide(Layer.mergeAll(Rollups.layer, Incidents.layer, Maintenance.layer)),
+      ),
+      Incidents.layer,
+      Maintenance.layer,
       Settings.layer,
       // Test sends go out from the request that asks for them.
       Notifications.layer.pipe(Layer.provide(FetchHttpClient.layer)),

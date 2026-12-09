@@ -1,5 +1,6 @@
 // Numbers the screens derive from what the API returns.
 import type { Check, CheckOutcome, Monitor, MonitorStatus } from "#/contracts/monitors.ts";
+import type { StatusDay } from "#/contracts/status.ts";
 
 /** A paused monitor shows as paused whatever its last status was. */
 export type DisplayStatus = MonitorStatus | "paused";
@@ -9,8 +10,26 @@ export const displayStatus = (monitor: {
   readonly paused: boolean;
 }): DisplayStatus => (monitor.paused ? "paused" : monitor.status);
 
-export const checkStatus = (check: Check): CheckOutcome =>
-  check.ok ? (check.degraded ? "degraded" : "up") : "down";
+/** A check made during maintenance shows as maintenance, whatever it found. */
+export const checkStatus = (check: Check): CheckOutcome | "maintenance" =>
+  check.maintenance ? "maintenance" : check.ok ? (check.degraded ? "degraded" : "up") : "down";
+
+/**
+ * How a day's bar looks: its colour, and the shares of all its checks shown as bands at the bottom
+ * (failures, then degraded, then maintenance). `uptime` leaves maintenance out; `null` when every
+ * check was made during maintenance, and the bar is then all maintenance.
+ */
+export function dayBar(day: StatusDay) {
+  const all = day.total + day.maintenance;
+  const uptime = day.total === 0 ? null : day.up / day.total;
+  return {
+    tone: uptime === null ? "maintenance" : uptime === 0 ? "down" : "up",
+    uptime,
+    failures: (day.total - day.up) / all,
+    degraded: day.degraded / all,
+    maintenance: day.maintenance / all,
+  } as const;
+}
 
 /** How many monitors are in each state. */
 export function countByStatus(monitors: ReadonlyArray<Monitor>): Record<DisplayStatus, number> {
@@ -19,6 +38,7 @@ export function countByStatus(monitors: ReadonlyArray<Monitor>): Record<DisplayS
     degraded: 0,
     down: 0,
     pending: 0,
+    maintenance: 0,
     paused: 0,
   };
   for (const monitor of monitors) {

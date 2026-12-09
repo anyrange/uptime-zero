@@ -2,42 +2,42 @@ import { useAtomValue } from "@effect/atom-react";
 import { CheckCircleIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { IncidentTable } from "#/components/incident-table.tsx";
+import { OutageTable } from "#/components/outage-table.tsx";
 import { Page, PageDescription, PageHeader, PageHeading, PageTitle } from "#/components/page.tsx";
 import { ResultView } from "#/components/result-view.tsx";
 import { EmptyRow, EmptyRowHint } from "#/components/section.tsx";
 import { useRefreshEvery } from "#/lib/refresh.ts";
-import { incidentsAtom } from "#/lib/rpc.ts";
+import { outagesAtom } from "#/lib/rpc.ts";
 import { m } from "#/paraglide/messages.js";
 
-export const Route = createFileRoute("/_app/incidents")({
-  head: () => ({ meta: [{ title: m.nav_incidents() }] }),
-  staticData: { crumb: () => m.nav_incidents() },
-  component: Incidents,
+export const Route = createFileRoute("/_app/outages")({
+  head: () => ({ meta: [{ title: m.nav_outages() }] }),
+  staticData: { crumb: () => m.nav_outages() },
+  component: Outages,
 });
 
-function Incidents() {
-  const result = useAtomValue(incidentsAtom);
-  useRefreshEvery(incidentsAtom);
+function Outages() {
+  const result = useAtomValue(outagesAtom);
+  useRefreshEvery(outagesAtom);
 
   return (
     <Page>
       <PageHeader>
         <PageHeading>
-          <PageTitle>{m.nav_incidents()}</PageTitle>
-          <PageDescription>{m.incidents_description()}</PageDescription>
+          <PageTitle>{m.nav_outages()}</PageTitle>
+          <PageDescription>{m.outages_description()}</PageDescription>
         </PageHeading>
       </PageHeader>
       <ResultView result={result}>
-        {(incidents) =>
-          incidents.length === 0 ? (
+        {(outages) =>
+          outages.length === 0 ? (
             <EmptyRow>
               <CheckCircleIcon className="text-success" />
-              {m.incidents_empty_title()}
-              <EmptyRowHint>{m.incidents_empty_description()}</EmptyRowHint>
+              {m.outages_empty_title()}
+              <EmptyRowHint>{m.outages_empty_description()}</EmptyRowHint>
             </EmptyRow>
           ) : (
-            <IncidentTable incidents={incidents} showMonitor />
+            <OutageTable outages={outages} showMonitor />
           )
         }
       </ResultView>

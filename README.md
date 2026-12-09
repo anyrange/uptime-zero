@@ -2,7 +2,7 @@
 
 A sleek self-hosted uptime monitor for your free Cloudflare plan.
 
-Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VPS, Docker host, or external database to maintain. Manage HTTP and heartbeat monitors, incidents, alerts, and public status pages from a built-in web dashboard instead of editing config files and redeploying.
+Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VPS, Docker host, or external database to maintain. Manage HTTP and heartbeat monitors, outages, incidents, maintenance windows, alerts, and public status pages from a built-in web dashboard instead of editing config files and redeploying.
 
 [Demo](https://uptime.anyranges.workers.dev) (password `admin`) · [Self-hosting](#self-hosting) · [Docs](docs/)
 
@@ -23,18 +23,24 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
   interval plus a grace period. Snippets for cron, curl and GitHub Actions are on the monitor page.
 - **Assertions:** decide what "up" means with rules on the status code, body keywords, a JSON value
   and response time; mark slow but passing checks as degraded.
-- **Automatic incidents:** retry a failing check up to 3 times, open an incident when it still
-  fails and resolve it on recovery.
+- **Automatic outages:** retry a failing check up to 3 times, open an outage when it still fails
+  and resolve it on recovery.
+- **Incidents:** tell status page visitors what's going on with a title, impact, affected monitors
+  and a timeline of updates (investigating, identified, monitoring, resolved), plus an optional
+  postmortem link; declare one straight from a down monitor.
+- **Maintenance windows:** schedule one-off or weekly (UTC) maintenance for chosen monitors; checks
+  keep running but failures open no outage, send no alert and don't count against uptime, and
+  status pages show the window in blue.
 - **Uptime and latency:** inspect today's, 7-day, and 30-day uptime, latency percentiles
   (`p50`/`p90`/`p95`/`p99`), and recent checks for each monitor.
 - **Public status pages:** publish one or more status pages at `/status/<slug>` with custom titles,
-  logos, chosen monitors, and 30-day uptime bars read from daily totals, so a page view stays
-  cheap however often monitors are checked.
+  logos, chosen monitors, 30-day uptime bars read from daily totals (so a page view stays cheap
+  however often monitors are checked), open incidents, upcoming maintenance and past incidents.
 - **Alerts:** notify Slack, Microsoft Teams, Google Chat, Discord, Telegram, ntfy, Pushover,
-  Gotify, email (via Resend), or any webhook on down and recovery events, queued with the incident
+  Gotify, email (via Resend), or any webhook on down and recovery events, queued with the outage
   change and retried with backoff until delivered.
 - **Export, import, and retention:** move monitors between installs as JSON, and configure check
-  and incident retention in Settings (default 7 days and 1 year); daily uptime totals are kept for
+  and outage retention in Settings (default 7 days and 1 year); daily uptime totals are kept for
   90 days.
 - **Keyboard-friendly dashboard:** single-admin sign-in backed by a secret password, dark and light
   themes, and a `⌘K` command menu.

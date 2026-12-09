@@ -1,11 +1,13 @@
-// A public status page. Anyone can open an enabled one: its name and logo, an overall banner, then
-// each listed service with 30 days of daily bars (DESIGN.md, "Status banner").
+// A public status page. Anyone can open an enabled one: its name and logo, an overall banner, open
+// incidents and maintenance, each listed service with 30 days of daily bars, then past incidents
+// (DESIGN.md, "Status banner" and "Incident card").
 import { useAtomValue } from "@effect/atom-react";
 import {
   CheckIcon,
   ExclamationMarkIcon,
   MagnifyingGlassIcon,
   MinusIcon,
+  WrenchIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -13,9 +15,18 @@ import { cn } from "cn";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { DayBars } from "#/components/check-bars.tsx";
+import { IncidentDot, incidentTone } from "#/components/incident-status.tsx";
+import { IncidentTimeline } from "#/components/incident-timeline.tsx";
 import { statusLabel } from "#/components/monitor-status.tsx";
 import { ErrorState, LoadingState } from "#/components/result-view.tsx";
-import { EmptyRow, EmptyRowHint } from "#/components/section.tsx";
+import {
+  EmptyRow,
+  EmptyRowHint,
+  Section,
+  SectionHeader,
+  SectionHint,
+  SectionTitle,
+} from "#/components/section.tsx";
 import {
   Empty,
   EmptyDescription,
@@ -24,8 +35,21 @@ import {
   EmptyTitle,
 } from "#/components/ui/empty.tsx";
 import { STATUS_PAGE_DAYS } from "#/contracts/status.ts";
-import type { PublicStatusPage, StatusMonitor } from "#/contracts/status.ts";
-import { formatDateTime, formatPercent } from "#/lib/format.ts";
+import type {
+  ActiveStatusIncident,
+  PublicStatusPage,
+  StatusIncident,
+  StatusMaintenance,
+  StatusMonitor,
+} from "#/contracts/status.ts";
+import {
+  formatDate,
+  formatDateTime,
+  formatDateTimeRange,
+  formatDuration,
+  formatList,
+  formatPercent,
+} from "#/lib/format.ts";
 import { useRefreshEvery } from "#/lib/refresh.ts";
 import { failureTag, preload, publicStatusPageAtom } from "#/lib/rpc.ts";
 import { displayStatus } from "#/lib/stats.ts";
@@ -133,8 +157,17 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
   const live = page.monitors.filter((monitor) => !monitor.paused);
   const down = live.filter((monitor) => monitor.status === "down").length;
   const degraded = live.filter((monitor) => monitor.status === "degraded").length;
+  const inMaintenance = live.filter((monitor) => monitor.status === "maintenance").length;
   const tone =
-    page.monitors.length === 0 ? "none" : down > 0 ? "down" : degraded > 0 ? "degraded" : "up";
+    page.monitors.length === 0
+      ? "none"
+      : down > 0
+        ? "down"
+        : degraded > 0
+          ? "degraded"
+          : inMaintenance > 0
+            ? "maintenance"
+            : "up";
   return (
     <Frame brand={page} showPoweredBy={page.showPoweredBy}>
       <div className="flex flex-col gap-1">
@@ -147,6 +180,7 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
           tone === "up" && "border-success/20 bg-success/10",
           tone === "degraded" && "border-warning/20 bg-warning/10",
           tone === "down" && "border-destructive/20 bg-destructive/10",
+          tone === "maintenance" && "border-maintenance/20 bg-maintenance/10",
         )}
       >
         <span
@@ -155,6 +189,7 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
             tone === "up" && "bg-success",
             tone === "degraded" && "bg-warning",
             tone === "down" && "bg-destructive",
+            tone === "maintenance" && "bg-maintenance",
             tone === "none" && "bg-muted-foreground",
           )}
         >
@@ -169,9 +204,11 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
             ? m.status_page_some_down({ count: down })
             : tone === "degraded"
               ? m.status_page_some_degraded({ count: degraded })
-              : tone === "up"
-                ? m.status_page_all_up()
-                : m.status_page_empty_title()}
+              : tone === "maintenance"
+                ? m.status_page_some_maintenance({ count: inMaintenance })
+                : tone === "up"
+                  ? m.status_page_all_up()
+                  : m.status_page_empty_title()}
         </strong>
         <time
           dateTime={new Date(page.generatedAt).toISOString()}
@@ -180,6 +217,13 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
           {formatDateTime(page.generatedAt)}
         </time>
       </div>
+
+      {page.activeIncidents.map((incident) => (
+        <ActiveIncident key={incident.id} incident={incident} />
+      ))}
+      {page.maintenance.map((window) => (
+        <MaintenanceNotice key={window.id} window={window} now={page.generatedAt} />
+      ))}
 
       {page.monitors.length === 0 ? (
         <EmptyRow>
@@ -193,6 +237,8 @@ function StatusPageView({ page }: { readonly page: PublicStatusPage }) {
           ))}
         </div>
       )}
+
+      <PastIncidents incidents={page.pastIncidents} />
     </Frame>
   );
 }
@@ -202,6 +248,7 @@ const iconClass: Record<DisplayStatus, string> = {
   degraded: "bg-warning",
   down: "bg-destructive",
   pending: "bg-muted-foreground",
+  maintenance: "bg-maintenance",
   paused: "bg-warning",
 };
 
@@ -245,7 +292,116 @@ function StatusIcon(props: { readonly status: DisplayStatus; readonly className:
       return <ExclamationMarkIcon weight="bold" className={props.className} />;
     case "down":
       return <XIcon weight="bold" className={props.className} />;
+    case "maintenance":
+      return <WrenchIcon weight="bold" className={props.className} />;
     default:
       return <MinusIcon weight="bold" className={props.className} />;
   }
+}
+
+const incidentPanel = {
+  up: "border-success/20 bg-success/10",
+  degraded: "border-warning/20 bg-warning/10",
+  down: "border-destructive/20 bg-destructive/10",
+} as const;
+
+/** An open incident: its title, what it affects, its latest update, and the earlier ones. */
+function ActiveIncident({ incident }: { readonly incident: ActiveStatusIncident }) {
+  const [latest, ...earlier] = incident.updates;
+  return (
+    <section
+      className={cn(
+        "flex flex-col gap-3 rounded-lg border p-4",
+        incidentPanel[incidentTone(incident)],
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="font-medium">{incident.title}</h2>
+        <span className="text-sm text-muted-foreground">{formatList(incident.monitors)}</span>
+      </div>
+      {latest !== undefined && <IncidentTimeline updates={[latest]} />}
+      {earlier.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+            {m.status_page_earlier_updates({ count: earlier.length })}
+          </summary>
+          <div className="pt-3">
+            <IncidentTimeline updates={earlier} />
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}
+
+/** Maintenance going on or coming up: what, when, and which services. */
+function MaintenanceNotice(props: { readonly window: StatusMaintenance; readonly now: number }) {
+  const { window } = props;
+  return (
+    <section className="flex flex-col gap-1 rounded-lg border border-maintenance/20 bg-maintenance/10 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="flex items-center gap-2 font-medium">
+          <WrenchIcon className="size-4" />
+          {window.title}
+        </h2>
+        <span className="font-mono text-xs text-muted-foreground">
+          {window.startsAt <= props.now ? m.maintenance_active() : m.maintenance_scheduled()}
+        </span>
+      </div>
+      <p className="font-mono text-xs text-muted-foreground">
+        {formatDateTimeRange(window.startsAt, window.endsAt)} · {formatList(window.monitors)}
+      </p>
+      {window.description !== "" && (
+        <p className="pt-1 text-sm whitespace-pre-line text-muted-foreground">
+          {window.description}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Incidents resolved in the last 30 days, newest first. */
+function PastIncidents({ incidents }: { readonly incidents: ReadonlyArray<StatusIncident> }) {
+  return (
+    <Section>
+      <SectionHeader>
+        <SectionTitle>{m.status_page_past_incidents()}</SectionTitle>
+        <SectionHint>{m.status_page_days_ago({ count: STATUS_PAGE_DAYS })}</SectionHint>
+      </SectionHeader>
+      {incidents.length === 0 ? (
+        <EmptyRow>
+          <EmptyRowHint>{m.status_page_no_past_incidents()}</EmptyRowHint>
+        </EmptyRow>
+      ) : (
+        <ul className="divide-y overflow-hidden rounded-lg border">
+          {incidents.map((incident) => (
+            <li key={incident.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+              <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
+                {formatDate(incident.startedAt)}
+              </span>
+              <IncidentDot incident={incident} />
+              <span className="min-w-0 truncate font-medium">{incident.title}</span>
+              {incident.postmortemUrl !== null && (
+                <a
+                  href={incident.postmortemUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  {m.incident_postmortem()}
+                </a>
+              )}
+              {incident.resolvedAt !== null && (
+                <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
+                  {m.status_page_resolved_after({
+                    duration: formatDuration(incident.resolvedAt - incident.startedAt),
+                  })}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
 }

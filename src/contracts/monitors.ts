@@ -1,4 +1,4 @@
-// What the server and the browser agree a monitor, a check and an incident are. Both ends decode
+// What the server and the browser agree a monitor, a check and an outage are. Both ends decode
 // every value through these schemas, so they stay free of server-only and browser-only imports.
 import * as Schema from "effect/Schema";
 
@@ -26,9 +26,10 @@ export const isBodilessMethod = (method: MonitorMethod) => method === "GET" || m
 /**
  * `pending` until the first check; a paused monitor keeps the status it had. `degraded` passed
  * every assertion but answered slower than the monitor's threshold: it counts as up for uptime and
- * incidents, and only shows in the UI.
+ * outages, and only shows in the UI. `maintenance` was checked during a maintenance window, which
+ * opens no outage; `down` means an open outage, even during maintenance.
  */
-export const MonitorStatus = Schema.Literals(["pending", "up", "degraded", "down"]);
+export const MonitorStatus = Schema.Literals(["pending", "up", "degraded", "down", "maintenance"]);
 export type MonitorStatus = typeof MonitorStatus.Type;
 
 /** What one check concluded. */
@@ -193,24 +194,30 @@ export const Check = Schema.Struct({
   ok: Schema.Boolean,
   /** Passed, but slower than the monitor's degraded threshold. */
   degraded: Schema.Boolean,
+  /** Made during maintenance: it does not count for uptime. */
+  maintenance: Schema.Boolean,
   statusCode: Schema.NullOr(Schema.Number),
   latencyMs: Schema.NullOr(Schema.Number),
   error: Schema.NullOr(Schema.String),
 });
 export type Check = typeof Check.Type;
 
-export const Incident = Schema.Struct({
+/** A time a monitor was down, opened and resolved by its checks. */
+export const Outage = Schema.Struct({
   id: Schema.String,
   monitorId: Schema.String,
   monitorName: Schema.String,
   startedAt: Schema.Number,
-  /** `null` while the incident is open. */
+  /** `null` while the outage is open. */
   resolvedAt: Schema.NullOr(Schema.Number),
   cause: Schema.String,
 });
-export type Incident = typeof Incident.Type;
+export type Outage = typeof Outage.Type;
 
-/** Share of successful checks in a window; `null` when nothing was checked in it. */
+/**
+ * Share of successful checks in a window, leaving out checks made during maintenance; `null` when
+ * nothing was checked in it.
+ */
 export const Uptime = Schema.NullOr(Schema.Number);
 
 export const MonitorSummary = Schema.Struct({
@@ -230,7 +237,7 @@ export const MonitorDetail = Schema.Struct({
   uptime30d: Uptime,
   /** The latest checks, newest first. */
   checks: Schema.Array(Check),
-  incidents: Schema.Array(Incident),
+  outages: Schema.Array(Outage),
 });
 export type MonitorDetail = typeof MonitorDetail.Type;
 

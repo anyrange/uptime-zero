@@ -2,8 +2,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   BellIcon,
+  CalendarBlankIcon,
   BrowserIcon,
   GearIcon,
+  MegaphoneIcon,
   PlusIcon,
   PulseIcon,
   SquaresFourIcon,
@@ -80,9 +82,17 @@ export function CommandMenu(props: {
               <PlusIcon />
               {m.monitor_new()}
             </CommandItem>
-            <CommandItem onSelect={go(() => navigate({ to: "/incidents" }))}>
+            <CommandItem onSelect={go(() => navigate({ to: "/outages" }))}>
               <WarningIcon />
+              {m.nav_outages()}
+            </CommandItem>
+            <CommandItem onSelect={go(() => navigate({ to: "/incidents" }))}>
+              <MegaphoneIcon />
               {m.nav_incidents()}
+            </CommandItem>
+            <CommandItem onSelect={go(() => navigate({ to: "/maintenance" }))}>
+              <CalendarBlankIcon />
+              {m.nav_maintenance()}
             </CommandItem>
             <CommandItem onSelect={go(() => navigate({ to: "/notifications" }))}>
               <BellIcon />
