@@ -1,4 +1,5 @@
-// Probes a monitor's URL and judges the response against its rules (`assertions.ts`). Never fails:
+// Probes a monitor: requests an HTTP monitor's URL and judges the response against its rules
+// (`assertions.ts`), or opens a TCP monitor's connection and hangs up. Never fails:
 // a timeout or a network error is a result, a down check, not an error. A down attempt is tried
 // again up to `retries` times, `RETRY_DELAY` apart, before it counts.
 //
@@ -19,7 +20,9 @@ import * as HttpClientError from "effect/http/HttpClientError";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 
-import type { HttpConfig } from "#/contracts/monitors.ts";
+import type { HttpConfig, ProbeConfig, TcpConfig } from "#/contracts/monitors.ts";
+
+import { Sockets } from "../sockets/Sockets.ts";
 
 import type { CheckResult } from "./Recorder.ts";
 import { evaluate, MAX_BODY_BYTES, needsBody } from "./assertions.ts";
@@ -29,6 +32,13 @@ import { evaluate, MAX_BODY_BYTES, needsBody } from "./assertions.ts";
  * a monitor before probing it, so a run that outlasts the minute cannot probe it twice.
  */
 export const RETRY_DELAY = Duration.seconds(20);
+
+const timedOut = (timeoutMs: number): CheckResult => ({
+  outcome: "down",
+  statusCode: null,
+  latencyMs: null,
+  error: `Timed out after ${timeoutMs} ms`,
+});
 
 /**
  * What went wrong with a request that got no response, without the URL: Effect's error message
@@ -61,7 +71,7 @@ export class Probe extends Context.Service<
   Probe,
   {
     /** One check: the first attempt and as many retries as it takes or `target.retries` allows. */
-    readonly run: (target: HttpConfig) => Effect.Effect<CheckResult>;
+    readonly run: (target: ProbeConfig) => Effect.Effect<CheckResult>;
   }
 >()("uptime-zero/checks/Probe") {}
 
@@ -89,8 +99,33 @@ const readBody = (response: HttpClientResponse.HttpClientResponse) => {
 
 const make = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
+  const sockets = yield* Sockets;
 
-  const attempt = Effect.fn("Probe.attempt")(function* (target: HttpConfig) {
+  /** Up once the connection opens; its latency is the time to open it. */
+  const connectAttempt = Effect.fn("Probe.connect")(function* (target: TcpConfig) {
+    const startedAt = yield* Clock.currentTimeMillis;
+    const exit = yield* sockets
+      .open({ hostname: target.host, port: target.port })
+      .pipe(Effect.timeoutOption(Duration.millis(target.timeoutMs)), Effect.exit);
+    if (Exit.isFailure(exit)) {
+      const cause = Cause.squash(exit.cause);
+      const error = cause instanceof Error ? cause.message : "Connection failed";
+      return { outcome: "down", statusCode: null, latencyMs: null, error } as const;
+    }
+    if (Option.isNone(exit.value)) {
+      return timedOut(target.timeoutMs);
+    }
+    const latencyMs = (yield* Clock.currentTimeMillis) - startedAt;
+    const slow = target.degradedAboveMs !== null && latencyMs > target.degradedAboveMs;
+    return {
+      outcome: slow ? "degraded" : "up",
+      statusCode: null,
+      latencyMs,
+      error: null,
+    } as const;
+  });
+
+  const requestAttempt = Effect.fn("Probe.request")(function* (target: HttpConfig) {
     let request = HttpClientRequest.make(target.method)(target.url);
     if (target.body !== null) {
       // The admin's own Content-Type header, set below, wins over this guess.
@@ -121,12 +156,7 @@ const make = Effect.gen(function* () {
       return { outcome: "down", statusCode: null, latencyMs: null, error } as const;
     }
     if (Option.isNone(exit.value)) {
-      return {
-        outcome: "down",
-        statusCode: null,
-        latencyMs: null,
-        error: `Timed out after ${target.timeoutMs} ms`,
-      } as const;
+      return timedOut(target.timeoutMs);
     }
     const response = exit.value.value;
     const verdict = evaluate(target, response);
@@ -138,7 +168,10 @@ const make = Effect.gen(function* () {
     };
   });
 
-  const run = Effect.fn("Probe.run")(function* (target: HttpConfig) {
+  const attempt = (target: ProbeConfig): Effect.Effect<CheckResult> =>
+    target.type === "tcp" ? connectAttempt(target) : requestAttempt(target);
+
+  const run = Effect.fn("Probe.run")(function* (target: ProbeConfig) {
     let result: CheckResult = yield* attempt(target);
     for (let retry = 0; retry < target.retries && result.outcome === "down"; retry++) {
       yield* Effect.sleep(RETRY_DELAY);

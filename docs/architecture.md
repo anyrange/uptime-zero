@@ -8,8 +8,8 @@
   `/rpc/`, the sign-in routes at `/auth/login`, `/auth/logout` and `/auth/access`, heartbeat pings
   at `/ping/*`, status pages' public files at `/api/status/*` ([below](#status-page-files)), and
   the token API at `/api/v1/*` and MCP endpoint at `/mcp` ([below](#api-tokens-and-mcp)), and runs
-  two crons: checks (with maintenance windows) every minute, and daily rollups and retention at 00:10
-  UTC.
+  two crons: checks (with maintenance windows) every minute, and daily rollups, retention and the
+  [expiry check](#domain-and-certificate-expiry) at 00:10 UTC.
 - **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
   and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/`, `/auth/*`, `/ping/*`,
   `/api/status/*`, `/api/v1/*` and `/mcp`, which it forwards to `Api` through a service binding
@@ -36,15 +36,16 @@ stack signs every browser out.
 
 ## Checks
 
-A monitor is one of two types, tagged by `config.type` in the contracts (`MonitorConfig`): **HTTP**,
-which the app requests on a schedule, and **heartbeat**, which a job pings. Both share the monitor
-row, the status, outages, alerts, checks and uptime; a new type is one more member of the union
+A monitor is one of three types, tagged by `config.type` in the contracts (`MonitorConfig`):
+**HTTP**, which the app requests on a schedule, **TCP**, which it connects to on a schedule, and
+**heartbeat**, which a job pings. All share the monitor row, the status, outages, alerts, checks
+and uptime; a new type is one more member of the union
 and its own columns. The row holds every type's columns, and a monitor writes neutral values into
 the others (`src/api/monitors/rows.ts`), because relaxing a `NOT NULL` would make the migration
 rebuild `monitors`, and on D1, which always enforces foreign keys, dropping the old table cascades
 to every check and outage.
 
-Every minute the cron takes the unpaused HTTP monitors whose `nextCheckAt` has passed, oldest first,
+Every minute the cron takes the unpaused HTTP and TCP monitors whose `nextCheckAt` has passed, oldest first,
 while their probe requests fit 32 (`takeWithinBudget`, `src/api/checks/budget.ts`). A monitor
 reserves its worst case, one request per attempt: a monitor with 3 retries costs 4. The run stops
 at the first monitor that does not fit rather than skipping ahead, so a costly monitor is not kept
@@ -100,6 +101,19 @@ A passing check slower than the monitor's "degraded above" threshold is **degrad
 counts as up: it is part of uptime, opens no outage and sends no alert, and a degraded check
 after `down` resolves the outage. It shows in amber on the monitor's status, its check bars and
 latency chart, and the status page's banner and day bars.
+
+### TCP
+
+A TCP monitor opens a connection to its host and port with `connect()` from `cloudflare:sockets`
+(`src/api/sockets/Sockets.ts`), and closes it as soon as it is open; nothing is sent. It is up when
+the connection opens within the timeout, its latency is the time that took, and the "degraded
+above" threshold and retries apply as for HTTP. It has no rules. A connection is one subrequest,
+so it costs the probe budget the same as a request.
+
+Workers cannot open connections to port 25, so the form and the schema refuse it, and connecting
+to an address proxied by Cloudflare usually fails, which the check reports as such. The module only
+exists in the Workers runtime, while Alchemy imports `Api.ts` in Node at deploy time, so the
+sockets layer imports it when it is built, per event.
 
 ### Retries
 
@@ -223,6 +237,40 @@ only browsers and feed readers cache; a custom domain (`DOMAIN`) gets the shared
 reads the page's snapshot without history (below). Admin-written text is escaped for XML, and for
 the feed's HTML descriptions escaped twice.
 
+## Domain and certificate expiry
+
+An HTTP or TCP monitor with "Watch expiry" on has its domain's registration, and for an https URL
+its TLS certificate, read once a day by the daily cron (`src/api/expiry/`). What is read is keyed
+by the domain or the certificate's `host:port` in `expiry_checks`, so monitors on the same domain
+share one lookup; a row no unpaused monitor watches is deleted. A run reads the targets checked
+longest ago first, at most 30 (`MAX_EXPIRY_CHECKS_PER_RUN`), skipping any read in the last 20
+hours; with more than 30 the rest wait a day. A new target is read at the next 00:10 UTC.
+
+- **Domain:** the registered domain is the host's last two labels, or three under a short list of
+  suffixes registered below the second level (`co.uk`, `com.au`…; `domain.ts`). There is no Public
+  Suffix List: a host under a suffix missing from the list is looked up one label short, which the
+  registry answers as unknown, so it shows as couldn't read rather than as a wrong date. IANA's
+  RDAP bootstrap file (`https://data.iana.org/rdap/dns.json`, one subrequest, kept in isolate
+  memory for a day) names the TLD's RDAP server, and the domain's `expiration` event and registrar
+  come from its answer (`rdap.ts`). Some ccTLDs (`.io`, `.de`, `.co`…) run no RDAP server.
+- **Certificate:** `fetch` does not expose the peer certificate, and Certificate Transparency
+  search (crt.sh) is slow and often times out, and shows what was issued rather than what is
+  served. So the check opens a socket to the host, sends a TLS 1.2 ClientHello (with the host as
+  SNI), and reads the server's first flight, where TLS 1.2 sends the Certificate message
+  unencrypted; it parses the leaf's `notAfter` and issuer from the DER, then hangs up without
+  finishing the handshake (`tls.ts`). This works for servers that still accept TLS 1.2, nearly
+  all. A TLS 1.3-only server answers with an alert, and a host proxied by Cloudflare cannot be
+  reached from a Worker: both show as couldn't read, with the reason.
+
+Each lookup has 10 seconds. A failed one stores its reason and keeps the last date; the monitor
+page then shows "couldn't read" and the reason, never the old date, and no alert is sent.
+
+Alerts go out at 30, 14 and 3 days before expiry, one per threshold per expiry date (`rule.ts`):
+the row keeps the smallest threshold already alerted, a reading past several thresholds sends one,
+and a new date (a renewal) starts them over. An alert is an `expiring` row in `deliveries`, written
+in the batch that stores the reading, one per channel of the monitors watching the target, and the
+minute cron sends it like a status alert.
+
 ## Notifications
 
 A channel is one provider's target (`src/api/notifications/`), assigned to any number of
@@ -241,7 +289,7 @@ needs no migration. Each provider is one module on each side: its config schema 
 `src/contracts/channels/`, its `buildRequest` in `src/api/notifications/providers/`, and its form
 fields in `src/components/channel-form/`. The server picks the module with the tagged union's own
 `ChannelConfig.match`, and the form with a registry keyed by the provider, so a provider missing a
-module does not compile. `buildRequest` turns a channel and an alert into an Effect
+module does not compile. `buildRequest` turns a channel and an alert (down, up, expiring, or a test) into an Effect
 `HttpClientRequest`, one JSON POST with the colour, icon or priority of the status, using the
 alert's words from `message.ts`; it is pure and tested next to each provider.
 

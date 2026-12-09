@@ -6,7 +6,7 @@ import { detailLines, title, tone } from "../message.ts";
 import type { AlertEvent } from "../message.ts";
 
 /** Adaptive Card text colours. */
-const COLOR = { down: "Attention", up: "Good", test: "Default" } as const;
+const COLOR = { down: "Attention", up: "Good", expiring: "Warning", test: "Default" } as const;
 
 // A Workflows webhook ("Send webhook alerts to a channel") takes a message whose attachment is an
 // Adaptive Card; it answers 202. No webhook maximum is documented, so stay on 1.4.

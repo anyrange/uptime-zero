@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, jsonBody } from "./fixtures.ts";
+import { domainExpired, down, jsonBody } from "./fixtures.ts";
 import { buildRequest } from "./google-chat.ts";
 
 describe("google-chat", () => {
@@ -11,6 +11,19 @@ describe("google-chat", () => {
     );
     expect(jsonBody(request)).toEqual({
       text: "🔴 *API is down*\nHTTP 503\nhttps://api.example.com",
+    });
+  });
+
+  it("says when a domain has expired", () => {
+    expect(
+      jsonBody(
+        buildRequest(
+          { provider: "google-chat", webhookUrl: "https://chat.googleapis.com/x" },
+          domainExpired,
+        ),
+      ),
+    ).toEqual({
+      text: "⚠️ *Domain example.com has expired*\nExpiry date: 2026-12-08\nWatched by API",
     });
   });
 });

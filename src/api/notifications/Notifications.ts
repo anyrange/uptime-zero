@@ -1,7 +1,7 @@
 // Notification channels and the alerts they send. A status change queues one delivery per
-// channel in the same batch as the change (Scheduler.ts); `deliverDue` sends them after the checks
-// in the same cron run. A send the provider may accept later is retried with backoff; one it
-// refused for good is dropped.
+// channel in the same batch as the change (Recorder.ts), as does an expiry alert (Expiry.ts);
+// `deliverDue` sends them after the checks in the same cron run. A send the provider may accept
+// later is retried with backoff; one it refused for good is dropped.
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -45,6 +45,25 @@ const HOUR = 3_600_000;
 export const retryDelay = (attempts: number) => Math.min(HOUR, 30_000 * 2 ** (attempts - 1));
 
 type ChannelRow = typeof channels.$inferSelect;
+
+/** What a queued delivery announces; `undefined` for an expiry alert missing what expires. */
+const alertEvent = (
+  delivery: typeof deliveries.$inferSelect,
+  monitor: Extract<AlertEvent, { kind: "status" }>["monitor"],
+): AlertEvent | undefined => {
+  if (delivery.status !== "expiring") {
+    return {
+      kind: "status",
+      monitor,
+      status: delivery.status,
+      at: delivery.at,
+      cause: delivery.cause,
+    };
+  }
+  return delivery.expiry === null
+    ? undefined
+    : { kind: "expiring", monitor, expiry: delivery.expiry, at: delivery.at };
+};
 
 const toChannel = (row: ChannelRow, monitorIds: ReadonlyArray<string>): Channel => ({
   id: row.id,
@@ -235,13 +254,13 @@ const make = Effect.gen(function* () {
       due.filter(({ delivery }) => claimedIds.has(delivery.id)),
       ({ delivery, config, monitor }) => {
         const done = db.delete(deliveries).where(eq(deliveries.id, delivery.id));
-        return send(config, {
-          kind: "status",
-          monitor,
-          status: delivery.status,
-          at: delivery.at,
-          cause: delivery.cause,
-        }).pipe(
+        const event = alertEvent(delivery, monitor);
+        if (event === undefined) {
+          return Effect.logError("Dropped an expiry alert without its expiry", {
+            deliveryId: delivery.id,
+          }).pipe(Effect.andThen(done), Effect.as(false), Effect.orDie);
+        }
+        return send(config, event).pipe(
           Effect.andThen(done),
           Effect.as(true),
           Effect.catchTags({

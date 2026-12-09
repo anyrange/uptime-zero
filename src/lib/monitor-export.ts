@@ -14,7 +14,9 @@ export function toMonitorExport(monitors: ReadonlyArray<Monitor>): MonitorExport
       name,
       intervalMinutes,
       config:
-        config.type === "http" ? config : { type: config.type, graceMinutes: config.graceMinutes },
+        config.type === "heartbeat"
+          ? { type: config.type, graceMinutes: config.graceMinutes }
+          : config,
     })),
   };
 }

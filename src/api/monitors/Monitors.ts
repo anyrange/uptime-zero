@@ -22,10 +22,11 @@ import type {
 
 import { dayOf, uptime } from "../checks/rollup.ts";
 import { Rollups } from "../checks/Rollups.ts";
+import { expiryChecksFor } from "../expiry/rows.ts";
 import { makePingToken, pingDueAt } from "../heartbeats/heartbeat.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import { checks, monitors, outages } from "../persistence/schema.ts";
-import { configColumns, toMonitor } from "./rows.ts";
+import { configColumns, probeConfig, toMonitor } from "./rows.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -38,7 +39,7 @@ const LISTED_OUTAGES = 100;
 type CheckRow = typeof checks.$inferSelect;
 
 /**
- * When a new, edited or resumed monitor is next due. An HTTP monitor is probed on the next run,
+ * When a new, edited or resumed monitor is next due. An HTTP or TCP monitor is probed on the next run,
  * rather than after the old interval; a heartbeat gets a whole interval and its grace to ping.
  */
 const firstDue = (
@@ -166,7 +167,7 @@ const make = Effect.gen(function* () {
     const row = yield* find(id);
     const now = yield* Clock.currentTimeMillis;
     // Today, 7 and 30 days are UTC calendar days: rolled-up totals plus today's counts.
-    const [history, recentChecks, recentOutages] = yield* Effect.all(
+    const [history, recentChecks, recentOutages, expiry] = yield* Effect.all(
       [
         rollups.days([row], now - 29 * DAY),
         db
@@ -181,6 +182,7 @@ const make = Effect.gen(function* () {
           .where(eq(outages.monitorId, id))
           .orderBy(desc(outages.startedAt))
           .limit(DETAIL_OUTAGES),
+        row.type === "heartbeat" ? Effect.succeed([]) : expiryChecksFor(db, probeConfig(row)),
       ],
       { concurrency: "unbounded" },
     ).pipe(Effect.orDie);
@@ -191,6 +193,7 @@ const make = Effect.gen(function* () {
       uptime30d: uptime(history),
       checks: recentChecks.map(toCheck),
       outages: recentOutages.map((outage) => ({ ...outage, monitorName: row.name })),
+      expiry,
     };
   });
 

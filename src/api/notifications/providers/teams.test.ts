@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { jsonBody, up } from "./fixtures.ts";
+import { expiring, jsonBody, up } from "./fixtures.ts";
 import { buildRequest } from "./teams.ts";
 
 describe("teams", () => {
@@ -21,5 +21,14 @@ describe("teams", () => {
         },
       ],
     });
+  });
+
+  it("marks an expiry alert as a warning", () => {
+    const teams = JSON.stringify(
+      jsonBody(
+        buildRequest({ provider: "teams", webhookUrl: "https://example.com/teams" }, expiring),
+      ),
+    );
+    expect(teams).toContain('"color":"Warning"');
   });
 });

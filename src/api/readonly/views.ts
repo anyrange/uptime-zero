@@ -24,7 +24,10 @@ export interface MonitorView {
   readonly id: string;
   readonly name: string;
   readonly type: MonitorType;
-  /** An HTTP monitor's URL without its query, fragment or credentials; `null` for a heartbeat. */
+  /**
+   * An HTTP monitor's URL without its query, fragment or credentials, a TCP monitor's `host:port`;
+   * `null` for a heartbeat.
+   */
   readonly target: string | null;
   readonly intervalMinutes: number;
   readonly paused: boolean;
@@ -102,12 +105,24 @@ export function publicTarget(url: string): string {
   return `${parsed.origin}${parsed.pathname}`;
 }
 
+/** What it watches, without secrets: a URL, a `host:port`, or nothing for a heartbeat. */
+const target = (config: Monitor["config"]) => {
+  switch (config.type) {
+    case "http":
+      return publicTarget(config.url);
+    case "tcp":
+      return `${config.host}:${config.port}`;
+    case "heartbeat":
+      return null;
+  }
+};
+
 export function monitorView(monitor: Monitor): MonitorView {
   return {
     id: monitor.id,
     name: monitor.name,
     type: monitor.config.type,
-    target: monitor.config.type === "http" ? publicTarget(monitor.config.url) : null,
+    target: target(monitor.config),
     intervalMinutes: monitor.intervalMinutes,
     paused: monitor.paused,
     status: monitor.status,

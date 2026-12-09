@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, jsonBody } from "./fixtures.ts";
+import { down, expiring, jsonBody } from "./fixtures.ts";
 import { buildRequest } from "./gotify.ts";
 
 describe("gotify", () => {
@@ -12,5 +12,16 @@ describe("gotify", () => {
     expect(request.url).toBe("https://push.example.com/gotify/message");
     expect(request.headers).toMatchObject({ "x-gotify-key": "A1" });
     expect(jsonBody(request)).toMatchObject({ title: "API is down", priority: 8 });
+  });
+
+  it("notifies an expiry at normal priority", () => {
+    expect(
+      jsonBody(
+        buildRequest(
+          { provider: "gotify", serverUrl: "https://gotify.example.com", appToken: "t" },
+          expiring,
+        ),
+      ),
+    ).toMatchObject({ priority: 5 });
   });
 });

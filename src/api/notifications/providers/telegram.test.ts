@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, jsonBody, monitor } from "./fixtures.ts";
+import { down, expiring, jsonBody, monitor } from "./fixtures.ts";
 import { buildRequest } from "./telegram.ts";
 
 describe("telegram", () => {
@@ -19,5 +19,13 @@ describe("telegram", () => {
       { ...down, monitor: { ...monitor, url: null }, cause: "No ping within 65 min" },
     );
     expect(jsonBody(request)).toMatchObject({ text: "🔴 API is down\nNo ping within 65 min" });
+  });
+
+  it("says what expires and when", () => {
+    expect(
+      jsonBody(buildRequest({ provider: "telegram", botToken: "1:a", chatId: "42" }, expiring)),
+    ).toMatchObject({
+      text: "⚠️ Certificate for api.example.com:443 expires in 13 days\nExpiry date: 2026-12-22\nWatched by API",
+    });
   });
 });

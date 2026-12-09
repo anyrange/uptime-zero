@@ -29,6 +29,7 @@ const http = (overrides: Partial<Monitor> = {}): Monitor => ({
     assertions: [],
     retries: 0,
     degradedAboveMs: null,
+    checkExpiry: false,
   },
   ...overrides,
 });
@@ -60,6 +61,22 @@ describe("read-only views", () => {
     });
     expect(heartbeat.target).toBeNull();
     expect(JSON.stringify(heartbeat)).not.toContain("secret");
+  });
+
+  it("give a TCP monitor's host and port as its target", () => {
+    const tcp = monitorView({
+      ...base,
+      config: {
+        type: "tcp",
+        host: "db.example.com",
+        port: 5432,
+        timeoutMs: 5000,
+        retries: 0,
+        degradedAboveMs: null,
+        checkExpiry: true,
+      },
+    });
+    expect(tcp).toMatchObject({ type: "tcp", target: "db.example.com:5432" });
   });
 
   it("strip the query, fragment and credentials of a URL", () => {

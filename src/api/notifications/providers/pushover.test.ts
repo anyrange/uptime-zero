@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { down, jsonBody } from "./fixtures.ts";
+import { domainExpired, down, jsonBody } from "./fixtures.ts";
 import { buildRequest } from "./pushover.ts";
 
 describe("pushover", () => {
@@ -14,5 +14,13 @@ describe("pushover", () => {
       priority: 1,
       url: "https://api.example.com",
     });
+  });
+
+  it("notifies an expiry at normal priority, without a link when the monitor has no URL", () => {
+    const body = jsonBody(
+      buildRequest({ provider: "pushover", appToken: "a", userKey: "u" }, domainExpired),
+    );
+    expect(body).toMatchObject({ priority: 0 });
+    expect(body).not.toHaveProperty("url");
   });
 });
