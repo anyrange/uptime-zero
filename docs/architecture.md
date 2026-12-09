@@ -59,13 +59,19 @@ than a minute, and the claim keeps the next run from probing the same monitors a
 
 The `Recorder` (`src/api/checks/Recorder.ts`) writes each result in one D1 batch: the check row,
 the monitor's new status and next due time, and the outage change from `transition`
-(`src/api/checks/transition.ts`). The monitor update is guarded on the status it was read with,
-and a partial unique index allows only one open outage per monitor, so overlapping runs cannot
-double-open outages.
+(`src/api/checks/transition.ts`). Every write in the batch is guarded on the status the monitor
+was read with (the inserts select from the monitor row, and the monitor update comes last), so
+when overlapping runs, a ping or a missed ping record the same monitor at once, only the first
+lands: one check, one outage, one set of alerts. A partial unique index also allows only one open
+outage per monitor.
+
+Editing or resuming an HTTP or TCP monitor makes it due on the next run, unless a run is probing it
+right now (its claim is ahead of its last check by more than an interval): the claim stays, so no
+second run probes it alongside.
 
 When a result opens or resolves an outage, the same batch queues one `deliveries` row per
-channel assigned to that monitor, so an alert is never lost or sent for a change that did not
-commit.
+channel assigned to that monitor (an insert that reads the channels itself), so an alert is never
+lost or sent for a change that did not commit.
 
 ### What a check is
 
