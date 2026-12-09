@@ -15,6 +15,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { Authorization, Unauthorized } from "#/contracts/rpc.ts";
 
 import { CloudflareAccess } from "./CloudflareAccess.ts";
+import { isSameOrigin } from "./origin.ts";
 import * as Session from "./Session.ts";
 
 /** Counts sign-in attempts per client address; `false` once the address is over its limit. */
@@ -95,17 +96,6 @@ export const layerRoutes = (allowLogin: LoginLimiter) =>
     }),
   );
 
-/**
- * An Access token admits an RPC only from the app's own pages. The session cookie is
- * `SameSite=Strict`, but the Access cookie may be sent cross-site, so another site could otherwise
- * make the admin's browser call a procedure. Clients that are not browsers send no
- * `Sec-Fetch-Site`.
- */
-const isSameOrigin = (headers: Readonly<Record<string, string | undefined>>) => {
-  const site = headers["sec-fetch-site"];
-  return site === undefined || site === "same-origin";
-};
-
 export const layerAuthorization = Layer.effect(
   Authorization,
   Effect.gen(function* () {
@@ -114,6 +104,7 @@ export const layerAuthorization = Layer.effect(
     return Authorization.of((effect, { headers }) =>
       Effect.gen(function* () {
         const token = Cookies.parseHeader(headers.cookie ?? "")[Session.COOKIE];
+        // An Access token admits an RPC only from the app's own pages (`isSameOrigin`).
         const signedIn =
           (token !== undefined && (yield* session.verify(token))) ||
           (isSameOrigin(headers) && (yield* access.admits(headers)));
