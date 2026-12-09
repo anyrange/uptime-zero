@@ -1,6 +1,4 @@
-import { PlusIcon, XIcon } from "@phosphor-icons/react";
-
-import { Button } from "#/components/ui/button.tsx";
+import { HeaderList } from "#/components/header-list.tsx";
 import {
   Field,
   FieldDescription,
@@ -40,57 +38,14 @@ export const WebhookFields = withChannelForm({
           </Field>
         )}
       </form.Field>
-      <form.Field name="headers" mode="array">
+      <form.Field name="headers">
         {(field) => (
           <FieldSet>
             <FieldLegend variant="label">{m.channel_headers()}</FieldLegend>
-            {field.state.value.map((_, index) => (
-              // Headers have no id of their own; their position is their identity.
-              <div key={index} className="flex items-center gap-2">
-                <form.Field name={`headers[${index}].name`}>
-                  {(sub) => (
-                    <Input
-                      aria-label={m.channel_header_name()}
-                      placeholder={m.channel_header_name()}
-                      className="font-mono"
-                      value={sub.state.value}
-                      onChange={(event) => sub.handleChange(event.target.value)}
-                    />
-                  )}
-                </form.Field>
-                <form.Field name={`headers[${index}].value`}>
-                  {(sub) => (
-                    <Input
-                      aria-label={m.channel_header_value()}
-                      placeholder={m.channel_header_value()}
-                      className="font-mono"
-                      value={sub.state.value}
-                      onChange={(event) => sub.handleChange(event.target.value)}
-                    />
-                  )}
-                </form.Field>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={m.channel_header_remove()}
-                  onClick={() => field.removeValue(index)}
-                >
-                  <XIcon />
-                </Button>
-              </div>
-            ))}
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => field.pushValue({ name: "", value: "" })}
-              >
-                <PlusIcon />
-                {m.channel_header_add()}
-              </Button>
-            </div>
+            <HeaderList
+              value={field.state.value}
+              onChange={(headers) => field.handleChange(headers)}
+            />
           </FieldSet>
         )}
       </form.Field>

@@ -21,6 +21,7 @@
   "login_rate_limited": "Too many attempts. Wait a minute and try again.",
   "login_failed": "Couldn't sign in. Try again.",
   "status_up": "Up",
+  "status_degraded": "Degraded",
   "status_down": "Down",
   "status_pending": "Pending",
   "status_paused": "Paused",
@@ -57,12 +58,58 @@
   "monitor_url": "URL",
   "monitor_url_invalid": "Enter an http or https URL.",
   "monitor_method": "Method",
-  "monitor_method_description": "HEAD is lighter, but some servers only answer GET.",
   "monitor_interval": "Check every (minutes)",
   "monitor_interval_description": "Checks run once a minute at most.",
   "monitor_interval_invalid": "Enter a whole number from {min} to {max}.",
   "monitor_timeout": "Timeout (seconds)",
   "monitor_timeout_invalid": "Enter a whole number from {min} to {max}.",
+  "monitor_request": "Request",
+  "monitor_headers": "Headers",
+  "monitor_headers_description": "Sent with every check. They can hold credentials: they are never logged or shown in errors.",
+  "monitor_headers_invalid": "Header names are letters, digits and - _ . characters; values fit on one line.",
+  "monitor_body": "Body",
+  "monitor_body_description": "Sent with every check. A body starting with { or [ goes as JSON unless a Content-Type header says otherwise.",
+  "monitor_body_invalid": "Keep the body to {max} characters.",
+  "monitor_assertions": "Up when",
+  "monitor_assertions_description": "Every rule must pass. Without a status code rule, any 2xx or 3xx answer passes.",
+  "monitor_assertions_invalid": "Complete or remove the highlighted rules.",
+  "monitor_assertion_add": "Add rule",
+  "monitor_assertion_remove": "Remove rule",
+  "assertion_status": "Status code",
+  "assertion_body": "Body",
+  "assertion_json": "JSON value",
+  "assertion_latency": "Response time",
+  "assertion_type": "Rule",
+  "assertion_between": "between",
+  "assertion_and": "and",
+  "assertion_contains": "contains",
+  "assertion_not_contains": "does not contain",
+  "assertion_operator": "Comparison",
+  "assertion_text": "Text",
+  "assertion_path": "Path",
+  "assertion_equals": "equals",
+  "assertion_expected": "Expected value",
+  "assertion_under": "under",
+  "assertion_status_min": "Lowest status code",
+  "assertion_status_max": "Highest status code",
+  "assertion_latency_limit": "Limit in milliseconds",
+  "unit_ms": "ms",
+  "monitor_degraded_above": "Degraded above (ms)",
+  "monitor_degraded_above_description": "Slower passing checks show as degraded. Empty for never.",
+  "monitor_degraded_above_invalid": "Enter a whole number from 1 to {max}, or leave it empty.",
+  "monitor_retries": "Retries",
+  "monitor_retries_description": "Check again before marking it down. Retries run 20 s apart in the same run.",
+  "monitor_retries_none": "No retries",
+  "monitor_retries_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 retry",
+        "countPlural=other": "{count} retries"
+      }
+    }
+  ],
   "monitor_save_failed": "Couldn't save the monitor. Try again.",
   "monitor_pause": "Pause",
   "monitor_resume": "Resume",
@@ -90,6 +137,16 @@
       "match": {
         "countPlural=one": "1 service is down",
         "countPlural=other": "{count} services are down"
+      }
+    }
+  ],
+  "status_page_some_degraded": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "1 service is degraded",
+        "countPlural=other": "{count} services are degraded"
       }
     }
   ],
@@ -139,6 +196,16 @@
       "match": {
         "countPlural=one": "From the last check",
         "countPlural=other": "From the last {count} checks"
+      }
+    }
+  ],
+  "monitor_latency_hint_degraded": [
+    {
+      "declarations": ["input count", "input latency", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "From the last check · degraded above {latency}",
+        "countPlural=other": "From the last {count} checks · degraded above {latency}"
       }
     }
   ],
@@ -235,10 +302,10 @@
   "channel_url_invalid": "Enter an http or https URL.",
   "channel_required": "Required.",
   "channel_headers": "Headers",
-  "channel_header_name": "Header",
-  "channel_header_value": "Value",
-  "channel_header_add": "Add header",
-  "channel_header_remove": "Remove header",
+  "header_name": "Header",
+  "header_value": "Value",
+  "header_add": "Add header",
+  "header_remove": "Remove header",
   "channel_monitors": "Monitors",
   "channel_monitors_hint": "The monitors this channel announces.",
   "monitor_picker_empty": "Create a monitor first.",
@@ -266,8 +333,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Download your monitor as JSON, without its history.",
-        "countPlural=other": "Download all {count} monitors as JSON, without their history."
+        "countPlural=one": "Download your monitor as JSON, without its history. Request headers are included, so keep the file private.",
+        "countPlural=other": "Download all {count} monitors as JSON, without their history. Request headers are included, so keep the file private."
       }
     }
   ],

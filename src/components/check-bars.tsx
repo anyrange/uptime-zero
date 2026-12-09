@@ -1,12 +1,14 @@
 // A row of bars, one per check or per day, coloured by how it went. Hover shows the details.
-// A day with some failures stays green with a red band at the bottom, as tall as its share of
-// failures (DESIGN.md, "Uptime bars").
+// A day with some failures or slow checks stays green with a red band at the bottom, as tall as
+// its share of failures, and an amber band above it for its share of degraded checks
+// (DESIGN.md, "Uptime bars").
 import { cn } from "cn";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import type { Check } from "#/contracts/monitors.ts";
 import type { StatusDay } from "#/contracts/status.ts";
 import { formatDate, formatDateTime, formatLatency, formatPercent } from "#/lib/format.ts";
+import { checkStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
 
 function Bars(props: {
@@ -26,9 +28,11 @@ function Bars(props: {
 }
 
 function Bar(props: {
-  readonly tone: "up" | "down" | "empty";
-  /** Share of failures (0–1) shown as a band at the bottom of an up bar. */
+  readonly tone: "up" | "degraded" | "down" | "empty";
+  /** Share of failures (0–1) shown as a red band at the bottom of an up bar. */
   readonly failures?: number;
+  /** Share of degraded checks (0–1) shown as an amber band above the failures. */
+  readonly degraded?: number;
   readonly title: string;
 }) {
   return (
@@ -39,22 +43,40 @@ function Bar(props: {
             className={cn(
               "relative min-w-0.5 flex-1 overflow-hidden rounded-[2px] transition-opacity hover:opacity-80",
               props.tone === "up" && "bg-success",
+              props.tone === "degraded" && "bg-warning",
               props.tone === "down" && "bg-destructive",
               props.tone === "empty" && "bg-muted",
             )}
           >
-            {props.failures !== undefined && props.failures > 0 && (
-              <span
-                className="absolute inset-x-0 bottom-0 bg-destructive"
-                // At least a sliver, so one failed check in a day still shows.
-                style={{ height: `${Math.max(props.failures * 100, 8)}%` }}
-              />
-            )}
+            <Band className="bg-warning" share={props.degraded} below={props.failures} />
+            <Band className="bg-destructive" share={props.failures} />
           </span>
         }
       />
       <TooltipContent className="font-mono">{props.title}</TooltipContent>
     </Tooltip>
+  );
+}
+
+/** A band's height in percent: at least a sliver, so one check in a day still shows. */
+const bandHeight = (share: number | undefined) =>
+  share === undefined || share <= 0 ? 0 : Math.max(share * 100, 8);
+
+/** A band at the bottom of a bar, stacked on the band `below` it. */
+function Band(props: {
+  readonly className: string;
+  readonly share: number | undefined;
+  /** The share of the band stacked under this one. */
+  readonly below?: number | undefined;
+}) {
+  if (props.share === undefined || props.share <= 0) {
+    return null;
+  }
+  return (
+    <span
+      className={cn("absolute inset-x-0", props.className)}
+      style={{ bottom: `${bandHeight(props.below)}%`, height: `${bandHeight(props.share)}%` }}
+    />
   );
 }
 
@@ -76,7 +98,7 @@ export function CheckBars(props: {
       {props.checks.map((check) => (
         <Bar
           key={check.checkedAt}
-          tone={check.ok ? "up" : "down"}
+          tone={checkStatus(check)}
           title={[
             formatDateTime(check.checkedAt),
             check.latencyMs === null ? check.error : formatLatency(check.latencyMs),
@@ -119,6 +141,7 @@ export function DayBars(props: {
             key={slot}
             tone={ratio === 0 ? "down" : "up"}
             failures={1 - ratio}
+            degraded={day.degraded / day.total}
             title={`${formatDate(slot)} · ${formatPercent(ratio)}`}
           />
         );

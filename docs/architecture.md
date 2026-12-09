@@ -32,10 +32,17 @@ stack signs every browser out.
 
 ## Checks
 
-Every minute the cron picks up to 40 unpaused monitors whose `nextCheckAt` has passed, oldest
-first, and probes 10 at a time. Alert deliveries take up to 8 more requests in the same run, so
-the two caps keep it under the free plan's 50 subrequests per invocation; monitors left over run
-in the next minute.
+Every minute the cron takes the unpaused monitors whose `nextCheckAt` has passed, oldest first,
+while their probe requests fit 40 (`takeWithinBudget`, `src/api/checks/budget.ts`). A monitor
+reserves its worst case, one request per attempt: a monitor with 3 retries costs 4. The run stops
+at the first monitor that does not fit rather than skipping ahead, so a costly monitor is not kept
+waiting by cheaper ones behind it. Alert deliveries take up to 8 more requests in the same run, so
+the two caps keep it under the free plan's 50 subrequests per invocation; monitors left over run in
+the next minute.
+
+The run claims the monitors it took before probing them, moving their `nextCheckAt` one interval
+ahead with a single guarded update, then probes 10 at a time. A run with retries can last longer
+than a minute, and the claim keeps the next run from probing the same monitors again.
 
 Each result is written in one D1 batch: the check row, the monitor's new status and next due
 time, and the incident change from `transition` (`src/api/checks/transition.ts`). The monitor
@@ -46,8 +53,40 @@ When a result opens or resolves an incident, the same batch queues one `deliveri
 channel assigned to that monitor, so an alert is never lost or sent for a change that did not
 commit.
 
-A check is up when the final response, after redirects, is 2xx or 3xx within the
-timeout.
+### What a check is
+
+A monitor sends one request (any common method, its own headers, a body for methods that have one)
+and judges the final response, after redirects, against its "Up when" rules
+(`src/api/checks/assertions.ts`, pure and tested). Every rule must pass:
+
+- status code between two bounds (equal bounds mean "equals"); without a status rule, 2xx and 3xx
+  pass;
+- body contains, or does not contain, a keyword;
+- the JSON value at a dotted path (`data.status`, `items.0.id`) equals a value: a string compares
+  as is, anything else as its JSON text;
+- response time, to the response headers, below a limit.
+
+The body is read only when a body or JSON rule needs it, and only its first 1 MB: the rest is never
+downloaded. Scanning and parsing the body is the costly part of a check under the free plan's 10 ms
+of CPU per invocation, so body rules on large responses are the first thing to trim if runs hit the
+limit. The timeout covers the body read too.
+
+Request headers may hold credentials. They are stored on the monitor, sent with the request and
+nowhere else: failure reasons come from the rules or from the transport's message (method and URL),
+and Effect's client tracing records no header values. The monitor export includes them.
+
+A passing check slower than the monitor's "degraded above" threshold is **degraded**. Degraded
+counts as up: it is part of uptime, opens no incident and sends no alert, and a degraded check
+after `down` resolves the incident. It shows in amber on the monitor's status, its check bars and
+latency chart, and the status page's banner and day bars.
+
+### Retries
+
+A failing attempt is tried again up to the monitor's retries (0 to 3), 20 seconds apart, in the
+same cron run; only the last attempt is recorded. Waiting costs no CPU, and a cron invocation may
+run for 15 minutes of wall-clock time, so the worst case (4 attempts at the 30-second timeout plus
+3 waits, about 3 minutes) fits. Each attempt is a subrequest, which is why a monitor reserves
+every retry from the run's 40 (see above), and why the run claims its monitors first.
 
 ## Notifications
 

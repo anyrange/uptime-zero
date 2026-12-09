@@ -1,4 +1,5 @@
 // The monitors file the settings page downloads and reads back: definitions only, no history.
+// Definitions include request headers, so the file can hold credentials.
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 
@@ -8,12 +9,17 @@ import type { Monitor } from "#/contracts/monitors.ts";
 export function toMonitorExport(monitors: ReadonlyArray<Monitor>): MonitorExport {
   return {
     version: 1,
-    monitors: monitors.map(({ name, url, method, intervalMinutes, timeoutMs }) => ({
-      name,
-      url,
-      method,
-      intervalMinutes,
-      timeoutMs,
+    monitors: monitors.map((monitor) => ({
+      name: monitor.name,
+      url: monitor.url,
+      method: monitor.method,
+      intervalMinutes: monitor.intervalMinutes,
+      timeoutMs: monitor.timeoutMs,
+      headers: monitor.headers,
+      body: monitor.body,
+      assertions: monitor.assertions,
+      retries: monitor.retries,
+      degradedAboveMs: monitor.degradedAboveMs,
     })),
   };
 }

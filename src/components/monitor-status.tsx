@@ -6,6 +6,7 @@ import { m } from "#/paraglide/messages.js";
 
 const dotClass: Record<DisplayStatus, string> = {
   up: "bg-success",
+  degraded: "bg-warning",
   down: "bg-destructive",
   pending: "bg-muted-foreground/50",
   paused: "bg-warning",
@@ -14,6 +15,7 @@ const dotClass: Record<DisplayStatus, string> = {
 export const statusLabel = (status: DisplayStatus) =>
   ({
     up: m.status_up(),
+    degraded: m.status_degraded(),
     down: m.status_down(),
     pending: m.status_pending(),
     paused: m.status_paused(),

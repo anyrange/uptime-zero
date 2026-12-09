@@ -12,6 +12,8 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
+import { MonitorMethod, MonitorStatus } from "#/contracts/monitors.ts";
+import type { Assertion, RequestHeader } from "#/contracts/monitors.ts";
 import type { ChannelConfig } from "#/contracts/notifications.ts";
 
 export const monitors = sqliteTable(
@@ -20,13 +22,18 @@ export const monitors = sqliteTable(
     id: text().primaryKey(),
     name: text().notNull(),
     url: text().notNull(),
-    method: text({ enum: ["GET", "HEAD"] }).notNull(),
+    method: text({ enum: MonitorMethod.literals }).notNull(),
     intervalMinutes: integer().notNull(),
     timeoutMs: integer().notNull(),
+    /** Decoded with `MonitorInput` on save; values may hold credentials. */
+    headers: text({ mode: "json" }).$type<ReadonlyArray<RequestHeader>>().notNull().default([]),
+    body: text(),
+    /** Decoded with `MonitorInput` on save. */
+    assertions: text({ mode: "json" }).$type<ReadonlyArray<Assertion>>().notNull().default([]),
+    retries: integer().notNull().default(0),
+    degradedAboveMs: integer(),
     paused: integer({ mode: "boolean" }).notNull().default(false),
-    status: text({ enum: ["pending", "up", "down"] })
-      .notNull()
-      .default("pending"),
+    status: text({ enum: MonitorStatus.literals }).notNull().default("pending"),
     lastCheckedAt: integer(),
     lastLatencyMs: integer(),
     lastError: text(),
@@ -47,6 +54,8 @@ export const checks = sqliteTable(
       .references(() => monitors.id, { onDelete: "cascade" }),
     checkedAt: integer().notNull(),
     ok: integer({ mode: "boolean" }).notNull(),
+    /** Passed, but slower than the monitor's degraded threshold. */
+    degraded: integer({ mode: "boolean" }).notNull().default(false),
     statusCode: integer(),
     latencyMs: integer(),
     error: text(),

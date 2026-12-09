@@ -4,20 +4,23 @@ import { transition } from "./transition.ts";
 
 describe("transition", () => {
   it("opens an incident on the first failure", () => {
-    expect(transition("up", false)).toEqual({ status: "down", incident: "open" });
-    expect(transition("pending", false)).toEqual({ status: "down", incident: "open" });
+    expect(transition("up", "down")).toEqual({ status: "down", incident: "open" });
+    expect(transition("pending", "down")).toEqual({ status: "down", incident: "open" });
+    expect(transition("degraded", "down")).toEqual({ status: "down", incident: "open" });
   });
 
   it("keeps the open incident while the monitor stays down", () => {
-    expect(transition("down", false)).toEqual({ status: "down", incident: "none" });
+    expect(transition("down", "down")).toEqual({ status: "down", incident: "none" });
   });
 
-  it("resolves the incident on the first success", () => {
-    expect(transition("down", true)).toEqual({ status: "up", incident: "resolve" });
+  it("resolves the incident on the first passing check, slow or not", () => {
+    expect(transition("down", "up")).toEqual({ status: "up", incident: "resolve" });
+    expect(transition("down", "degraded")).toEqual({ status: "degraded", incident: "resolve" });
   });
 
-  it("changes nothing while the monitor stays up", () => {
-    expect(transition("up", true)).toEqual({ status: "up", incident: "none" });
-    expect(transition("pending", true)).toEqual({ status: "up", incident: "none" });
+  it("never opens an incident for a degraded check", () => {
+    expect(transition("up", "degraded")).toEqual({ status: "degraded", incident: "none" });
+    expect(transition("pending", "degraded")).toEqual({ status: "degraded", incident: "none" });
+    expect(transition("degraded", "up")).toEqual({ status: "up", incident: "none" });
   });
 });
