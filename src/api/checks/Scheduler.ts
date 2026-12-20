@@ -1,5 +1,5 @@
 // Runs the HTTP and TCP checks that are due; heartbeats send no request (`heartbeats/Heartbeats.ts`). A
-// cron fires it once a minute (Api.ts): Cloudflare's free plan gives every invocation 50
+// cron fires it once a minute (App.ts): Cloudflare's free plan gives every invocation 50
 // subrequests, shared with the alerts sent after the checks (`MAX_DELIVERIES_PER_RUN`), so one run
 // sends at most `MAX_PROBES_PER_RUN` probe requests (a TCP connection is one), retries included, and leaves the rest for the
 // next minute, oldest due first.

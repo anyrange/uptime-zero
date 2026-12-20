@@ -15,8 +15,8 @@ import { Rpcs } from "#/contracts/rpc.ts";
 
 export class Api extends AtomRpc.Service<Api>()("Api", {
   group: Rpcs,
-  // Same origin: the Web worker forwards /rpc/ to the Api worker, and the session cookie rides
-  // along. The serialization must match the server's (src/api/Api.ts).
+  // Same origin: the Worker that serves the app answers /rpc/, and the session cookie rides
+  // along. The serialization must match the server's (src/api/App.ts).
   // The client posts to `${url}/`, so requests go to /rpc/, where the server listens.
   protocol: RpcClient.layerProtocolHttp({ url: "/rpc" }).pipe(
     Layer.provide(FetchHttpClient.layer),

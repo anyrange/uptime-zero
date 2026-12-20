@@ -1,5 +1,5 @@
 // The one API between the browser and the server: Effect RPC over `POST /rpc/` (JSON).
-// The browser calls it same-origin; the Web worker forwards it to the private Api worker.
+// The browser calls it same-origin, on the Worker that also serves the app.
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";

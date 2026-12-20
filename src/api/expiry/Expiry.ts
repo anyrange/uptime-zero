@@ -1,5 +1,5 @@
 // The daily expiry check: when the domains and TLS certificates that monitors watch expire, and an
-// alert as each nears it (`rule.ts`). The daily cron runs it after the rollups (Api.ts).
+// alert as each nears it (`rule.ts`). The daily cron runs it after the rollups (App.ts).
 //
 // A domain's date comes from its registry over RDAP: IANA's bootstrap file names the TLD's server
 // (`rdap.ts`). A certificate's comes from the server itself, from the Certificate message of a TLS

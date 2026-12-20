@@ -4,17 +4,15 @@
 
 `alchemy.run.ts` declares the `UptimeZero` stack:
 
-- **`Api`** (`src/api/Api.ts`), an Effect Worker with no public URL. It serves Effect RPC at
-  `/rpc/`, the sign-in routes at `/auth/login`, `/auth/logout` and `/auth/access`, heartbeat pings
+- **`App`** (`src/api/App.ts`), the one Worker, named by `WORKER_NAME`. Cloudflare serves the SPA,
+  built by Vite (the `Client` build), from its static assets without running it (free, and no
+  Worker invocation). The Worker runs only for Effect RPC at `/rpc/`, the sign-in routes at `/auth/login`, `/auth/logout` and `/auth/access`, heartbeat pings
   at `/ping/*`, status pages' public files at `/api/status/*` ([below](#status-page-files)), and
   the token API at `/api/v1/*` and MCP endpoint at `/mcp` ([below](#api-tokens-and-mcp)), and runs
   two crons: checks (with maintenance windows) every minute, and daily rollups, retention and the
-  [expiry check](#domain-and-certificate-expiry) at 00:10 UTC.
-- **`Web`**, a `Cloudflare.Website.Vite` Worker. It serves the built SPA as static assets (free,
-  and no Worker invocation) and runs `src/proxy.ts` only for `/rpc/`, `/auth/*`, `/ping/*`,
-  `/api/status/*`, `/api/v1/*` and `/mcp`, which it forwards to `Api` through a service binding
-  (caching `/api/status/*`).
-  Everything is same-origin, so the session cookie needs no CORS.
+  [expiry check](#domain-and-certificate-expiry) at 00:10 UTC. Everything is same-origin, so the
+  session cookie needs no CORS. Under `alchemy dev` the Vite dev server runs too, and forwards
+  those paths to the local Worker.
 - **`Database`**, a D1 database. Its migrations are generated from
   `src/api/persistence/schema.ts` into `migrations/` and applied on deploy.
 
@@ -27,7 +25,7 @@ stack signs every browser out.
 | Path                          | What lives there                                                       |
 | ----------------------------- | ---------------------------------------------------------------------- |
 | `src/contracts/`              | Schemas, tagged errors and the RPC group. Shared by server and client. |
-| `src/api/Api.ts`              | The composition root: bindings, crons and the HTTP app.                |
+| `src/api/App.ts`              | The composition root: bindings, crons and the HTTP app.                |
 | `src/api/<feature>/`          | One `Context.Service` per feature, with its `layer`.                   |
 | `src/api/rpc.ts`              | RPC handlers: each procedure calls a service.                          |
 | `src/api/persistence/`        | Drizzle schema, the `Db` service and `batch`.                          |
@@ -112,7 +110,7 @@ so it costs the probe budget the same as a request.
 
 Workers cannot open connections to port 25, so the form and the schema refuse it, and connecting
 to an address proxied by Cloudflare usually fails, which the check reports as such. The module only
-exists in the Workers runtime, while Alchemy imports `Api.ts` in Node at deploy time, so the
+exists in the Workers runtime, while Alchemy imports `App.ts` in Node at deploy time, so the
 sockets layer imports it when it is built, per event.
 
 ### Retries
@@ -230,8 +228,8 @@ buttons in its editor's "Share" section (`src/api/status/http.ts`; the paths are
   `maintenance` or `paused`.
 
 Feed readers and README badges poll, so every answer, 404s included, carries
-`Cache-Control: public, max-age=60` (and `Access-Control-Allow-Origin: *`), and the Web worker
-keeps it in Cloudflare's cache with the Cache API: a file costs one Api call and its D1 reads per
+`Cache-Control: public, max-age=60` (and `Access-Control-Allow-Origin: *`), and the Worker
+keeps it in Cloudflare's cache with the Cache API: a file costs one render and its D1 reads per
 minute per data centre however many fetch it. The Cache API does nothing on workers.dev, so there
 only browsers and feed readers cache; a custom domain (`DOMAIN`) gets the shared cache. A file
 reads the page's snapshot without history (below). Admin-written text is escaped for XML, and for

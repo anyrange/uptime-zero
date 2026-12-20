@@ -1,5 +1,5 @@
 // A heartbeat's ping URL and the snippets that call it from a job. The URL is on the app's own
-// origin: the Web worker forwards `/ping/*` to the Api worker (alchemy.run.ts).
+// origin: the Worker answers `/ping/*` itself (src/api/App.ts).
 
 export const pingUrl = (origin: string, token: string) => `${origin}/ping/${token}`;
 

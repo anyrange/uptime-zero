@@ -14,7 +14,7 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
 
 ## Features
 
-- **Runs on Cloudflare's free plan:** deploys to your own account using two Workers, one D1
+- **Runs on Cloudflare's free plan:** deploys to your own account as one Worker, one D1
   database, and two cron triggers, with the UI served as free static assets.
 - **HTTP monitors:** check endpoints with any common method, custom headers and a request body,
   every 1 to 1440 minutes, with a configurable timeout.

@@ -1,7 +1,9 @@
 // A status page's public files: `GET /api/status/<slug>/feed.xml`, `badge.svg` and `summary.json`.
 // Feed readers and README badges poll them, so each answer, a 404 included, may be cached for a
-// minute; the Web worker keeps it in Cloudflare's cache (src/proxy.ts). A file reads the page's
-// snapshot: its monitors, incidents and maintenance, never history.
+// minute, and the Worker keeps it in Cloudflare's cache: a busy badge costs one render, and its D1
+// reads, per minute per data centre. The Cache API does nothing on workers.dev, so there only
+// browsers and feed readers cache them. A file reads the page's snapshot: its monitors, incidents
+// and maintenance, never history.
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -65,30 +67,58 @@ const headers = {
   "access-control-allow-origin": "*",
 };
 
+/** Runs an effect after the response is sent: the Worker's `waitUntil`. */
+export type Background = (effect: Effect.Effect<void>) => Effect.Effect<void>;
+
+/** A named cache: the same zone cache as `caches.default`, which the DOM types lack. */
+const CACHE_NAME = "status-files";
+
+/** Answers from Cloudflare's cache, or responds and stores the answer once it is sent. */
+const cached = (
+  key: string,
+  background: Background,
+  respond: Effect.Effect<HttpServerResponse.HttpServerResponse>,
+) =>
+  Effect.gen(function* () {
+    const cache = yield* Effect.promise(() => caches.open(CACHE_NAME));
+    const hit = yield* Effect.promise(() => cache.match(key));
+    if (hit !== undefined) {
+      return HttpServerResponse.fromWeb(hit);
+    }
+    const response = HttpServerResponse.toWeb(yield* respond);
+    yield* background(Effect.promise(() => cache.put(key, response.clone())));
+    return HttpServerResponse.fromWeb(response);
+  });
+
 const notFound = () => HttpServerResponse.text("Not found", { status: 404, headers });
 
-const handle = (statusPages: StatusPages["Service"]) =>
+const respond = (statusPages: StatusPages["Service"], url: URL) => {
+  const target = parseFilePath(url.pathname);
+  const render = target === undefined ? undefined : FILES.get(target.file);
+  if (target === undefined || render === undefined) {
+    return Effect.succeed(notFound());
+  }
+  return statusPages.snapshot(target.slug).pipe(
+    Effect.map((snapshot) => {
+      const { body, contentType } = render(snapshot, url.origin);
+      return HttpServerResponse.text(body, { headers, contentType });
+    }),
+    Effect.catchTag("StatusPageNotFound", () => Effect.succeed(notFound())),
+  );
+};
+
+const handle = (statusPages: StatusPages["Service"], background: Background) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const url = new URL(request.originalUrl);
-    const target = parseFilePath(url.pathname);
-    const render = target === undefined ? undefined : FILES.get(target.file);
-    if (target === undefined || render === undefined) {
-      return notFound();
-    }
-    return yield* statusPages.snapshot(target.slug).pipe(
-      Effect.map((snapshot) => {
-        const { body, contentType } = render(snapshot, url.origin);
-        return HttpServerResponse.text(body, { headers, contentType });
-      }),
-      Effect.catchTag("StatusPageNotFound", () => Effect.succeed(notFound())),
-    );
+    return yield* cached(url.href, background, respond(statusPages, url));
   });
 
-export const layerRoutes = Layer.unwrap(
-  Effect.gen(function* () {
-    // Taken when the routes are built, so the handler needs nothing beyond the request.
-    const statusPages = yield* StatusPages;
-    return HttpRouter.add("GET", "/api/status/*", handle(statusPages));
-  }),
-);
+export const layerRoutes = (background: Background) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      // Taken when the routes are built, so the handler needs nothing beyond the request.
+      const statusPages = yield* StatusPages;
+      return HttpRouter.add("GET", "/api/status/*", handle(statusPages, background));
+    }),
+  );

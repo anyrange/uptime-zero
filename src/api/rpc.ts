@@ -1,5 +1,5 @@
 // Each procedure calls one service method; the rules live in the services. Cloudflare Access and
-// API tokens are provided by the composition root (Api.ts), which the sign-in routes share.
+// API tokens are provided by the composition root (App.ts), which the sign-in routes share.
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
