@@ -2,10 +2,11 @@
 
 An uptime monitor that runs on the Cloudflare free plan. One package holds both halves:
 
-- `src/api/` – the `Api` worker (Effect): Effect RPC at `/rpc/`, sign-in routes at `/auth/*`, and
-  the cron that runs checks. It has no public URL.
-- `src/routes/`, `src/components/`, `src/lib/` – the React SPA (TanStack Router), served by the
-  `Web` worker, whose `src/proxy.ts` forwards `/rpc/` and `/auth/*` to `Api`.
+- `src/api/` – the server (Effect), all in the app's one Worker (`src/api/App.ts`): Effect RPC at
+  `/rpc/`, sign-in routes at `/auth/*`, the public and token endpoints, and the crons that run
+  checks.
+- `src/routes/`, `src/components/`, `src/lib/` – the React SPA (TanStack Router), built by Vite and
+  served as the same Worker's static assets.
 - `src/contracts/` – schemas and the RPC group shared by both. The only code both sides import.
 - `alchemy.run.ts` – the stack. `docs/architecture.md` explains how it fits together.
 
@@ -32,7 +33,7 @@ An uptime monitor that runs on the Cloudflare free plan. One package holds both 
 ## Coding preferences (Backend focused)
 
 - The server is Effect 4 on [Alchemy](https://alchemy.run) 2. For Effect idioms, read its installed source in `node_modules/effect/src`. Alchemy's docs: https://alchemy.run/llms.txt.
-- `src/api/Api.ts` is the composition root. Its outer `Effect.gen` runs at deploy time and declares bindings, secrets (`Config.Redacted`) and crons; `fetch` and the cron handlers run per event, so layers they use are built per event.
+- `src/api/App.ts` is the composition root. Its outer `Effect.gen` runs at deploy time and declares bindings, secrets (`Config.Redacted`) and crons; `fetch` and the cron handlers run per event, so layers they use are built per event.
 - Each feature is a `Context.Service` in `src/api/<feature>/` with a `layer`; operations use `Effect.fn("Service.op")`. Expected failures are `Schema.TaggedError`s declared in `src/contracts/` and listed on the RPC; anything else dies and is logged.
 - New procedures go in `src/contracts/rpc.ts` (admin ones in `AdminRpcs`, which carries the `Authorization` middleware) and are handled in `src/api/rpc.ts`.
 - Tables live in `src/api/persistence/schema.ts`. Alchemy generates migrations into `migrations/` from it on `vp run dev` / `vp run deploy`. Do not hand-write migration SQL.

@@ -1,8 +1,8 @@
-// The Api Worker: the RPC server, sign-in (password or Cloudflare Access), heartbeat pings, status
-// pages' public files (feed, badge and summary), the token-authenticated read-only API and MCP
-// endpoint, and the crons that probe monitors, mark late heartbeats, send alerts, prune history
+// The app's one Worker. Cloudflare serves the built SPA from its static assets without running it;
+// the Worker runs for the RPC server, sign-in (password or Cloudflare Access), heartbeat pings,
+// status pages' public files (feed, badge and summary), the token-authenticated read-only API and
+// MCP endpoint, and the crons that probe monitors, mark late heartbeats, send alerts, prune history
 // and check domain and certificate expiry.
-// It has no public URL; the Web worker reaches it over a service binding (alchemy.run.ts).
 //
 // What runs once, at Construction (deploy and Worker start), is the outer generator: it declares
 // the bindings, secrets and crons. `fetch` and the cron handlers run per event; Cloudflare forbids
@@ -10,6 +10,7 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Drizzle from "@alchemy.run/drizzle";
 import * as Alchemy from "alchemy";
+import { Build } from "alchemy/Command";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -49,15 +50,36 @@ import * as ApiTokens from "./tokens/ApiTokens.ts";
 /** Signs session cookies. Minted once per stage and kept in Alchemy's state. */
 const SessionSecret = Alchemy.makeRandom("SessionSecret", { bytes: 32 });
 
-export default class Api extends Cloudflare.Worker<Api>()(
-  "Api",
-  {
-    main: import.meta.filename,
-    compatibility: { date: "2026-11-01", flags: ["nodejs_compat"] },
-    // Reached only through the Web worker's service binding.
-    workersDev: false,
-    observability: { enabled: true },
-  },
+export default class App extends Cloudflare.Worker<App>()(
+  "App",
+  Effect.gen(function* () {
+    // The SPA. Rebuilt only when a file it could depend on changes (Alchemy hashes the inputs).
+    const client = yield* Build("Client", { command: "vp build", outdir: "dist" });
+    return {
+      main: import.meta.filename,
+      compatibility: { date: "2026-11-01", flags: ["nodejs_compat"] },
+      // The Worker's name (`WORKER_NAME=uptime-zero` in `.env`), which sets its workers.dev
+      // hostname: `<name>.<account-subdomain>.workers.dev`. Without it Alchemy derives one from
+      // the stage.
+      name: Config.String("WORKER_NAME").pipe(Config.withDefault(undefined)),
+      // An install's own hostname (`DOMAIN=status.example.com` in `.env`), attached as a
+      // Cloudflare custom domain; its zone must be in the same account. Without it the site is on
+      // workers.dev.
+      domain: Config.String("DOMAIN").pipe(Config.withDefault(null)),
+      // Only these paths run the Worker; every other request is a static file, or the app's
+      // index.html, served without running it. Static requests are free and unmetered. `/ping/*`
+      // is the public heartbeat URL that jobs call; `/api/status/*` holds each status page's feed,
+      // badge and summary; `/api/v1/*` and `/mcp` are the read-only API and MCP endpoint that API
+      // tokens open.
+      assets: {
+        directory: client.outdir,
+        hash: client.hash.output,
+        runWorkerFirst: ["/rpc/", "/auth/*", "/ping/*", "/api/status/*", "/api/v1/*", "/mcp"],
+        notFoundHandling: "single-page-application",
+      },
+      observability: { enabled: true },
+    };
+  }),
   Effect.gen(function* () {
     const d1 = yield* Cloudflare.D1.QueryDatabase(yield* Database);
     const db = yield* Drizzle.D1(d1, { relations });
@@ -144,6 +166,9 @@ export default class Api extends Cloudflare.Worker<Api>()(
       ),
     );
 
+    const background: StatusHttp.Background = (effect) =>
+      Cloudflare.waitUntil(effect).pipe(Effect.provideService(Alchemy.RuntimeContext, runtime));
+
     const allowLogin: AuthHttp.LoginLimiter = (key) =>
       loginLimit.limit({ key }).pipe(
         Effect.map((result) => result.success),
@@ -192,7 +217,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
         Layer.provide(Heartbeats.layer),
         Layer.provide(Layer.mergeAll(Recorder.layer, Maintenance.layer)),
       ),
-      StatusHttp.layerRoutes.pipe(
+      StatusHttp.layerRoutes(background).pipe(
         Layer.provide(StatusPages.layer),
         Layer.provide(Layer.mergeAll(Rollups.layer, Incidents.layer, Maintenance.layer)),
       ),

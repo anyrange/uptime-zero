@@ -10,7 +10,7 @@ export const statusPagePath = (slug: string) => `/status/${slug}`;
 
 /**
  * A page's public files, read by feed readers, READMEs and other sites rather than the app. The
- * Web worker forwards `/api/status/*` to the Api worker and caches the answers (src/proxy.ts).
+ * Worker answers `/api/status/*` and caches the answers (src/api/status/http.ts).
  */
 export const STATUS_PAGE_FILES = {
   feed: "feed.xml",

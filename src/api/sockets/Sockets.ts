@@ -4,7 +4,7 @@
 //
 // Callers bound every call with a timeout; the socket is closed when the call ends, however.
 //
-// `cloudflare:sockets` exists only in the Workers runtime, and Alchemy imports Api.ts in Node at
+// `cloudflare:sockets` exists only in the Workers runtime, and Alchemy imports App.ts in Node at
 // deploy time, so the layer imports it when it is built, per event.
 import type { connect } from "cloudflare:sockets";
 import * as Context from "effect/Context";

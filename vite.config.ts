@@ -16,9 +16,14 @@ const generated = [
   ".claude/**",
 ];
 
-// One config for the toolchain (`vp check`, `vp test`) and the app's build. Alchemy builds the app
-// with it too (`Cloudflare.Website.Vite` in alchemy.run.ts), adding its own Cloudflare plugin: do
-// not add @cloudflare/vite-plugin here.
+// One config for the toolchain (`vp check`, `vp test`) and the SPA's build, which the Worker serves
+// as static assets (src/api/App.ts).
+
+/** The paths the Worker answers rather than the SPA (`runWorkerFirst` in src/api/App.ts). */
+const workerPaths = ["/rpc/", "/auth/", "/ping/", "/api/status/", "/api/v1/", "/mcp"];
+
+/** The local Worker under `alchemy dev` (alchemy.run.ts); unset otherwise. */
+const appUrl = process.env.APP_URL;
 export default defineConfig({
   fmt: { ignorePatterns: generated },
   lint: {
@@ -56,6 +61,15 @@ export default defineConfig({
     server: { deps: { inline: ["@effect/vitest"] } },
   },
   resolve: { tsconfigPaths: true },
+  // `alchemy dev` sets APP_URL to the local Worker (alchemy.run.ts); the dev server forwards the
+  // Worker's paths to it, so the app stays same-origin as it is when deployed.
+  server: {
+    proxy: Object.fromEntries(
+      appUrl === undefined
+        ? []
+        : workerPaths.map((path) => [path, { target: appUrl, changeOrigin: true }]),
+    ),
+  },
   plugins: lazyPlugins(() => [
     // Compiles messages/en.json into src/paraglide (generated, not committed). Options live in
     // project.inlang/paraglide.config.ts.
