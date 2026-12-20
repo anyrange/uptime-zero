@@ -68,7 +68,7 @@ cp .env.example .env                             # set ADMIN_PASSWORD (and optio
 vp run deploy --stage prod
 ```
 
-Alchemy provisions both Workers, the D1 database, migrations,
+Alchemy provisions the Worker, the D1 database, migrations,
 and cron triggers in your account and prints the site URL. Sign in at `/login` with `ADMIN_PASSWORD`.
 See [docs/self-hosting.md](docs/self-hosting.md) for custom domains, updates, and teardown.
 
