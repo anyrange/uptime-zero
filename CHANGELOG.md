@@ -1,5 +1,11 @@
 # uptime-zero
 
+## 0.3.0
+
+### Minor Changes
+
+- de09df2: Deploy as one Worker: it serves the app, its API and its crons, named by `WORKER_NAME` and attached to `DOMAIN`.
+
 ## 0.2.0
 
 ### Minor Changes
