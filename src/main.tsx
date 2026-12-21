@@ -1,6 +1,7 @@
 import "./styles.css";
 
 import { RegistryContext } from "@effect/atom-react";
+import type { Icon } from "@phosphor-icons/react";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -29,6 +30,8 @@ declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
     /** The route's label in the app shell's breadcrumb (src/routes/_app/route.tsx). */
     crumb?: React.ComponentType;
+    /** Drawn before the crumb, for the sections the sidebar lists. */
+    crumbIcon?: Icon;
   }
 }
 

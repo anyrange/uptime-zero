@@ -1,7 +1,7 @@
 // Installation settings: how long history is kept, moving monitors in and out, sign-in (the
 // password, Cloudflare Access and the session), and API tokens for tools and MCP clients.
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { DownloadSimpleIcon, SignOutIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon, GearIcon, SignOutIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -50,7 +50,7 @@ import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app/settings")({
   head: () => ({ meta: [{ title: m.nav_settings() }] }),
-  staticData: { crumb: () => m.nav_settings() },
+  staticData: { crumb: () => m.nav_settings(), crumbIcon: GearIcon },
   loader: () =>
     Promise.all([preload(settingsAtom), preload(cloudflareAccessAtom), preload(apiTokensAtom)]),
   component: Settings,

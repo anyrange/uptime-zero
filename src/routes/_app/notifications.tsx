@@ -56,7 +56,7 @@ import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app/notifications")({
   head: () => ({ meta: [{ title: m.nav_notifications() }] }),
-  staticData: { crumb: () => m.nav_notifications() },
+  staticData: { crumb: () => m.nav_notifications(), crumbIcon: BellIcon },
   loader: () => preload(channelsAtom),
   component: Notifications,
 });
