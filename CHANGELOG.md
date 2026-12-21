@@ -1,5 +1,11 @@
 # uptime-zero
 
+## 0.3.1
+
+### Patch Changes
+
+- dbe6037: The header breadcrumb follows the sidebar button with a chevron instead of a divider, and each section's crumb shows its icon.
+
 ## 0.3.0
 
 ### Minor Changes
