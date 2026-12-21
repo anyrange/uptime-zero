@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { CheckCircleIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, WarningIcon } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { OutageTable } from "#/components/outage-table.tsx";
@@ -12,7 +12,7 @@ import { m } from "#/paraglide/messages.js";
 
 export const Route = createFileRoute("/_app/outages")({
   head: () => ({ meta: [{ title: m.nav_outages() }] }),
-  staticData: { crumb: () => m.nav_outages() },
+  staticData: { crumb: () => m.nav_outages(), crumbIcon: WarningIcon },
   component: Outages,
 });
 

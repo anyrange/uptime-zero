@@ -1,7 +1,13 @@
 // The overview: what needs attention now (open outages), how everything is doing, and what
 // was resolved this week.
 import { useAtomValue } from "@effect/atom-react";
-import { CheckCircleIcon, ClockIcon, PlusIcon, PulseIcon } from "@phosphor-icons/react";
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  PlusIcon,
+  PulseIcon,
+  SquaresFourIcon,
+} from "@phosphor-icons/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
@@ -45,7 +51,7 @@ const WEEK = 7 * 86_400_000;
 
 export const Route = createFileRoute("/_app/")({
   head: () => ({ meta: [{ title: m.nav_overview() }] }),
-  staticData: { crumb: () => m.nav_overview() },
+  staticData: { crumb: () => m.nav_overview(), crumbIcon: SquaresFourIcon },
   component: Overview,
 });
 

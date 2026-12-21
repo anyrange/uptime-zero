@@ -2,7 +2,7 @@
 // the shell renders, and the sidebar's data is loaded with it. A session that runs out later
 // reaches `/login` through `ResultView`.
 import { createFileRoute, Link, Outlet, redirect, useMatches } from "@tanstack/react-router";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Fragment, useState } from "react";
 
 import { AppSidebar } from "#/components/app-sidebar.tsx";
@@ -18,7 +18,6 @@ import {
 } from "#/components/ui/breadcrumb.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Kbd, KbdGroup } from "#/components/ui/kbd.tsx";
-import { Separator } from "#/components/ui/separator.tsx";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar.tsx";
 import {
   failureTag,
@@ -57,10 +56,7 @@ function AppLayout() {
       <SidebarInset>
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
           <SidebarTrigger className="-ml-1" />
-          <Separator
-            orientation="vertical"
-            className="mr-1 data-vertical:h-4 data-vertical:self-center"
-          />
+          <CaretRightIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <Crumbs />
           <Button
             variant="outline"
@@ -88,21 +84,29 @@ function AppLayout() {
 function Crumbs() {
   const crumbs = useMatches().flatMap((match) => {
     const Crumb = match.staticData.crumb;
-    return Crumb === undefined ? [] : [{ id: match.id, pathname: match.pathname, Crumb }];
+    const CrumbIcon = match.staticData.crumbIcon;
+    return Crumb === undefined
+      ? []
+      : [{ id: match.id, pathname: match.pathname, Crumb, CrumbIcon }];
   });
   return (
     <Breadcrumb>
       <BreadcrumbList className="font-mono">
-        {crumbs.map(({ id, pathname, Crumb }, index) => (
+        {crumbs.map(({ id, pathname, Crumb, CrumbIcon }, index) => (
           <Fragment key={id}>
             {index > 0 && <BreadcrumbSeparator />}
             <BreadcrumbItem>
               {index === crumbs.length - 1 ? (
-                <BreadcrumbPage>
+                <BreadcrumbPage className="flex items-center gap-1.5">
+                  {CrumbIcon && <CrumbIcon aria-hidden />}
                   <Crumb />
                 </BreadcrumbPage>
               ) : (
-                <BreadcrumbLink render={<Link to={pathname} />}>
+                <BreadcrumbLink
+                  className="flex items-center gap-1.5"
+                  render={<Link to={pathname} />}
+                >
+                  {CrumbIcon && <CrumbIcon aria-hidden />}
                   <Crumb />
                 </BreadcrumbLink>
               )}
