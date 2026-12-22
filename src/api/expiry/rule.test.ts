@@ -73,31 +73,58 @@ describe("expiryAlert", () => {
   const fresh = { expiresAt: null, alertedDays: null };
 
   it("stays quiet more than 30 days out", () => {
-    expect(expiryAlert(fresh, now + 31 * DAY, now)).toEqual({ alert: null, alertedDays: null });
+    expect(expiryAlert("domain", fresh, now + 31 * DAY, now)).toEqual({
+      alert: null,
+      alertedDays: null,
+    });
   });
 
   it("alerts once per threshold as the date nears", () => {
     const expiresAt = now + 30 * DAY;
-    const first = expiryAlert(fresh, expiresAt, now);
+    const first = expiryAlert("domain", fresh, expiresAt, now);
     expect(first).toEqual({ alert: 30, alertedDays: 30 });
     const stored = { expiresAt, alertedDays: first.alertedDays };
-    expect(expiryAlert(stored, expiresAt, now + DAY)).toEqual({ alert: null, alertedDays: 30 });
-    expect(expiryAlert(stored, expiresAt, now + 16 * DAY)).toEqual({ alert: 14, alertedDays: 14 });
-  });
-
-  it("sends one alert for thresholds skipped between reads", () => {
-    expect(expiryAlert(fresh, now + 2 * DAY, now)).toEqual({ alert: 3, alertedDays: 3 });
-    expect(expiryAlert({ expiresAt: now - DAY, alertedDays: 3 }, now - DAY, now)).toEqual({
+    expect(expiryAlert("domain", stored, expiresAt, now + DAY)).toEqual({
       alert: null,
-      alertedDays: 3,
+      alertedDays: 30,
+    });
+    expect(expiryAlert("domain", stored, expiresAt, now + 16 * DAY)).toEqual({
+      alert: 14,
+      alertedDays: 14,
     });
   });
 
+  it("sends one alert for thresholds skipped between reads", () => {
+    expect(expiryAlert("domain", fresh, now + 2 * DAY, now)).toEqual({ alert: 3, alertedDays: 3 });
+    expect(expiryAlert("domain", { expiresAt: now - DAY, alertedDays: 3 }, now - DAY, now)).toEqual(
+      {
+        alert: null,
+        alertedDays: 3,
+      },
+    );
+  });
+
   it("starts over when the date moves, as after a renewal", () => {
-    const renewed = expiryAlert({ expiresAt: now + 2 * DAY, alertedDays: 3 }, now + 90 * DAY, now);
+    const renewed = expiryAlert(
+      "domain",
+      { expiresAt: now + 2 * DAY, alertedDays: 3 },
+      now + 90 * DAY,
+      now,
+    );
     expect(renewed).toEqual({ alert: null, alertedDays: null });
     expect(
-      expiryAlert({ expiresAt: now + 90 * DAY, alertedDays: null }, now + 90 * DAY, now + 61 * DAY),
+      expiryAlert(
+        "domain",
+        { expiresAt: now + 90 * DAY, alertedDays: null },
+        now + 90 * DAY,
+        now + 61 * DAY,
+      ),
     ).toEqual({ alert: 30, alertedDays: 30 });
+  });
+
+  it("leaves a certificate alone until automatic renewal is overdue", () => {
+    expect(expiryAlert("certificate", fresh, now + 20 * DAY, now).alert).toBeNull();
+    expect(expiryAlert("certificate", fresh, now + 14 * DAY, now).alert).toBe(14);
+    expect(expiryAlert("certificate", fresh, now + 7 * DAY, now).alert).toBe(7);
   });
 });

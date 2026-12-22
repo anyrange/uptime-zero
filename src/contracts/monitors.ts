@@ -271,6 +271,16 @@ export type MonitorSummary = typeof MonitorSummary.Type;
 export const ExpiryKind = Schema.Literals(["domain", "certificate"]);
 export type ExpiryKind = typeof ExpiryKind.Type;
 
+/**
+ * Days before expiry at which an alert goes out, once each per expiry date; the page warns from the
+ * first. A certificate's start later: automatic renewal replaces a 90-day one about 30 days before
+ * it expires, so an alert before that would go out for healthy certificates too.
+ */
+export const EXPIRY_ALERT_DAYS = {
+  domain: [30, 14, 3],
+  certificate: [14, 7, 3],
+} as const satisfies Record<ExpiryKind, ReadonlyArray<number>>;
+
 /** The expiry check of one domain or certificate, shared by every monitor that watches it. */
 export const ExpiryCheck = Schema.Struct({
   kind: ExpiryKind,

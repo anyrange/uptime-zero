@@ -3,6 +3,7 @@
 // Route loaders `preload` the atoms a screen reads, so it renders with its data already there.
 import { scheduleTask } from "@effect/atom-react";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as Atom from "effect/reactivity/Atom";
@@ -80,6 +81,16 @@ export function failureTag(result: AsyncResult.AsyncResult<unknown, unknown>): s
     typeof value._tag === "string"
     ? value._tag
     : undefined;
+}
+
+/**
+ * What a screen shows of `result`: its value, or, when a refetch could not reach the server or the
+ * server broke, the last one, so a dropped request does not take the screen, and a form being
+ * filled in, with it. The API's own answers (`Unauthorized`, `MonitorNotFound`) replace the value.
+ */
+export function shownValue<A, E>(result: AsyncResult.AsyncResult<A, E>): Option.Option<A> {
+  const tag = failureTag(result);
+  return tag === undefined || tag === "RpcClientError" ? AsyncResult.value(result) : Option.none();
 }
 
 /**

@@ -26,7 +26,8 @@ const LoginBody = Schema.Struct({ password: Schema.String.check(Schema.isMaxLeng
 const cookieOptions = (request: HttpServerRequest.HttpServerRequest) => ({
   httpOnly: true,
   // `alchemy dev` serves plain http on localhost; everything deployed is https.
-  secure: new URL(request.url, "http://localhost").protocol === "https:",
+  // `originalUrl`, since `url` is only the path.
+  secure: new URL(request.originalUrl).protocol === "https:",
   sameSite: "strict" as const,
   path: "/",
 });

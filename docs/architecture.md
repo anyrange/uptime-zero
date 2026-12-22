@@ -17,8 +17,8 @@
   `src/api/persistence/schema.ts` into `migrations/` and applied on deploy.
 
 `ADMIN_PASSWORD` is read with `Config.Redacted` and bound as a secret. The cookie signing key is
-an Alchemy-generated random value kept in stack state, so it survives deploys; destroying the
-stack signs every browser out.
+derived from it and an Alchemy-generated random value kept in stack state, so it survives deploys;
+changing the password or destroying the stack signs every browser out.
 
 ## Code layout
 
@@ -52,8 +52,12 @@ a probe follows redirects, each one a subrequest of its own, so the two caps lea
 under the free plan's 50 subrequests per invocation; monitors left over run in the next minute. A
 monitor is best pointed at the final URL rather than one that redirects.
 
+D1's free plan also allows 50 queries per invocation, a batch counting as one. A run
+(`src/api/minute.ts`) makes at most 47, tested in `minute.test.ts`; anything added to it must fit.
+
 The run claims the monitors it took before probing them, moving their `nextCheckAt` one interval
-ahead with a single guarded update, then probes 10 at a time. A run with retries can last longer
+ahead with a single guarded update, then probes 6 at a time (a Worker has at
+most six connections waiting for an answer, and a queued one would count the wait as latency). A run with retries can last longer
 than a minute, and the claim keeps the next run from probing the same monitors again.
 
 The `Recorder` (`src/api/checks/Recorder.ts`) writes each result in one D1 batch: the check row,
@@ -91,7 +95,8 @@ of CPU per invocation, so body rules on large responses are the first thing to t
 limit. The timeout covers the body read too.
 
 Request headers, and a URL's query, may hold credentials. They are stored on the monitor, sent
-with the request and nowhere else: failure reasons come from the rules or name the kind of failure
+with the request and nowhere else: alerts and the read-only API carry the URL without its
+credentials and query (`publicTarget`), and failure reasons come from the rules or name the kind of failure
 ("Could not connect to the server"), never the URL, since the read-only API returns them, and
 Effect's client tracing records no header values. The monitor export includes them.
 
@@ -134,9 +139,11 @@ through the `Recorder` like a probe does: an up check, or a down one for `/fail`
 `nextCheckAt` is a heartbeat's deadline: a ping sets it to the ping time plus the interval and the
 grace period (`pingDueAt` in `src/api/heartbeats/heartbeat.ts`), as do creating, editing and
 resuming it. After the HTTP checks, the minute cron takes up to 50 heartbeats whose deadline has
-passed (`isLate`) and records a down check for each ("No ping within N min"), which opens the
+passed (`isLate`) and records, in one batch, a down check for each ("No ping within N min"), which opens the
 outage and queues alerts as a failed probe would; while the job stays silent it records another
-every interval, so uptime counts the silent time as down. The next ping resolves the outage.
+every interval, so uptime counts the silent time as down. The next ping resolves the outage. A miss
+is recorded only while the deadline is the one it was read with, so a ping landing meanwhile wins;
+a ping that finds the monitor changed since it was read is read and recorded again.
 Heartbeats take nothing from the 32 probe requests. Writes cost the same as an HTTP monitor at the
 same interval: a check row and a monitor update per ping, so a job pinging every minute writes
 2,880 rows a day, and the rate limit caps a leaked token at about 29,000.
@@ -263,7 +270,9 @@ hours; with more than 30 the rest wait a day. A new target is read at the next 0
 Each lookup has 10 seconds. A failed one stores its reason and keeps the last date; the monitor
 page then shows "couldn't read" and the reason, never the old date, and no alert is sent.
 
-Alerts go out at 30, 14 and 3 days before expiry, one per threshold per expiry date (`rule.ts`):
+Alerts go out at 30, 14 and 3 days before a domain expires and 14, 7 and 3 before a certificate does
+(automatic renewal replaces a 90-day certificate about 30 days before, so an earlier alert would go
+out for healthy ones), one per threshold per expiry date (`EXPIRY_ALERT_DAYS`, `rule.ts`):
 the row keeps the smallest threshold already alerted, a reading past several thresholds sends one,
 and a new date (a renewal) starts them over. An alert is an `expiring` row in `deliveries`, written
 in the batch that stores the reading, one per channel of the monitors watching the target, and the
@@ -307,7 +316,8 @@ directly and shows either failure's reason as `DeliveryFailed`.
 
 There is one admin. `/auth/login` compares the password against `ADMIN_PASSWORD` in constant
 time, rate-limited per client address, and sets an HttpOnly, SameSite=Strict cookie holding an
-expiry signed with HMAC-SHA-256. Nothing is stored. The `Authorization` RPC middleware verifies
+expiry signed with HMAC-SHA-256, `Secure` over https. Nothing is stored. The signing key is derived
+from the random secret and the password, so changing `ADMIN_PASSWORD` signs every browser out. The `Authorization` RPC middleware verifies
 the cookie on every admin procedure; `getStatusPage` and `signInOptions` are public.
 
 ### Cloudflare Access

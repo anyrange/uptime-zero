@@ -136,7 +136,7 @@
   "monitor_tcp_description": "Nothing is sent: the connection closes once it opens, and the time to open it is the latency. Workers usually cannot reach hosts proxied by Cloudflare.",
   "monitor_tcp_summary": "TCP {address}",
   "monitor_check_expiry": "Watch expiry",
-  "monitor_check_expiry_description": "Once a day, read when the domain's registration and, for https, the TLS certificate expire. Alerts go out 30, 14 and 3 days before.",
+  "monitor_check_expiry_description": "Once a day, read when the domain's registration and, for https, the TLS certificate expire. Alerts go out 30, 14 and 3 days before for a domain, and 14, 7 and 3 for a certificate.",
   "monitor_check_expiry_tcp_description": "Once a day, read when the host's domain registration expires. Alerts go out 30, 14 and 3 days before.",
   "expiry_title": "Expiry",
   "expiry_hint": "checked daily at 00:10 UTC",
@@ -159,7 +159,7 @@
       }
     }
   ],
-  "expiry_alerts": "Alerts go out 30, 14 and 3 days before expiry.",
+  "expiry_alerts": "Alerts go out 30, 14 and 3 days before a domain expires, and 14, 7 and 3 before a certificate does.",
   "expiry_none": "No domain to watch: the monitor's host is an IP address.",
   "monitor_pause": "Pause",
   "monitor_resume": "Resume",
@@ -422,7 +422,7 @@
   ],
   "settings_sign_in": "Sign-in",
   "settings_password": "Password",
-  "settings_password_description": "There is one admin. To change the password, change the secret and redeploy.",
+  "settings_password_description": "There is one admin. To change the password, change the secret and redeploy; every browser is signed out.",
   "settings_sign_out_description": "Ends the session in this browser.",
   "access_title": "Cloudflare Access",
   "access_description": "Sign in through a Cloudflare Zero Trust application instead of the password. The password keeps working.",

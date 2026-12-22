@@ -3,7 +3,7 @@
 // locale to match.
 import type { ExpiryKind } from "#/contracts/monitors.ts";
 
-/** `url` is what an HTTP monitor requests; other types have none. */
+/** `url` is where an HTTP monitor points, without its secrets (`publicTarget`); others have none. */
 interface AlertMonitor {
   readonly id: string;
   readonly name: string;
@@ -80,6 +80,7 @@ export const title = (event: AlertEvent) => {
     : `${event.monitor.name} is back up`;
 };
 
+/** Never empty: Slack, Pushover and Gotify refuse a message without a body. */
 export const detailLines = (event: AlertEvent): ReadonlyArray<string> => {
   if (event.kind === "test") {
     return ["Uptime Zero can reach this channel."];
@@ -89,7 +90,10 @@ export const detailLines = (event: AlertEvent): ReadonlyArray<string> => {
     return [`Expiry date: ${date}`, `Watched by ${event.monitor.name}`];
   }
   const url = event.monitor.url === null ? [] : [event.monitor.url];
-  return event.status === "down" ? [event.cause ?? "Check failed", ...url] : url;
+  return [
+    event.status === "down" ? (event.cause ?? "Check failed") : "Checks are passing again",
+    ...url,
+  ];
 };
 
 export const details = (event: AlertEvent) => detailLines(event).join("\n");

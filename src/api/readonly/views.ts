@@ -17,6 +17,8 @@ import type {
 import { pageStatus } from "#/contracts/status.ts";
 import type { PageStatus } from "#/contracts/status.ts";
 
+import { publicTarget } from "../monitors/publicTarget.ts";
+
 const iso = (time: number) => new Date(time).toISOString();
 const isoOrNull = (time: number | null) => (time === null ? null : iso(time));
 
@@ -94,15 +96,6 @@ export interface StatusView {
   } & Readonly<Record<MonitorStatus, number>>;
   readonly openIncidents: ReadonlyArray<IncidentView>;
   readonly generatedAt: string;
-}
-
-/** The URL without what may be secret in it. */
-export function publicTarget(url: string): string {
-  if (!URL.canParse(url)) {
-    return "";
-  }
-  const parsed = new URL(url);
-  return `${parsed.origin}${parsed.pathname}`;
 }
 
 /** What it watches, without secrets: a URL, a `host:port`, or nothing for a heartbeat. */

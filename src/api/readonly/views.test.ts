@@ -3,7 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import type { Monitor } from "#/contracts/monitors.ts";
 
 import { parseApiPath } from "./http.ts";
-import { monitorView, publicTarget, statusView } from "./views.ts";
+import { monitorView, statusView } from "./views.ts";
 
 const base = {
   id: "m1",
@@ -77,11 +77,6 @@ describe("read-only views", () => {
       },
     });
     expect(tcp).toMatchObject({ type: "tcp", target: "db.example.com:5432" });
-  });
-
-  it("strip the query, fragment and credentials of a URL", () => {
-    expect(publicTarget("http://a:b@host:8080/p/q?x=1#y")).toBe("http://host:8080/p/q");
-    expect(publicTarget("not a url")).toBe("");
   });
 
   it("count monitors by state, paused ones apart", () => {

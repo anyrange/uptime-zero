@@ -217,7 +217,7 @@ const make = Effect.gen(function* () {
       };
       const values = reading.ok
         ? (() => {
-            const next = expiryAlert(previous, reading.expiresAt, now);
+            const next = expiryAlert(entry.kind, previous, reading.expiresAt, now);
             if (next.alert !== null) {
               alerts.push({ entry, expiresAt: reading.expiresAt });
             }

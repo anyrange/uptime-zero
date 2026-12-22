@@ -21,7 +21,11 @@ import { takeWithinBudget } from "./budget.ts";
  * them, and each one is a subrequest of its own.
  */
 export const MAX_PROBES_PER_RUN = 32;
-const CONCURRENCY = 10;
+/**
+ * A Worker has at most six connections waiting for an answer; a seventh queues, and the wait would
+ * count as the monitor's latency and against its timeout.
+ */
+const CONCURRENCY = 6;
 
 export class Scheduler extends Context.Service<
   Scheduler,
@@ -86,11 +90,13 @@ const make = Effect.gen(function* () {
         probe.run(probeConfig(monitor)).pipe(
           Effect.flatMap((result) =>
             recorder.record(
-              monitor,
-              result,
+              {
+                monitor,
+                result,
+                changes: { nextCheckAt: now + monitor.intervalMinutes * 60_000 },
+                maintenance: inMaintenance.has(monitor.id),
+              },
               now,
-              { nextCheckAt: now + monitor.intervalMinutes * 60_000 },
-              inMaintenance.has(monitor.id),
             ),
           ),
           // One monitor's failed write must not stop the others.

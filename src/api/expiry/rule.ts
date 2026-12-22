@@ -1,12 +1,10 @@
 // What a monitor's expiry check reads, and when it alerts. Pure, so tested without D1.
+import { EXPIRY_ALERT_DAYS } from "#/contracts/monitors.ts";
 import type { ExpiryKind, ProbeConfig } from "#/contracts/monitors.ts";
 
 import { registrableDomain } from "./domain.ts";
 
 const DAY = 86_400_000;
-
-/** Days before expiry at which an alert goes out, once each per expiry date. */
-export const ALERT_DAYS = [30, 14, 3] as const;
 
 export interface ExpiryTarget {
   readonly kind: ExpiryKind;
@@ -66,6 +64,7 @@ export interface ExpiryAlert {
  * threshold to alert for now, if any, and what to store.
  */
 export function expiryAlert(
+  kind: ExpiryKind,
   previous: { readonly expiresAt: number | null; readonly alertedDays: number | null },
   expiresAt: number,
   now: number,
@@ -73,7 +72,7 @@ export function expiryAlert(
   const alerted = previous.expiresAt === expiresAt ? previous.alertedDays : null;
   const left = daysLeft(expiresAt, now);
   // The smallest threshold reached: one alert, however many were skipped since the last read.
-  const reached = ALERT_DAYS.filter((days) => left <= days).at(-1);
+  const reached = EXPIRY_ALERT_DAYS[kind].filter((days) => left <= days).at(-1);
   if (reached === undefined || (alerted !== null && reached >= alerted)) {
     return { alert: null, alertedDays: alerted };
   }

@@ -22,7 +22,7 @@ Uptime Zero runs entirely on Cloudflare Workers, D1, and cron triggers — no VP
   submission port), timing how long the connection takes to open.
 - **Domain and certificate expiry:** once a day, read when an HTTP or TCP monitor's domain
   registration expires (over RDAP) and, for https, when its TLS certificate does, and alert 30, 14
-  and 3 days before.
+  and 3 days before for a domain, 14, 7 and 3 for a certificate.
 - **Heartbeat monitors:** a cron job, backup script or CI workflow calls its monitor's secret ping
   URL (or `/fail` on error); the monitor goes down when no ping arrives within the expected
   interval plus a grace period. Snippets for cron, curl and GitHub Actions are on the monitor page.

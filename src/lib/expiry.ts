@@ -1,10 +1,9 @@
 // Where a domain's or certificate's expiry stands, for the monitor page: not read yet, couldn't be
 // read, or a date and the days left. A failed read shows its reason, never the last known date.
+import { EXPIRY_ALERT_DAYS } from "#/contracts/monitors.ts";
 import type { ExpiryCheck } from "#/contracts/monitors.ts";
 
 const DAY = 86_400_000;
-/** The first alert threshold (`ALERT_DAYS` on the server): from here it shows as a warning. */
-export const EXPIRY_SOON_DAYS = 30;
 
 export type ExpiryStanding =
   | { readonly state: "unchecked" }
@@ -29,6 +28,6 @@ export function expiryStanding(check: ExpiryCheck, now: number): ExpiryStanding 
     state: "read",
     expiresAt: check.expiresAt,
     daysLeft,
-    tone: daysLeft < 0 ? "expired" : daysLeft <= EXPIRY_SOON_DAYS ? "soon" : "ok",
+    tone: daysLeft < 0 ? "expired" : daysLeft <= EXPIRY_ALERT_DAYS[check.kind][0] ? "soon" : "ok",
   };
 }

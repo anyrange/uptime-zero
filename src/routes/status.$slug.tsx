@@ -14,6 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
+import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 import { DayBars } from "#/components/check-bars.tsx";
@@ -61,7 +62,7 @@ import {
 } from "#/lib/format.ts";
 import { copyText } from "#/lib/clipboard.ts";
 import { useRefreshEvery } from "#/lib/refresh.ts";
-import { failureTag, preload, publicStatusPageAtom } from "#/lib/rpc.ts";
+import { failureTag, preload, publicStatusPageAtom, shownValue } from "#/lib/rpc.ts";
 import { displayStatus } from "#/lib/stats.ts";
 import type { DisplayStatus } from "#/lib/stats.ts";
 import { m } from "#/paraglide/messages.js";
@@ -103,8 +104,9 @@ function StatusPageRoute() {
   const result = useAtomValue(atom);
   useRefreshEvery(atom);
 
-  if (AsyncResult.isSuccess(result)) {
-    return <StatusPageView page={result.value} slug={slug} />;
+  const shown = shownValue(result);
+  if (Option.isSome(shown)) {
+    return <StatusPageView page={shown.value} slug={slug} />;
   }
   return (
     <Frame>

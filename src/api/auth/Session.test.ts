@@ -5,8 +5,8 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as Session from "./Session.ts";
 
-const make = (secret = "a-secret-of-some-length") =>
-  Session.make({ secret: Redacted.make(secret), password: Redacted.make("hunter2") });
+const make = (secret = "a-secret-of-some-length", password = "hunter2") =>
+  Session.make({ secret: Redacted.make(secret), password: Redacted.make(password) });
 
 describe("Session", () => {
   it.effect("accepts only the configured password", () =>
@@ -34,6 +34,14 @@ describe("Session", () => {
       expect(yield* session.verify(yield* (yield* make("another-secret")).issue)).toBe(false);
       expect(yield* session.verify("v1.1.not base64!")).toBe(false);
       expect(yield* session.verify("")).toBe(false);
+    }),
+  );
+
+  it.effect("rejects tokens issued under another password", () =>
+    Effect.gen(function* () {
+      const token = yield* (yield* make()).issue;
+      expect(yield* (yield* make(undefined, "changed")).verify(token)).toBe(false);
+      expect(yield* (yield* make()).verify(token)).toBe(true);
     }),
   );
 

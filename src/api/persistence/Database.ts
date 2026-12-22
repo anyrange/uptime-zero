@@ -34,7 +34,9 @@ export interface BatchQuery extends SQLWrapper {
 
 /**
  * Runs Drizzle queries as one D1 batch: one round trip, applied together or not at all. D1 has no
- * interactive transactions, so writes that must land together go through here.
+ * interactive transactions, so writes that must land together go through here. Answers each query's
+ * rows (those of its `returning`), in order. However long, a batch is one of the 50 queries D1's free
+ * plan allows per invocation.
  */
 export const batch = (db: Db["Service"], queries: ReadonlyArray<BatchQuery>) =>
   db.$client
@@ -44,4 +46,4 @@ export const batch = (db: Db["Service"], queries: ReadonlyArray<BatchQuery>) =>
         return db.$client.unsafe(sql, params);
       }),
     )
-    .pipe(Effect.asVoid, Effect.withSpan("Db.batch"));
+    .pipe(Effect.withSpan("Db.batch"));

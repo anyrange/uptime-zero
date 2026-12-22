@@ -27,15 +27,22 @@ describe("expiryStanding", () => {
     ).toEqual({ state: "failed", reason: "TLS 1.3 only" });
   });
 
-  it("warns from 30 days and marks a past date expired", () => {
+  it("warns from the kind's first alert and marks a past date expired", () => {
     expect(expiryStanding(check({ expiresAt: now + 90 * DAY }), now)).toMatchObject({
       daysLeft: 90,
       tone: "ok",
     });
     expect(expiryStanding(check({ expiresAt: now + 30 * DAY }), now)).toMatchObject({
       daysLeft: 30,
+      tone: "ok",
+    });
+    expect(expiryStanding(check({ expiresAt: now + 14 * DAY }), now)).toMatchObject({
+      daysLeft: 14,
       tone: "soon",
     });
+    expect(expiryStanding(check({ kind: "domain", expiresAt: now + 30 * DAY }), now)).toMatchObject(
+      { tone: "soon" },
+    );
     expect(expiryStanding(check({ expiresAt: now - 1 }), now)).toMatchObject({
       daysLeft: -1,
       tone: "expired",

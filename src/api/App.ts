@@ -34,6 +34,7 @@ import * as Heartbeats from "./heartbeats/Heartbeats.ts";
 import * as Maintenance from "./maintenance/Maintenance.ts";
 import * as Monitors from "./monitors/Monitors.ts";
 import * as PingHttp from "./heartbeats/http.ts";
+import { runMinute } from "./minute.ts";
 import * as Notifications from "./notifications/Notifications.ts";
 import { Database, Db } from "./persistence/Database.ts";
 import { relations } from "./persistence/schema.ts";
@@ -113,20 +114,8 @@ export default class App extends Cloudflare.Worker<App>()(
       }),
     );
 
-    // Checks and late heartbeats first, then alerts, so a status change found this minute is
-    // announced this minute. Which monitors are in maintenance is one small query for both.
     yield* Cloudflare.Workers.cron("* * * * *", (controller) =>
-      Effect.gen(function* () {
-        const scheduler = yield* Scheduler.Scheduler;
-        const heartbeats = yield* Heartbeats.Heartbeats;
-        const maintenance = yield* Maintenance.Maintenance;
-        const notifications = yield* Notifications.Notifications;
-        const now = controller.scheduledTime;
-        const inMaintenance = yield* maintenance.monitorsIn(now);
-        yield* scheduler.runDue(now, inMaintenance);
-        yield* heartbeats.markLate(now, inMaintenance);
-        yield* notifications.deliverDue(now);
-      }).pipe(
+      runMinute(controller.scheduledTime).pipe(
         Effect.provide(
           Layer.mergeAll(
             Scheduler.layer.pipe(Layer.provide(Probe.layer.pipe(Layer.provide(Sockets.layer)))),

@@ -17,6 +17,7 @@ import { ChannelNotFound, DeliveryFailed } from "#/contracts/notifications.ts";
 import type { Channel, ChannelConfig, ChannelInput } from "#/contracts/notifications.ts";
 
 import { existingMonitorIds } from "../monitors/existing.ts";
+import { publicTarget } from "../monitors/publicTarget.ts";
 import { chunksForQuery } from "../persistence/chunks.ts";
 import { batch, Db } from "../persistence/Database.ts";
 import type { BatchQuery } from "../persistence/Database.ts";
@@ -254,7 +255,10 @@ const make = Effect.gen(function* () {
       due.filter(({ delivery }) => claimedIds.has(delivery.id)),
       ({ delivery, config, monitor }) => {
         const done = db.delete(deliveries).where(eq(deliveries.id, delivery.id));
-        const event = alertEvent(delivery, monitor);
+        const event = alertEvent(delivery, {
+          ...monitor,
+          url: monitor.url === null ? null : publicTarget(monitor.url),
+        });
         if (event === undefined) {
           return Effect.logError("Dropped an expiry alert without its expiry", {
             deliveryId: delivery.id,

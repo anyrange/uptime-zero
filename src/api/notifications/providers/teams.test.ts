@@ -15,6 +15,7 @@ describe("teams", () => {
             type: "AdaptiveCard",
             body: [
               { type: "TextBlock", text: "API is back up", color: "Good" },
+              { type: "TextBlock", text: "Checks are passing again" },
               { type: "TextBlock", text: "https://api.example.com" },
             ],
           },
