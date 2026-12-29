@@ -10,10 +10,10 @@ catalog:
   "@changesets/cli": ^3.1.0
   "@cloudflare/oxlint-config": ^0.2.0
   "@cloudflare/workers-types": ^5.20261207.1
-  "@effect/atom-react": 4.2.1
-  "@effect/platform-node": 4.2.1
-  "@effect/sql-d1": 4.2.1
-  "@effect/vitest": 4.2.1
+  "@effect/atom-react": 4.2.2
+  "@effect/platform-node": 4.2.2
+  "@effect/sql-d1": 4.2.2
+  "@effect/vitest": 4.2.2
   "@fontsource-variable/figtree": ^5.3.1
   "@fontsource-variable/geist": ^5.3.1
   "@fontsource/commit-mono": ^5.3.1
@@ -30,7 +30,7 @@ catalog:
   # The versions @alchemy.run/drizzle is built against.
   drizzle-kit: 1.0.0-rc.5
   drizzle-orm: 1.0.0-rc.5
-  effect: 4.2.1
+  effect: 4.2.2
   next-themes: ^0.4.6
   shadcn: ^4.24.1
   sonner: ^2.0.8
@@ -49,7 +49,7 @@ packageExtensions:
       vite-plus: 1.9.0
 
 patchedDependencies:
-  "@effect/vitest@4.2.1": patches/@effect__vitest@4.2.1.patch
+  "@effect/vitest@4.2.2": patches/@effect__vitest@4.2.2.patch
 
 allowBuilds:
   esbuild: true

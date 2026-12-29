@@ -12,7 +12,8 @@
   two crons: checks (with maintenance windows) every minute, and daily rollups, retention and the
   [expiry check](#domain-and-certificate-expiry) at 00:10 UTC. Everything is same-origin, so the
   session cookie needs no CORS. Under `alchemy dev` the Vite dev server runs too, and forwards
-  those paths to the local Worker.
+  those paths to the local Worker. Request bodies are capped (`src/api/bodyLimit.ts`): 64 KB for
+  sign-in and `/mcp`, 16 MB for the rest, and a longer one is answered 413.
 - **`Database`**, a D1 database. Its migrations are generated from
   `src/api/persistence/schema.ts` into `migrations/` and applied on deploy.
 
@@ -51,6 +52,10 @@ waiting by cheaper ones behind it. Alert deliveries take up to 8 more requests i
 a probe follows redirects, each one a subrequest of its own, so the two caps leave 10 for redirects
 under the free plan's 50 subrequests per invocation; monitors left over run in the next minute. A
 monitor is best pointed at the final URL rather than one that redirects.
+
+The Worker runs with the `global_fetch_strictly_public` compatibility flag, so a probe reaches a
+host in the install's own Cloudflare zone, or another Worker of the account, as a visitor does.
+Without it such a request skips the Workers, Access and WAF rules in front of the host.
 
 D1's free plan also allows 50 queries per invocation, a batch counting as one. A run
 (`src/api/minute.ts`) makes at most 47, tested in `minute.test.ts`; anything added to it must fit.
@@ -237,7 +242,7 @@ buttons in its editor's "Share" section (`src/api/status/http.ts`; the paths are
 Feed readers and README badges poll, so every answer, 404s included, carries
 `Cache-Control: public, max-age=60` (and `Access-Control-Allow-Origin: *`), and the Worker
 keeps it in Cloudflare's cache with the Cache API: a file costs one render and its D1 reads per
-minute per data centre however many fetch it. The Cache API does nothing on workers.dev, so there
+minute per data centre however many fetch it, whatever query string they add. The Cache API does nothing on workers.dev, so there
 only browsers and feed readers cache; a custom domain (`DOMAIN`) gets the shared cache. A file
 reads the page's snapshot without history (below). Admin-written text is escaped for XML, and for
 the feed's HTML descriptions escaped twice.
@@ -309,7 +314,9 @@ minutes ahead with a guarded update as the scheduler claims monitors, so an over
 send one twice. A sent one is deleted; a rejected one is dropped at
 once with a log line; an unavailable one is retried after 30 seconds, doubling up to an hour, and
 dropped with a log line after 8 attempts. Errors name the provider's answer, never the target URL
-or headers, since webhook URLs and headers carry credentials. "Send test" calls the same sender
+or headers, since webhook URLs and headers carry credentials. An alert whose answer was lost, or
+whose run died, is sent again, so every attempt carries the same `Idempotency-Key` header
+(`<channel id>/<delivery id>`): Resend drops the repeat, and a webhook's receiver can. "Send test" calls the same sender
 directly and shows either failure's reason as `DeliveryFailed`.
 
 ## Auth
@@ -385,7 +392,7 @@ from 0 to 1.
 | `GET /api/v1/outages`       | `{ outages }`: the latest 100, newest first.                                 |
 | `GET /api/v1/incidents`     | `{ incidents }`: the latest, newest first, with affected monitor ids.        |
 
-Errors are `{ "error": "…" }` with 401 (no or unknown token), 404, 405 or 429.
+Errors are `{ "error": "…" }` with 401 (no or unknown token), 404, 405 or 429 (with `Retry-After`).
 
 `POST /mcp` is a stateless [MCP](https://modelcontextprotocol.io) server over Streamable HTTP
 (`src/api/readonly/mcp.ts`): one JSON-RPC request per POST, answered with one JSON object; no

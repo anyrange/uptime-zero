@@ -10,6 +10,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import type { MonitorNotFound } from "#/contracts/monitors.ts";
 
+import { limitBody, MAX_SMALL_BODY } from "../bodyLimit.ts";
 import { ApiTokens } from "../tokens/ApiTokens.ts";
 import { bearerToken } from "../tokens/token.ts";
 import * as Mcp from "./mcp.ts";
@@ -65,7 +66,9 @@ export const layerRoutes = (allowRequest: ApiLimiter) =>
       const refuse = (request: HttpServerRequest.HttpServerRequest) =>
         Effect.gen(function* () {
           if (!(yield* allowRequest(request.headers["cf-connecting-ip"] ?? "unknown"))) {
-            return apiError(429, "Too many requests. Wait a minute and try again.");
+            return apiError(429, "Too many requests. Wait a minute and try again.", {
+              "retry-after": "60",
+            });
           }
           const token = bearerToken(request.headers.authorization);
           if (token === undefined || !(yield* tokens.authenticate(token))) {
@@ -140,7 +143,7 @@ export const layerRoutes = (allowRequest: ApiLimiter) =>
               headers: response.status === 405 ? { allow: "POST" } : {},
             })
           : json(response.body, response.status);
-      });
+      }).pipe(limitBody(MAX_SMALL_BODY));
 
       return Layer.mergeAll(
         HttpRouter.add("*", `${API_PREFIX}*`, api),

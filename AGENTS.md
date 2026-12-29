@@ -39,6 +39,7 @@ An uptime monitor that runs on the Cloudflare free plan. One package holds both 
 - Tables live in `src/api/persistence/schema.ts`. Alchemy generates migrations into `migrations/` from it on `vp run dev` / `vp run deploy`. Do not hand-write migration SQL.
 - D1 has no interactive transactions: writes that must commit together go through `batch` (`src/api/persistence/Database.ts`).
 - Mind the free plan: 50 subrequests and 10 ms CPU per invocation, 5 cron triggers.
+- For Workers pitfalls (caching, retries, body limits, MCP), check the matching pattern in https://github.com/coreplanelabs/cloudflare-patterns.
 - Test pure rules and services with `@effect/vitest` (`it.effect`) next to the code, as `*.test.ts`.
 
 ## Coding preferences (Frontend focused)
