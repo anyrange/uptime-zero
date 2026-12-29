@@ -26,6 +26,7 @@ const D1_QUERIES = 50;
 const setup = (
   rows: ReadonlyArray<typeof monitors.$inferInsert>,
   probe: Effect.Effect<Recorder.CheckResult>,
+  webhookStatus = 204,
 ) =>
   Effect.gen(function* () {
     const { db, usage } = yield* makeTestDb;
@@ -41,32 +42,35 @@ const setup = (
       yield* db.insert(monitorChannels).values({ monitorId: row.id, channelId: "hook" });
     }
     const sent: Array<string> = [];
+    const idempotencyKeys: Array<string | undefined> = [];
     const client = HttpClient.make((request) =>
       Effect.sync(() => {
         if (request.body._tag === "Uint8Array") {
           sent.push(new TextDecoder().decode(request.body.body));
+          idempotencyKeys.push(request.headers["idempotency-key"]);
         }
-        return HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }));
+        return HttpClientResponse.fromWeb(request, new Response(null, { status: webhookStatus }));
       }),
     );
-    const run = runMinute(NOW).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          Scheduler.layer.pipe(
-            Layer.provide(Layer.succeed(Probe.Probe, Probe.Probe.of({ run: () => probe }))),
+    const runAt = (now: number) =>
+      runMinute(now).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Scheduler.layer.pipe(
+              Layer.provide(Layer.succeed(Probe.Probe, Probe.Probe.of({ run: () => probe }))),
+            ),
+            Heartbeats.layer,
+            Maintenance.layer,
+            Notifications.layer,
+          ).pipe(
+            Layer.provide(Recorder.layer),
+            Layer.provide(Maintenance.layer),
+            Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
+            Layer.provide(Layer.succeed(Db, db)),
           ),
-          Heartbeats.layer,
-          Maintenance.layer,
-          Notifications.layer,
-        ).pipe(
-          Layer.provide(Recorder.layer),
-          Layer.provide(Maintenance.layer),
-          Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
-          Layer.provide(Layer.succeed(Db, db)),
         ),
-      ),
-    );
-    return { db, usage, sent, run };
+      );
+    return { db, usage, sent, idempotencyKeys, run: runAt(NOW), runAt };
   });
 
 const down = { outcome: "down", statusCode: 503, latencyMs: 5, error: "HTTP 503" } as const;
@@ -128,6 +132,20 @@ describe("runMinute", () => {
       expect(sent).toHaveLength(1);
       expect(sent[0]).toContain('"url":"https://api.example.com/health"');
       expect(sent[0]).not.toMatch(/secret|pass/);
+    }),
+  );
+
+  it.effect("retries an alert with the same idempotency key", () =>
+    Effect.gen(function* () {
+      const { idempotencyKeys, run, runAt } = yield* setup(
+        [monitorRow("api"), monitorRow("web")],
+        Effect.succeed(down),
+        503,
+      );
+      yield* run;
+      yield* runAt(NOW + 60_000);
+      expect(idempotencyKeys).toHaveLength(4);
+      expect(new Set(idempotencyKeys)).toEqual(new Set(["hook/1", "hook/2"]));
     }),
   );
 });

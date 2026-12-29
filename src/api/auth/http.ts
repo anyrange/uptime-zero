@@ -14,6 +14,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { Authorization, Unauthorized } from "#/contracts/rpc.ts";
 
+import { limitBody, MAX_SMALL_BODY } from "../bodyLimit.ts";
 import { CloudflareAccess } from "./CloudflareAccess.ts";
 import { isSameOrigin } from "./origin.ts";
 import * as Session from "./Session.ts";
@@ -59,14 +60,14 @@ export const layerRoutes = (allowLogin: LoginLimiter) =>
             const request = yield* HttpServerRequest.HttpServerRequest;
             const address = request.headers["cf-connecting-ip"] ?? "unknown";
             if (!(yield* allowLogin(address))) {
-              return HttpServerResponse.empty({ status: 429 });
+              return HttpServerResponse.empty({ status: 429, headers: { "retry-after": "60" } });
             }
             const body = yield* HttpServerRequest.schemaBodyJson(LoginBody).pipe(Effect.option);
             if (body._tag === "None" || !(yield* session.checkPassword(body.value.password))) {
               return HttpServerResponse.empty({ status: 401 });
             }
             return yield* startSession(request, HttpServerResponse.empty({ status: 204 }));
-          }),
+          }).pipe(limitBody(MAX_SMALL_BODY)),
         ),
         HttpRouter.add(
           "GET",

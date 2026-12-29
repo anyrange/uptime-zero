@@ -108,7 +108,12 @@ interface ToolListing {
   readonly title: string;
   readonly description: string;
   readonly inputSchema: JsonSchema.JsonSchema;
-  readonly annotations: { readonly readOnlyHint: boolean; readonly openWorldHint: boolean };
+  readonly annotations: {
+    /** Repeated here for clients from before tools had a `title` of their own. */
+    readonly title: string;
+    readonly readOnlyHint: boolean;
+    readonly openWorldHint: boolean;
+  };
 }
 
 interface CallResult {
@@ -226,7 +231,7 @@ const toolList = <R>(tools: ReadonlyArray<Tool<R>>): ReadonlyArray<ToolListing> 
     title: tool.title,
     description: tool.description,
     inputSchema: tool.inputSchema,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { title: tool.title, readOnlyHint: true, openWorldHint: false },
   }));
 
 /** A `tools/call` ends in a result, or, for an unknown tool, in a protocol error. */

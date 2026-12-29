@@ -111,7 +111,8 @@ const handle = (statusPages: StatusPages["Service"], background: Background) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest;
     const url = new URL(request.originalUrl);
-    return yield* cached(url.href, background, respond(statusPages, url));
+    // Without the query, which no file reads: a made-up one must not skip the cache.
+    return yield* cached(`${url.origin}${url.pathname}`, background, respond(statusPages, url));
   });
 
 export const layerRoutes = (background: Background) =>

@@ -24,6 +24,7 @@ import { Rpcs } from "#/contracts/rpc.ts";
 import * as CloudflareAccess from "./auth/CloudflareAccess.ts";
 import * as AuthHttp from "./auth/http.ts";
 import * as Session from "./auth/Session.ts";
+import { limitBody, MAX_BODY } from "./bodyLimit.ts";
 import * as Probe from "./checks/Probe.ts";
 import * as Recorder from "./checks/Recorder.ts";
 import * as Retention from "./checks/Retention.ts";
@@ -58,7 +59,14 @@ export default class App extends Cloudflare.Worker<App>()(
     const client = yield* Build("Client", { command: "vp build", outdir: "dist" });
     return {
       main: import.meta.filename,
-      compatibility: { date: "2026-11-01", flags: ["nodejs_compat"] },
+      compatibility: {
+        date: "2026-11-01",
+        // `global_fetch_strictly_public`: probes and webhooks go through Cloudflare's front door
+        // like any visitor's request. Without it a request to a host in the install's own zone
+        // skips the Workers, Access and WAF in front of it, so its monitor reports a site no
+        // visitor sees.
+        flags: ["nodejs_compat", "global_fetch_strictly_public"],
+      },
       // The Worker's name (`WORKER_NAME=uptime-zero` in `.env`), which sets its workers.dev
       // hostname: `<name>.<account-subdomain>.workers.dev`. Without it Alchemy derives one from
       // the stage.
@@ -195,6 +203,7 @@ export default class App extends Cloudflare.Worker<App>()(
       );
 
     const fetch = Layer.mergeAll(
+      HttpRouter.middleware(limitBody(MAX_BODY), { global: true }),
       // "/rpc/", with the slash: the client joins its base URL with an empty path (src/lib/rpc.ts).
       RpcServer.layerHttp({ group: Rpcs, path: "/rpc/", protocol: "http" }).pipe(
         Layer.provide(layerHandlers),

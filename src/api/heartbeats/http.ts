@@ -17,7 +17,8 @@ export type PingLimiter = (token: string) => Effect.Effect<boolean>;
 
 const PING_METHODS = new Set(["GET", "POST", "HEAD"]);
 
-const text = (body: string, status: number) => HttpServerResponse.text(body, { status });
+const text = (body: string, status: number, headers: Record<string, string> = {}) =>
+  HttpServerResponse.text(body, { status, headers });
 
 const handle = (heartbeats: Heartbeats["Service"], allowPing: PingLimiter) =>
   Effect.gen(function* () {
@@ -30,7 +31,8 @@ const handle = (heartbeats: Heartbeats["Service"], allowPing: PingLimiter) =>
       return text("Not found", 404);
     }
     if (!(yield* allowPing(ping.token))) {
-      return text("Too many pings", 429);
+      // `curl --retry` waits this long before it pings again.
+      return text("Too many pings", 429, { "retry-after": "60" });
     }
     const now = yield* Clock.currentTimeMillis;
     return (yield* heartbeats.ping(ping.token, ping.outcome, now))

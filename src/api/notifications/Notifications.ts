@@ -41,6 +41,8 @@ const USER_AGENT = "UptimeZero/2 (+https://github.com/anyrange/uptime-zero)";
  */
 const CLAIM_MS = 120_000;
 const HOUR = 3_600_000;
+/** A Worker's connections at once; a send waiting for one would spend its timeout in the queue. */
+const CONCURRENCY = 6;
 
 /** 30 s after the first failure, doubling, at most an hour. */
 export const retryDelay = (attempts: number) => Math.min(HOUR, 30_000 * 2 ** (attempts - 1));
@@ -96,11 +98,19 @@ const make = Effect.gen(function* () {
   /**
    * Delivers one alert. Fails with `DeliveryRejected` when the provider refused it for good and with
    * `DeliveryUnavailable` when a later attempt may get through; neither names the request.
+   *
+   * An alert can go out twice: its answer may be lost, or its run may die before deleting it.
+   * Every attempt carries the same `idempotencyKey`, for receivers that drop repeats (Resend does,
+   * for a day; a webhook's receiver may).
    */
   const send = Effect.fn("Notifications.send")(
-    function* (config: ChannelConfig, event: AlertEvent) {
+    function* (config: ChannelConfig, event: AlertEvent, idempotencyKey: string) {
       const response = yield* client
-        .execute(buildRequest(config, event))
+        .execute(
+          buildRequest(config, event).pipe(
+            HttpClientRequest.setHeader("idempotency-key", idempotencyKey),
+          ),
+        )
         .pipe(
           Effect.mapError(
             () => new DeliveryUnavailable({ reason: `Could not reach ${config.provider}` }),
@@ -206,7 +216,8 @@ const make = Effect.gen(function* () {
   const test = Effect.fn("Notifications.test")(function* (id: string) {
     const row = yield* find(id);
     const at = yield* Clock.currentTimeMillis;
-    yield* send(row.config, { kind: "test", channelName: row.name, at }).pipe(
+    const event = { kind: "test", channelName: row.name, at } as const;
+    yield* send(row.config, event, crypto.randomUUID()).pipe(
       Effect.mapError((error) => new DeliveryFailed({ reason: error.reason })),
     );
   });
@@ -264,7 +275,8 @@ const make = Effect.gen(function* () {
             deliveryId: delivery.id,
           }).pipe(Effect.andThen(done), Effect.as(false), Effect.orDie);
         }
-        return send(config, event).pipe(
+        // The channel's id sets apart installs that share a provider account.
+        return send(config, event, `${delivery.channelId}/${delivery.id}`).pipe(
           Effect.andThen(done),
           Effect.as(true),
           Effect.catchTags({
@@ -306,7 +318,7 @@ const make = Effect.gen(function* () {
           ),
         );
       },
-      { concurrency: "unbounded" },
+      { concurrency: CONCURRENCY },
     );
     return { sent: outcomes.filter(Boolean).length };
   }, Effect.orDie);

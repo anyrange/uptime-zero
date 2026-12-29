@@ -73,7 +73,7 @@ describe("MCP, stateless revision", () => {
           tools: [
             {
               name: "echo",
-              annotations: { readOnlyHint: true },
+              annotations: { title: "Echo", readOnlyHint: true },
               inputSchema: {
                 type: "object",
                 properties: { text: { type: "string" } },
